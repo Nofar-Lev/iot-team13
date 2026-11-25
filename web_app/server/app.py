@@ -1,6 +1,11 @@
 """Builds the server: loads the catalog, the saved layout and the draft, and connects the addresses to them."""
 from __future__ import annotations
 
+"""by israa"""
+from .tasks_api import create_tasks_api
+from .tasks_store import TasksStore
+""""""
+
 from typing import Optional
 
 from flask import Flask, request
@@ -42,6 +47,9 @@ def create_app(config: Optional[ServerConfig] = None) -> Flask:
     drafts = DraftStore(config.draft_layout_path, validator=problems_of)
 
     live_updates = LiveUpdates()
+    """by israa"""
+    tasks_store = TasksStore(config.saved_layout_path.with_name("tasks.json"))
+    """"""
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
 
     app.register_blueprint(create_pages(config.static_dir))
@@ -49,6 +57,10 @@ def create_app(config: Optional[ServerConfig] = None) -> Flask:
     app.register_blueprint(create_layout_api(store))
     app.register_blueprint(create_editing_api(editors))
     app.register_blueprint(create_events_api(store, live_updates, editors, config.heartbeat_seconds))
+    """by israa"""
+    app.register_blueprint(create_tasks_api(tasks_store))
+    """"""
+
 
     @app.after_request
     def tell_browsers_not_to_keep_old_copies(response):

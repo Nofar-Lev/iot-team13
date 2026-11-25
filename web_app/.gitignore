@@ -9,3 +9,6 @@ data/draft_layout.tmp
 # Files Python and pytest create while running.
 __pycache__/
 .pytest_cache/
+
+# by israa
+data/tasks.json
