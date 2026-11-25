@@ -1,5 +1,5 @@
 // Tests for the editor's state: what happens to the layout when the user adds, moves and
-// removes things. Run with:  node --test js_tests/
+// removes things. Run with:  node --test   (from the web_app folder)
 //
 // They use the real widget catalog and the real default layout.
 
@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { createEditorState, defaultSettings } from "../static/js/editor/editor_state.js";
+import { createEditorState, defaultSettings } from "../static/js/editing/editor_state.js";
 
 const readData = (name) => JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url), "utf-8"));
 const catalog = readData("widget_catalog.json");
@@ -84,6 +84,27 @@ test("adding anywhere uses the first free place", () => {
   assert.equal(state.addWidgetAnywhere("stock", "2x1"), true);
   const stock = state.currentScreen().widgets[1];
   assert.deepEqual([stock.col, stock.row], [4, 0]);
+});
+
+test("there is room for a size exactly when a widget of that size can be added anywhere", () => {
+  // The default layout's first screen has free cells, but no free block of 4x2 or of 2x2.
+  const { state } = newState(defaultLayout);
+  assert.equal(state.hasRoomFor("2x1"), true);
+  assert.equal(state.hasRoomFor("2x2"), false);
+  assert.equal(state.hasRoomFor("4x2"), false);
+  assert.equal(state.addWidgetAnywhere("weather", "2x2"), false);
+  assert.equal(state.addWidgetAnywhere("date", "2x1"), true);
+
+  // An empty screen has room for every size.
+  const empty = newState().state;
+  for (const size of ["2x1", "2x2", "4x2"]) assert.equal(empty.hasRoomFor(size), true);
+});
+
+test("asking whether there is room changes nothing", () => {
+  const { state, changes } = newState(defaultLayout);
+  state.hasRoomFor("2x1");
+  assert.deepEqual(changes, []);
+  assert.equal(state.hasUnsavedChanges(), false);
 });
 
 test("adding anywhere fails when the screen has no room", () => {
@@ -291,4 +312,32 @@ test("a listener that unsubscribed hears nothing more", () => {
   stopListening();
   state.addWidget("stock", "2x1", 2, 0);
   assert.deepEqual(heard, ["widgets"]);
+});
+
+// --- Starting from unsaved work ----------------------------------------------------------------
+
+test("a state that starts from a draft shows the draft, with unsaved changes", () => {
+  const draftLayout = emptyLayout();
+  draftLayout.screens[0].background = "night-sky";
+  const state = createEditorState({ catalog, savedLayout: emptyLayout(), draftLayout });
+  assert.deepEqual(state.layout(), draftLayout);
+  assert.equal(state.hasUnsavedChanges(), true);
+});
+
+test("discarding in a state that started from a draft goes back to the saved layout", () => {
+  const draftLayout = emptyLayout();
+  draftLayout.screens.push({ background: "night-sky", widgets: [] });
+  const state = createEditorState({ catalog, savedLayout: emptyLayout(), draftLayout });
+  state.showScreen(1);
+  state.discardChanges();
+  assert.deepEqual(state.layout(), emptyLayout());
+  assert.equal(state.screenIndex(), 0);
+  assert.equal(state.hasUnsavedChanges(), false);
+});
+
+test("a draft that is passed in is not changed by editing", () => {
+  const draftLayout = emptyLayout();
+  const state = createEditorState({ catalog, savedLayout: emptyLayout(), draftLayout });
+  state.addWidgetAnywhere("clock", "2x1");
+  assert.deepEqual(draftLayout, emptyLayout());
 });

@@ -1,3 +1,6 @@
+// Shared by the desktop editor and the phone editor: the rules of editing are the same for
+// both, so they are written once, here.
+//
 // What the editor is working on: the layout being edited, which screen is showing, and which
 // widget is selected. Every change to the layout goes through this file, so the rules (inside
 // the grid, no overlaps, a limited number of screens) are kept in one place.
@@ -22,12 +25,18 @@ export function defaultSettings(catalogWidget) {
   return Object.fromEntries(catalogWidget.settings.map((setting) => [setting.key, setting.default]));
 }
 
-export function createEditorState({ catalog, savedLayout }) {
+/**
+ * savedLayout: what the server has saved.
+ * draftLayout: the unsaved work to continue from, when there is some (it was left behind by
+ *              an earlier editor, or taken over from another one). Leave it out to start
+ *              from the saved layout.
+ */
+export function createEditorState({ catalog, savedLayout, draftLayout = null }) {
   const grid = { columns: catalog.grid.columns, rows: catalog.grid.rows };
   const catalogWidgets = new Map(catalog.widgets.map((entry) => [entry.type, entry]));
 
-  let saved = copyOf(savedLayout);   // what the server has
-  let draft = copyOf(savedLayout);   // what the user is editing
+  let saved = copyOf(savedLayout);                  // what the server has saved
+  let draft = copyOf(draftLayout ?? savedLayout);   // what the user is editing
   let screenIndex = 0;
   let selectedIndex = null;
 
@@ -89,6 +98,11 @@ export function createEditorState({ catalog, savedLayout }) {
   /** May a widget of this size sit here? movingIndex names the widget being moved, if any. */
   function canPlaceWidget(size, col, row, movingIndex = -1) {
     return canPlace(grid, currentScreen().widgets, { size, col, row }, movingIndex);
+  }
+
+  /** Is there a free place on the current screen for a widget of this size? */
+  function hasRoomFor(size) {
+    return firstFreePlace(grid, currentScreen().widgets, size) !== null;
   }
 
   /** Add a widget with default settings and select it. Returns false if it does not fit. */
@@ -183,6 +197,7 @@ export function createEditorState({ catalog, savedLayout }) {
     setBackground,
 
     canPlaceWidget,
+    hasRoomFor,
     addWidget,
     addWidgetAnywhere,
     moveWidget,
