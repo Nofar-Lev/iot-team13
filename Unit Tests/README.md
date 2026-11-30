@@ -1,46 +1,94 @@
 # Unit Tests
 
 A small test program for each hardware part of the device (the screen, the touch layer, each
-sensor, the button, the light, the sound), and for each cloud interface.
+sensor, the sound), and for each network and cloud interface.
 
 Each test checks one part on its own. They are also the first tool for finding a faulty part:
 run the tests one by one and see which one stops working.
 
 ## How the folder is arranged
 
-One folder per hardware part, and inside it one folder per test. Each test is an Arduino
-sketch: a folder holding one `.ino` file of the same name, which is the form the Arduino IDE
-expects.
+One folder per screen we worked with, then one folder per kind of test, and inside it one folder
+per test. Each test is an Arduino sketch: a folder holding one `.ino` file of the same name,
+which is the form the Arduino IDE expects.
 
 ```text
 Unit Tests/
-  screen/
+  old-screen/                ILI9488 4" SPI display (no longer used)
     green_test/green_test.ino
     touch_test/touch_test.ino
+  new-screen/                Guition JC3248W535C board (current)
+    hardware/
+      board_test/board_test.ino
+      display_test/display_test.ino
+      ...
+    network/
+      network_test/network_test.ino
+      MQTT_test/MQTT_test.ino
+      ...
 ```
 
 Every test starts with a comment that says what it checks, how the part is wired, and what
 you should see when it works.
 
+**Why there are two screens:** we started with an ILI9488 4" SPI display wired to an ESP32.
+The lecturer then gave us the Guition JC3248W535C, a single board with an ESP32-S3, a 3.5"
+display, capacitive touch, a speaker output, a microSD reader and a battery charger. All new
+work uses the new board; the old tests are kept for the record.
+
 ## The tests
+
+### Old screen – ILI9488 (no longer used)
 
 | Part | Test | What it checks | What you should see |
 |---|---|---|---|
-| Old Screen ILI9488 | [`old-screen/green_test`](screen/green_test/green_test.ino) | The ESP32 can talk to the display's driver chip (ILI9488) and draw on it | A black screen with one green rectangle |
-| Old Screen ILI9488 | [`old-screen/touch_test`](screen/touch_test/touch_test.ino) | The touch chip (XPT2046) reports where the screen is pressed, on the same wires the display uses | A green dot wherever you press, and a `Touch at x=... y=...` line in the Serial Monitor |
+| Old Screen ILI9488 | [`old-screen/green_test`](old-screen/green_test/green_test.ino) | The ESP32 can talk to the display's driver chip (ILI9488) and draw on it | A black screen with one green rectangle |
+| Old Screen ILI9488 | [`old-screen/touch_test`](old-screen/touch_test/touch_test.ino) | The touch chip (XPT2046) reports where the screen is pressed, on the same wires the display uses | A green dot wherever you press, and a `Touch at x=... y=...` line in the Serial Monitor |
 
 Run them in this order. The touch test assumes the display already works.
 
+### New screen – Guition JC3248W535C (current)
+
+| Part | Test | What it checks | What you should see | Result |
+|---|---|---|---|---|
+| Board | [`hardware/board_test`](new-screen/hardware/board_test/board_test.ino) | ESP32-S3 chip, 16 MB flash, 8 MB PSRAM really usable | Chip, flash and PSRAM sizes and `PSRAM allocation: PASS` in the Serial Monitor | PASS |
+| Display | [`hardware/display_test`](new-screen/hardware/display_test/display_test.ino) | The ESP32 can draw on the AXS15231B QSPI display | Hello World, then full-screen red, green, blue, white, black, then words in the 4 corners and a frame on the edges | PASS |
+| Touch | [`hardware/touch_test`](new-screen/hardware/touch_test/touch_test.ino) | The capacitive touch reports where and when the screen is touched | 5 red circles that turn green when touched, yellow dots under the finger, the swipe direction on the screen | PASS |
+| Backlight | [`hardware/backlight_test`](new-screen/hardware/backlight_test/backlight_test.ino) | Brightness control (PWM) and the flashing-screen reminder alert | 5 brightness levels, a smooth fade, then the screen flashing twice a second | PASS |
+| LVGL | [`hardware/lvgl_test`](new-screen/hardware/lvgl_test/lvgl_test.ino) | LVGL draws widgets and reacts to touch | A DONE button that counts taps, a brightness slider, a dark mode switch, a seconds counter | PASS |
+| Speaker | [`hardware/speaker_test`](new-screen/hardware/speaker_test/speaker_test.ino) | The built-in speaker output (I2S) | A 1 kHz tone, 3 volume levels, the alert chime, the confirmation tone, then silence with no hum | PASS |
+| Network | [`network/network_test`](new-screen/network/network_test/network_test.ino) | Wi-Fi, automatic reconnect, weather API, time from the internet | `PASS` lines for each step in the Serial Monitor | PASS (see known limits) |
+| Network | [`network/ntp_test`](new-screen/network/ntp_test/ntp_test.ino), [`network/ntp_raw_test`](new-screen/network/ntp_raw_test/ntp_raw_test.ino) | Why NTP fails: the library function vs. a request sent by hand | The time from an NTP server, or `no answer` | NTP blocked |
+| Network | [`network/MQTT_test`](new-screen/network/MQTT_test/MQTT_test.ino) | MQTT publish, subscribe, retained message and last will | Messages in MQTT Explorer and in the Serial Monitor | not run yet |
+
+Run the hardware tests in this order. Each one assumes the parts before it already work.
+
+**Waiting for hardware:** microSD card, LiPo battery, DHT11, HLK-2410C radar, DS3231 clock and
+INMP441 microphone. Their tests will be added when the parts arrive.
+
 ## How to run a test
 
-1. Install the library the test names at its top. For the screen tests that is **LovyanGFX**,
-   from the Arduino IDE's Library Manager.
-2. Wire the part as the comment at the top of the test says.
-3. Open the test's `.ino` file in the Arduino IDE, choose the ESP32 board and its port, and
-   upload.
+1. Install the library the test names at its top. For the old screen tests that is
+   **LovyanGFX**, from the Arduino IDE's Library Manager. For the new screen:
+   - Board package **esp32 by Espressif 3.3.3** (do not update it during the project).
+   - **GFX Library for Arduino** (Moon On Our Nation) **1.7**.
+   - **lvgl 9.2.2** for the LVGL test, with a `lv_conf.h` placed next to the `lvgl` folder in
+     `Documents/Arduino/libraries` (first `#if 0` changed to `#if 1`, `LV_COLOR_DEPTH 16`,
+     `LV_FONT_MONTSERRAT_24 1`).
+   - **PubSubClient** (Nick O'Leary) for the MQTT test.
+2. Wire the part as the comment at the top of the test says. The new screen's parts are all on
+   the board, so its current tests need no wiring.
+3. Open the test's `.ino` file in the Arduino IDE, choose the board and its port, and upload.
+   For the new screen choose **ESP32S3 Dev Module** with USB CDC On Boot: **Enabled**,
+   Flash Size: **16MB (128Mb)**, Partition Scheme: **16M Flash (3MB APP/9.9MB FATFS)** and
+   PSRAM: **OPI PSRAM**. If the upload does not start, hold BOOT, press RESET, release BOOT.
 4. For a test that prints, open the Serial Monitor at 115200 baud.
+5. For the network tests, write your Wi-Fi name and password in place of `YOUR_WIFI` and
+   `YOUR_PASSWORD` before uploading, and never commit them to Git.
 
 ## Wiring used by the screen tests
+
+### Old screen
 
 The 4-inch display module has the display's driver chip (ILI9488) and a separate touch chip
 (XPT2046) on one board. Both are connected over SPI and share the clock and data wires.
@@ -63,7 +111,21 @@ The 4-inch display module has the display's driver chip (ILI9488) and a separate
 - Power, ground and the backlight (LED) are not set by the tests' code. They have to be wired
   as well.
 
+### New screen
+
+Everything below is already wired on the board; these are the pins the tests use.
+
+| Part | ESP32-S3 pins |
+|---|---|
+| Display (AXS15231B, QSPI) | CS 45, SCK 47, D0 21, D1 48, D2 40, D3 39 |
+| Backlight (PWM) | GPIO 1 |
+| Touch (AXS15231B, I2C address 0x3B) | SDA 4, SCL 8 |
+| Speaker output (I2S) | BCLK 42, LRC 2, DOUT 41 |
+| microSD reader (SPI) | CS 10, MOSI 11, SCK 12, MISO 13 |
+
 ## Known limits
+
+### Old screen
 
 - The touch test's numbers for translating a press into a screen position are rough guesses,
   so a dot may land beside the press. A calibration step will replace them.
@@ -71,3 +133,19 @@ The 4-inch display module has the display's driver chip (ILI9488) and a separate
   The test now has `y_min` and `y_max` the other way round, which fixed it.
 - Both tests use the screen upright (320 wide, 480 tall). The project will use it sideways
   (480 wide, 320 tall).
+
+### New screen
+
+- **Time:** NTP got no answer on the phone hotspot, even when a request was sent by hand
+  (`ntp_raw_test`), so UDP port 123 is blocked there. The display takes the time from the
+  `Date` header of a normal web request instead, and will keep it in a DS3231 battery clock.
+- **Technion IoT network:** the board connects and gets an IP address but has no internet
+  access, probably until the device is registered. We use a phone hotspot for now.
+- **Touch:** our first touch code accepted invalid data after the finger was lifted, which
+  looked like reversed axes and broke dragging. The touch reading from the lvgl-basic example
+  of [sirisakG2/JC3248W535C](https://github.com/sirisakG2/JC3248W535C) fixed it; no axis
+  inversion is needed.
+- **Colors:** GFX Library 1.7 renamed the color constants (for example `RED` became
+  `RGB565_RED`), so the tests define their own color values.
+- **LVGL dark mode:** a label inside a container takes its text color from the container, so it
+  needs its own color in dark mode.
