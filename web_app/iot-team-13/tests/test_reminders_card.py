@@ -61,7 +61,7 @@ def test_a_missed_item_shows_the_missed_mark_and_the_others_their_own_picture(op
     statuses = home.locator(TODAY).evaluate_all("rows => rows.map(row => row.dataset.status)")
     assert statuses == ["missed", "missed", "waiting", "waiting", "waiting"]
     # Every line really has a drawing in it, of a size that can be seen.
-    for picture in home.locator(f"{TODAY} .icon svg").all():
+    for picture in home.locator(f"{TODAY} .reminder__open .icon svg").all():
         assert picture.bounding_box()["width"] >= 16
 
 

@@ -1,6 +1,6 @@
 // The reminders card of the home page: today's items, and under them, folded shut, the
 // reminders of the other days. Add opens the form for a new reminder; pressing a line opens
-// the form for that reminder.
+// the form for that reminder; the small X on a line hides or removes it.
 //
 // The card shows what the server has. The server works out both lists, on the display's own
 // clock, and says how long its answer stays true (until the next item's time passes, or the
@@ -12,6 +12,7 @@ import { icon } from "../../common/icons.js";
 import { fetchReminders } from "../../common/server_api.js";
 import { createReminderForm } from "./reminder_form.js";
 import { otherDaysRow, todaysRow } from "./reminder_rows.js";
+import { createRemoving } from "./removing.js";
 import { needsSecondAddButton } from "./second_add_button.js";
 import { todaysSummary } from "./todays_summary.js";
 import { whenSentence } from "./when_sentence.js";
@@ -21,7 +22,7 @@ const TRY_AGAIN_SECONDS = 15;
 
 /**
  * catalog:  the reminder catalog (api/reminder-catalog).
- * dialog:   the page's dialog (common/dialog.js), where the form is shown.
+ * dialog:   the page's dialog (common/dialog.js), where the form and the questions are shown.
  * elements: the parts of the card that are already in the page: { card, summary, todaysList,
  *           fold, otherDaysList, addButton, addButtonBelow }.
  */
@@ -36,9 +37,26 @@ export function setUpRemindersCard({ catalog, dialog, elements }) {
 
   const form = createReminderForm({ dialog, catalog, onSaved: () => showWhatTheServerHas() });
 
+  const reminderWithId = (reminderId) => shown.reminders.find((one) => one.id === reminderId);
+
   function openReminder(reminderId) {
-    const reminder = shown.reminders.find((one) => one.id === reminderId);
+    const reminder = reminderWithId(reminderId);
     if (reminder) form.openToChange(reminder, shown.date);
+  }
+
+  // --- The small X ----------------------------------------------------------------------------
+
+  const removing = createRemoving({ dialog, catalog, onChanged: () => showWhatTheServerHas() });
+
+  function xOnTodaysItem(reminderId) {
+    const item = shown.today.find((one) => one.reminder_id === reminderId);
+    const reminder = reminderWithId(reminderId);
+    if (item && reminder) removing.xOnTodaysItem(item, reminder, shown.date);
+  }
+
+  function xOnOtherDays(reminderId) {
+    const reminder = reminderWithId(reminderId);
+    if (reminder) removing.xOnOtherDays(reminder, shown.date);
   }
 
   for (const button of [addButton, addButtonBelow]) {
@@ -77,12 +95,14 @@ export function setUpRemindersCard({ catalog, dialog, elements }) {
     shown = answer;
     summary.textContent = todaysSummary(answer.today, answer.reminders.length);
 
-    todaysList.replaceChildren(...answer.today.map((item) => todaysRow(item, openReminder)));
+    todaysList.replaceChildren(
+      ...answer.today.map((item) => todaysRow(item, { onOpen: openReminder, onX: xOnTodaysItem })),
+    );
     todaysList.hidden = answer.today.length === 0;
 
-    otherDaysList.replaceChildren(...answer.other_days.map(
-      (reminder) => otherDaysRow(reminder, whenSentence(reminder, catalog, answer.date), openReminder),
-    ));
+    otherDaysList.replaceChildren(...answer.other_days.map((reminder) => otherDaysRow(
+      reminder, whenSentence(reminder, catalog, answer.date), { onOpen: openReminder, onX: xOnOtherDays },
+    )));
     showFoldAndSecondButton();
     addButton.disabled = false;
     addButtonBelow.disabled = false;

@@ -21,6 +21,10 @@
 //     dismiss:   null, or { label, onClick }: a quiet way out that changes nothing. The
 //                dialog offers it as a line under the buttons, as an X, as a click beside
 //                the dialog, and as the Escape key.
+//     cancel:    null, or { label, onClick }: a way out that changes nothing, offered as an
+//                ordinary button after the others, as a click beside the dialog, and as the
+//                Escape key. For a short question, where "dismiss" would be too much.
+//                onClick may be left out.
 //     onEscape:  null, or what the Escape key does, for a dialog without "dismiss": a form
 //                closes on Escape but not on a click beside it, where a slip of the hand
 //                would throw away what was typed.
@@ -138,6 +142,15 @@ export function createDialog({ holder, elementsBehind = [] }) {
     if (message.stacked) buttons.classList.add("dialog__buttons--stacked");
     buttons.append(...message.buttons.map(buildButton));
     dialog.append(buttons);
+
+    if (message.cancel) {
+      const { label, onClick } = message.cancel;
+      dismiss = () => {
+        close();
+        onClick?.();
+      };
+      buttons.append(buildButton({ name: "cancel", label, look: "plain", onClick: dismiss }));
+    }
 
     if (message.dismiss) {
       const { label, onClick } = message.dismiss;

@@ -259,6 +259,37 @@
   outline-offset: -2px;
 }
 
+/* The small X at the end of a line. */
+.reminder__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #a9a59b;
+  cursor: pointer;
+}
+
+.reminder .reminder__x .icon {
+  width: 15px;
+  height: 15px;
+  color: inherit;
+}
+
+.reminder__x:hover {
+  background: #f3f2ee;
+  color: var(--ink);
+}
+
+.reminder__x:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .reminder .icon {
   flex: none;
   width: 20px;
@@ -437,5 +468,11 @@
   .reminders-fold,
   .reminder__open {
     min-height: 44px;
+  }
+
+  .reminder__x {
+    width: 44px;
+    height: 44px;
+    margin-left: 0;
   }
 }
