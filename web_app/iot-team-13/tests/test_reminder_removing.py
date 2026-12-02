@@ -285,13 +285,25 @@ def test_when_the_server_cannot_be_reached_the_card_says_so_and_nothing_is_remov
     assert "Evening pills" not in reminders_on_the_server(server)
 
 
-def test_removing_a_reminder_that_was_already_removed_elsewhere_just_shows_the_real_list(home, server):
+def test_removing_a_reminder_that_was_already_removed_elsewhere_just_shows_the_real_list(open_page, server):
+    add_the_reminders_of_the_mockups(server)
+
+    def hear_no_news(page):
+        # A page whose live channel does not get through, so it cannot know what others did.
+        page.route("**/api/events*", lambda route: route.abort())
+
+    home = open_page("/", LAPTOP, prepare=hear_no_news)
+    home.wait_for_selector("#reminders-card[data-state=shown]")
     home.click(FOLD)
+
     dentist = next(one for one in what_the_server_has(server)["reminders"] if one["text"] == "Dentist")
     urllib.request.urlopen(urllib.request.Request(f"{server.address}/api/reminders/{dentist['id']}", method="DELETE"), timeout=2)
+    home.wait_for_timeout(400)
+    expect(home.locator(OTHER_DAYS, has_text="Dentist")).to_have_count(1)        # the page does not know
 
-    x_of(home, OTHER_DAYS, "Dentist").click()        # the page does not know yet
-    expect(home.locator(OTHER_DAYS, has_text="Dentist")).to_have_count(0)
+    x_of(home, OTHER_DAYS, "Dentist").click()
+    expect(home.locator(OTHER_DAYS, has_text="Dentist")).to_have_count(0)        # now it shows the real list
+    expect(home.locator(FOLD)).to_have_text("On other days(6)")
     expect(home.locator(".toast")).not_to_have_text("It could not be removed. Check the connection and try again.")
 
 

@@ -5,6 +5,7 @@
 
 import { fetchCatalog, fetchDemoData, fetchReminderCatalog } from "../common/server_api.js";
 import { createDialog } from "../common/dialog.js";
+import { openLiveChannel } from "../common/live_channel.js";
 import { showToast } from "../common/toast.js";
 import { icon } from "../common/icons.js";
 import { setUpDisplayCard } from "./display_card.js";
@@ -16,7 +17,7 @@ async function startHomePage() {
     fetchCatalog(), fetchDemoData(), fetchReminderCatalog(),
   ]);
 
-  setUpDisplayCard({
+  const displayCard = setUpDisplayCard({
     catalog,
     demoData,
     preview: document.getElementById("display-preview"),
@@ -33,7 +34,7 @@ async function startHomePage() {
   });
 
   // The card fills itself in when the server answers; the page does not wait for it.
-  setUpRemindersCard({
+  const remindersCard = setUpRemindersCard({
     catalog: reminderCatalog,
     dialog,
     elements: {
@@ -45,6 +46,18 @@ async function startHomePage() {
       addButton: document.getElementById("add-reminder-button"),
       addButtonBelow: document.getElementById("add-reminder-button-below"),
     },
+  });
+
+  // One live channel for the page. Each card is told all the news and takes what concerns it:
+  // a saved layout and the display's connection for the one, a change of the reminders for
+  // the other. So what is done on another page, or on a phone, shows here at once.
+  openLiveChannel({
+    role: "home",
+    onNews(name, details) {
+      displayCard.onNews(name, details);
+      remindersCard.onNews(name, details);
+    },
+    onConnectionChange: displayCard.onConnectionChange,
   });
 
   setUpSampleSections();

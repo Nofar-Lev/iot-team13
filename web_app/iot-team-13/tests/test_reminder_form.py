@@ -656,14 +656,18 @@ def test_changing_a_reminder_that_was_removed_elsewhere_says_so_and_shows_the_re
     home = open_home(open_page)
     home.locator(f"{TODAY} .reminder__open").click()
 
-    # Meanwhile, somewhere else, the reminder is removed.
+    # Meanwhile, somewhere else, the reminder is removed. The card behind the form follows at
+    # once; the form stays open, with what was typed.
     urllib.request.urlopen(urllib.request.Request(f"{server.address}/api/reminders/{morning['id']}", method="DELETE"), timeout=2)
+    expect(home.locator("#reminders-summary")).to_have_text("No reminders yet.")
+    expect(home.locator(FORM)).to_be_visible()
 
     home.fill("#reminder-text", "Vitamins")
-    save(home)
+    home.click(SAVE)
     expect(home.locator("#dialog")).to_be_hidden()
     expect(home.locator(".toast")).to_have_text("This reminder was removed in the meantime.")
     expect(home.locator("#reminders-summary")).to_have_text("No reminders yet.")
+    assert what_the_server_has(server)["reminders"] == []            # and it was not brought back
 
 
 # --- On a phone ------------------------------------------------------------------------------------

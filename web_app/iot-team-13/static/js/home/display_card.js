@@ -2,12 +2,12 @@
 // display is connected, and when the layout was last saved.
 //
 // The picture is drawn by the same module the device uses, from the saved layout. It follows
-// the live channel, so it changes by itself when a new layout is saved.
+// the live channel's news, which the page hands to it, so it changes by itself when a new
+// layout is saved.
 
 import { el } from "../common/dom.js";
 import { icon } from "../common/icons.js";
 import { createLayoutFollower } from "../common/layout_follower.js";
-import { openLiveChannel } from "../common/live_channel.js";
 import { createDisplayView, preloadBackgrounds } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { describeSavedTime } from "./saved_time.js";
@@ -17,6 +17,10 @@ const LARGEST_ZOOM = 1.4;
 // The dark case around the preview, in page pixels on each side.
 const CASE_EDGE = 12;
 
+/**
+ * Returns { onNews(name, details), onConnectionChange(isConnected) }: what the card wants to
+ * be told from the page's live channel.
+ */
 export function setUpDisplayCard({ catalog, demoData, preview, screensBar, status, savedText }) {
   preloadBackgrounds(catalog);
   const display = createDisplayView({ catalog, demoData });
@@ -90,8 +94,9 @@ export function setUpDisplayCard({ catalog, demoData, preview, screensBar, statu
     status.replaceChildren(icon(iconName), el("span", "", text));
   }
 
-  openLiveChannel({
-    role: "home",
+  showStatus();
+
+  return {
     onNews(name, details) {
       if (name === "hello") displayIsOnline = details.display_online;
       if (name === "display") displayIsOnline = details.online;
@@ -102,6 +107,5 @@ export function setUpDisplayCard({ catalog, demoData, preview, screensBar, statu
       serverIsReachable = isConnected;
       showStatus();
     },
-  });
-  showStatus();
+  };
 }
