@@ -1,0 +1,212 @@
+"""From reminders to what is shown: today's items, and the reminders of other days.
+
+The pretend day is Wednesday, 2 December 2026.
+"""
+from datetime import date, timedelta
+
+import pytest
+
+from reminder_helpers import (
+    call_the_clinic, dentist, evening_pills, moment, morning_pills, take_out_the_bins, water_the_plants, with_ids,
+)
+from server.todays_items import (
+    comes_up_on, is_over, next_day_it_comes_up, reminders_of_other_days, seconds_until_something_changes, todays_items,
+)
+
+TUESDAY, WEDNESDAY, THURSDAY, FRIDAY = (date(2026, 12, day) for day in (1, 2, 3, 4))
+
+
+def everything():
+    """The reminders of the mock-ups, with ids r1 to r6."""
+    return with_ids(morning_pills(), call_the_clinic(), water_the_plants(), take_out_the_bins(), evening_pills(), dentist())
+
+
+def summary(items):
+    return [(item["time"], item["text"], item["status"]) for item in items]
+
+
+# --- Which day a reminder comes up on ---------------------------------------------------------
+
+def test_a_daily_reminder_comes_up_every_day():
+    assert all(comes_up_on(morning_pills(), day) for day in (TUESDAY, WEDNESDAY, THURSDAY))
+
+
+def test_a_one_time_reminder_comes_up_on_its_date_only():
+    assert comes_up_on(call_the_clinic(), WEDNESDAY)
+    assert not comes_up_on(call_the_clinic(), TUESDAY)
+    assert not comes_up_on(call_the_clinic(), THURSDAY)
+
+
+def test_a_weekly_reminder_comes_up_on_its_days():
+    bins = take_out_the_bins()   # Monday and Thursday
+    monday = date(2026, 11, 30)
+    assert comes_up_on(bins, monday)
+    assert [comes_up_on(bins, day) for day in (TUESDAY, WEDNESDAY, THURSDAY, FRIDAY)] == [False, False, True, False]
+
+
+@pytest.mark.parametrize("day_of_december, day_id", [(6, "sun"), (7, "mon"), (8, "tue"), (9, "wed"), (10, "thu"), (11, "fri"), (12, "sat")])
+def test_every_day_of_the_week_is_told_apart(day_of_december, day_id):
+    reminder = {**morning_pills(), "repeat": {"kind": "weekly", "days": [day_id]}}
+    for day in range(6, 13):
+        assert comes_up_on(reminder, date(2026, 12, day)) is (day == day_of_december)
+
+
+# --- Today's items ---------------------------------------------------------------------------
+
+def test_todays_items_are_the_ones_due_today_earliest_first():
+    assert summary(todays_items(everything(), moment("2026-12-02 12:15"))) == [
+        ("08:00", "Morning pills", "missed"),
+        ("10:30", "Call the clinic", "missed"),
+        ("17:00", "Water the plants", "waiting"),
+        ("21:00", "Evening pills", "waiting"),
+    ]
+
+
+def test_an_item_says_which_reminder_it_comes_from_and_carries_its_icon():
+    first = todays_items(everything(), moment("2026-12-02 12:15"))[0]
+    assert first == {"reminder_id": "r1", "time": "08:00", "text": "Morning pills", "icon": "pill", "status": "missed"}
+
+
+@pytest.mark.parametrize("now, status", [
+    ("2026-12-02 07:59:59", "waiting"),
+    ("2026-12-02 08:00:00", "waiting"),     # the minute it is set for is still to come
+    ("2026-12-02 08:00:59", "waiting"),
+    ("2026-12-02 08:01:00", "missed"),
+    ("2026-12-02 23:59:59", "missed"),
+])
+def test_an_item_is_missed_once_its_minute_is_over(now, status):
+    assert summary(todays_items(with_ids(morning_pills()), moment(now))) == [("08:00", "Morning pills", status)]
+
+
+def test_before_anything_is_due_everything_is_waiting():
+    statuses = {item["status"] for item in todays_items(everything(), moment("2026-12-02 00:00"))}
+    assert statuses == {"waiting"}
+
+
+def test_another_day_has_its_own_items():
+    assert summary(todays_items(everything(), moment("2026-12-03 12:15"))) == [
+        ("08:00", "Morning pills", "missed"),
+        ("17:00", "Water the plants", "waiting"),
+        ("19:00", "Take out the bins", "waiting"),
+        ("21:00", "Evening pills", "waiting"),
+    ]
+
+
+def test_at_midnight_the_list_starts_fresh():
+    last_minute = todays_items(everything(), moment("2026-12-02 23:59:59"))
+    first_minute = todays_items(everything(), moment("2026-12-03 00:00:00"))
+    assert {item["status"] for item in last_minute} == {"missed"}
+    assert {item["status"] for item in first_minute} == {"waiting"}
+    assert "Call the clinic" not in [item["text"] for item in first_minute]
+
+
+def test_an_item_hidden_for_today_is_left_out():
+    items = todays_items(everything(), moment("2026-12-02 12:15"), hidden_ids={"r1", "r5"})
+    assert [item["text"] for item in items] == ["Call the clinic", "Water the plants"]
+
+
+def test_two_items_of_the_same_minute_are_in_the_order_of_their_text():
+    lunch = {**morning_pills(), "text": "lunch"}
+    assert [item["text"] for item in todays_items(with_ids(morning_pills(), lunch), moment("2026-12-02 12:15"))] == [
+        "lunch", "Morning pills",
+    ]
+
+
+def test_no_reminders_no_items():
+    assert todays_items([], moment("2026-12-02 12:15")) == []
+
+
+# --- The reminders of other days ---------------------------------------------------------------
+
+def test_other_days_hold_every_repeating_reminder_and_the_one_time_ones_still_ahead():
+    assert [reminder["text"] for reminder in reminders_of_other_days(everything(), WEDNESDAY)] == [
+        "Morning pills",       # tomorrow at 08:00
+        "Water the plants",    # tomorrow at 17:00
+        "Take out the bins",   # tomorrow at 19:00
+        "Evening pills",       # tomorrow at 21:00
+        "Dentist",             # in a week
+    ]
+
+
+def test_a_one_time_reminder_for_today_has_no_other_day():
+    assert reminders_of_other_days(with_ids(call_the_clinic()), WEDNESDAY) == []
+
+
+def test_a_repeating_reminder_that_is_due_today_is_among_the_other_days_too():
+    assert reminders_of_other_days(with_ids(morning_pills()), WEDNESDAY) == with_ids(morning_pills())
+
+
+def test_a_one_time_reminder_whose_day_has_passed_is_nowhere():
+    assert reminders_of_other_days(with_ids(call_the_clinic()), THURSDAY) == []
+    assert todays_items(with_ids(call_the_clinic()), moment("2026-12-03 09:00")) == []
+
+
+def test_the_soonest_comes_first():
+    friday_call = {**morning_pills(), "text": "Call grandma", "time": "11:00", "repeat": {"kind": "weekly", "days": ["fri"]}}
+    in_order = reminders_of_other_days(with_ids(dentist(), friday_call, take_out_the_bins()), WEDNESDAY)
+    assert [reminder["text"] for reminder in in_order] == ["Take out the bins", "Call grandma", "Dentist"]
+
+
+def test_the_reminders_are_handed_back_whole():
+    assert reminders_of_other_days(with_ids(dentist()), WEDNESDAY) == with_ids(dentist())
+
+
+# --- The next day a reminder comes up -----------------------------------------------------------
+
+def test_the_next_day_of_a_daily_reminder_is_tomorrow():
+    assert next_day_it_comes_up(morning_pills(), WEDNESDAY) == THURSDAY
+
+
+def test_the_next_day_of_a_weekly_reminder_is_its_next_day_of_the_week():
+    assert next_day_it_comes_up(take_out_the_bins(), WEDNESDAY) == THURSDAY
+    assert next_day_it_comes_up(take_out_the_bins(), THURSDAY) == date(2026, 12, 7)   # Monday
+
+
+def test_a_reminder_of_one_day_a_week_that_is_due_today_comes_up_again_in_a_week():
+    only_wednesdays = {**morning_pills(), "repeat": {"kind": "weekly", "days": ["wed"]}}
+    assert next_day_it_comes_up(only_wednesdays, WEDNESDAY) == date(2026, 12, 9)
+
+
+def test_the_next_day_of_a_one_time_reminder_is_its_date_if_that_is_still_ahead():
+    assert next_day_it_comes_up(dentist(), WEDNESDAY) == date(2026, 12, 9)
+    assert next_day_it_comes_up(call_the_clinic(), WEDNESDAY) is None    # today is not "another day"
+    assert next_day_it_comes_up(call_the_clinic(), THURSDAY) is None     # it is over
+
+
+# --- What is over --------------------------------------------------------------------------------
+
+def test_only_a_one_time_reminder_whose_day_has_passed_is_over():
+    assert is_over(call_the_clinic(), THURSDAY)
+    assert not is_over(call_the_clinic(), WEDNESDAY)     # still today's, even after its time
+    assert not is_over(dentist(), WEDNESDAY)
+    assert not is_over(morning_pills(), date(2030, 1, 1))
+
+
+# --- When to ask again -----------------------------------------------------------------------------
+
+def test_the_next_change_is_when_the_next_items_minute_is_over():
+    now = moment("2026-12-02 12:15:30")
+    items = todays_items(everything(), now)                      # the next one is at 17:00
+    until_17_01 = (17 - 12) * 3600 + (1 - 15) * 60 - 30
+    assert seconds_until_something_changes(items, now) == until_17_01 + 1
+
+
+def test_with_nothing_left_to_come_the_next_change_is_midnight():
+    now = moment("2026-12-02 22:00:00")
+    assert seconds_until_something_changes(todays_items(everything(), now), now) == 2 * 3600 + 1
+
+
+def test_with_no_items_the_next_change_is_midnight():
+    assert seconds_until_something_changes([], moment("2026-12-02 23:59:00")) == 61
+
+
+def test_asking_again_then_really_shows_the_change():
+    now = moment("2026-12-02 16:59:10")
+    items = todays_items(with_ids(water_the_plants()), now)
+    later = now + timedelta(seconds=seconds_until_something_changes(items, now))
+    assert summary(todays_items(with_ids(water_the_plants()), later)) == [("17:00", "Water the plants", "missed")]
+
+
+def test_the_wait_is_never_shorter_than_a_second():
+    now = moment("2026-12-02 23:59:59.900000")
+    assert seconds_until_something_changes([], now) >= 1

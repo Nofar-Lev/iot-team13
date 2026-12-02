@@ -99,6 +99,37 @@ def test_the_whole_range_of_ordinary_ports_is_accepted(usable_port):
     assert read_command_line(ServerConfig(), ["--port", usable_port]).port == int(usable_port)
 
 
+# --- Where the saved layout and the draft are kept -----------------------------------------------
+
+def test_the_saved_layout_and_the_draft_are_in_the_programs_data_folder_by_default():
+    config = read_command_line(ServerConfig(), ["--port", "23634"])
+    assert config.saved_layout_path == ServerConfig().saved_layout_path
+    assert config.saved_layout_path.parent == config.data_dir
+    assert config.draft_layout_path.parent == config.data_dir
+
+
+def test_another_folder_for_them_moves_both_and_nothing_else(tmp_path):
+    config = read_command_line(ServerConfig(), ["--port", "23634", "--saved-layouts-folder", str(tmp_path)])
+    assert config.saved_layout_path == tmp_path / "saved_layout.json"
+    assert config.draft_layout_path == tmp_path / "draft_layout.json"
+    # The catalog, the default layout and the example data come with the code and stay with it.
+    assert config.catalog_path == ServerConfig().catalog_path
+    assert config.default_layout_path == ServerConfig().default_layout_path
+
+
+def test_a_server_started_with_another_folder_saves_there_and_not_beside_the_code(tmp_path, one_clock_layout):
+    from live_channel import save_as_an_editor
+    from server.app import create_app
+
+    elsewhere = tmp_path / "kept" / "by-the-machine"   # it does not exist yet
+    config = read_command_line(ServerConfig(), ["--port", "23634", "--saved-layouts-folder", str(elsewhere)])
+    app = create_app(config)
+    save_as_an_editor(app, one_clock_layout)
+
+    assert (elsewhere / "saved_layout.json").exists()
+    assert create_app(config).test_client().get("/api/layout").get_json()["layout"] == one_clock_layout
+
+
 # --- The addresses printed at the start ---------------------------------------------------------
 
 # The configuration as it is once a port was chosen.

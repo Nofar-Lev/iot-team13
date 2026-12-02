@@ -14,6 +14,11 @@ By default every device that can reach this computer can open the pages. To acce
 from one network only, also give this computer's address on that network:
 
     py run_server.py --port 23634 --host 100.64.0.10
+
+The saved layout and the draft are kept in this folder's "data" folder. A machine that gets
+new versions of the code keeps them somewhere that an update does not touch:
+
+    python3 run_server.py --port 8013 --host 127.0.0.1 --saved-layouts-folder /var/lib/iot-team-13
 """
 from __future__ import annotations
 
@@ -22,6 +27,7 @@ import os
 import socket
 import sys
 from dataclasses import replace
+from pathlib import Path
 from typing import Optional
 
 from server.app import create_app
@@ -55,13 +61,19 @@ def read_command_line(defaults: ServerConfig, command_line: Optional[list[str]] 
                         help=f"the port to listen on, {SMALLEST_PORT} to {LARGEST_PORT} (required)")
     parser.add_argument("--host", default=defaults.host,
                         help="the address to listen on (default: every network this computer is on)")
+    parser.add_argument("--saved-layouts-folder", type=Path, default=None,
+                        help="where the saved layout and the draft are kept (default: this program's data folder)")
     arguments = parser.parse_args(command_line)
 
     if arguments.port is None:
         sys.exit(HOW_TO_CHOOSE_A_PORT)
     if not SMALLEST_PORT <= arguments.port <= LARGEST_PORT:
         sys.exit(f"\n{arguments.port} cannot be a port here.\n" + HOW_TO_CHOOSE_A_PORT)
-    return replace(defaults, host=arguments.host, port=arguments.port)
+    config = replace(defaults, host=arguments.host, port=arguments.port)
+    if arguments.saved_layouts_folder is not None:
+        # The draft is kept next to the saved layout (config.py), so one path moves both.
+        config = replace(config, saved_layout_path=arguments.saved_layouts_folder / defaults.saved_layout_path.name)
+    return config
 
 
 # How long to wait for an answer when checking whether a program already holds the port.

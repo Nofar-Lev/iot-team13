@@ -1,1 +1,4 @@
 flask>=3.0
+# The list of the world's time zones, for telling the time where the display lives. Linux and
+# macOS have it built in; Windows does not, so there it comes from this package.
+tzdata; sys_platform == "win32"

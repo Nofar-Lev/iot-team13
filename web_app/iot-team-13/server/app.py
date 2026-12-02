@@ -14,16 +14,24 @@ from .layout_api import create_layout_api
 from .layout_store import LayoutStore
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
+from .local_time import Clock, clock_of
 from .one_editor_at_a_time import OneEditorAtATime
 from .pages import create_pages
+from .reminder_catalog import ReminderCatalog
+from .reminder_store import ReminderStore
+from .reminder_validation import problems_of_reminder
+from .reminders_api import create_reminders_api
 from .widget_catalog import WidgetCatalog
 
 # A layout is a few kilobytes. Anything much larger is not a layout.
 LARGEST_REQUEST_BYTES = 64 * 1024
 
 
-def create_app(config: Optional[ServerConfig] = None) -> Flask:
+def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = None) -> Flask:
+    """clock: what time it is where the display lives. Left out, it is the real clock of the
+    display's time zone; the tests hand in a clock that says what they choose."""
     config = config or ServerConfig()
+    clock = clock or clock_of(config.display_time_zone)
 
     # static_folder=None: the pages are served by our own code, not by Flask's default.
     app = Flask(__name__, static_folder=None)
@@ -41,6 +49,12 @@ def create_app(config: Optional[ServerConfig] = None) -> Flask:
     )
     drafts = DraftStore(config.draft_layout_path, validator=problems_of)
 
+    reminder_catalog = ReminderCatalog.load(config.reminder_catalog_path)
+    reminders = ReminderStore(
+        config.reminders_path,
+        is_good=lambda reminder: not problems_of_reminder(reminder, reminder_catalog),
+    )
+
     live_updates = LiveUpdates()
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
 
@@ -54,6 +68,7 @@ def create_app(config: Optional[ServerConfig] = None) -> Flask:
         create_catalog_api(catalog, config.demo_data_path),
         create_layout_api(store),
         create_editing_api(editors),
+        create_reminders_api(reminders, reminder_catalog, live_updates, clock),
         create_events_api(store, live_updates, editors, config.heartbeat_seconds),
     ):
         app.register_blueprint(part, url_prefix=app_path or None)
