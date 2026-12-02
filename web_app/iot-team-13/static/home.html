@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="static/css/display.css">
   <link rel="stylesheet" href="static/css/base.css">
   <link rel="stylesheet" href="static/css/home.css">
+  <link rel="stylesheet" href="static/css/dialog.css">
+  <link rel="stylesheet" href="static/css/reminder_form.css">
   <script type="module" src="static/js/home/home_main.js"></script>
 </head>
 <body class="home-page">
@@ -38,10 +40,11 @@
 
     <div class="home__side">
       <!-- Real: today's items, and under them, folded shut, the reminders of the other days.
-           Both lists come from the server. -->
+           Both lists come from the server. Add, and a press on a line, open the form. -->
       <section class="card" id="reminders-card">
         <div class="card__header">
           <h2 class="card__title">Reminders</h2>
+          <button class="button button--primary reminders-add" id="add-reminder-button" type="button">Add</button>
         </div>
         <p class="card__summary" id="reminders-summary"></p>
         <ul class="reminder-list" id="reminders-today" aria-label="Today"></ul>
@@ -49,6 +52,9 @@
                 aria-controls="reminders-other-days" aria-expanded="false" hidden></button>
         <ul class="reminder-list reminder-list--other-days" id="reminders-other-days"
             aria-label="On other days" hidden></ul>
+        <!-- A second Add button, shown only under a long list (second_add_button.js). -->
+        <button class="button button--primary reminders-add-below" id="add-reminder-button-below"
+                type="button" hidden>Add reminder</button>
       </section>
 
       <!-- Sample: an example of adding a reminder by typing or saying it. -->

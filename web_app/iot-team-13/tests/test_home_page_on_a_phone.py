@@ -61,8 +61,10 @@ def test_the_picture_of_the_display_is_whole_and_uses_the_width(open_page, viewp
 def test_every_button_is_large_enough_for_a_finger(open_page, viewport):
     home = open_home(open_page, viewport)
 
-    buttons = home.locator(".button, .icon-button").all()
-    assert len(buttons) >= 5   # Edit, the two screen arrows, the microphone, Send
+    # The buttons that are showing. (The second Add button of the reminders card is in the
+    # page but hidden until the list is long; test_reminder_form.py measures it when it shows.)
+    buttons = home.locator(".button:visible, .icon-button:visible").all()
+    assert len(buttons) >= 6   # Edit, the two screen arrows, Add, the microphone, Send
     for button in buttons:
         box = button.bounding_box()
         assert box["height"] >= SMALLEST_FINGER_TARGET, button.inner_text() or button.get_attribute("aria-label")

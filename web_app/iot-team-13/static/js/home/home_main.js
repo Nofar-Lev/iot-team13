@@ -4,6 +4,7 @@
 // Sample:  the box for typing or saying a reminder.
 
 import { fetchCatalog, fetchDemoData, fetchReminderCatalog } from "../common/server_api.js";
+import { createDialog } from "../common/dialog.js";
 import { showToast } from "../common/toast.js";
 import { icon } from "../common/icons.js";
 import { setUpDisplayCard } from "./display_card.js";
@@ -25,15 +26,24 @@ async function startHomePage() {
   });
   document.getElementById("edit-button").prepend(icon("pencil"));
 
+  // The page's dialog: the form of a reminder is shown in it.
+  const dialog = createDialog({
+    holder: document.body,
+    elementsBehind: [document.querySelector(".home-header"), document.querySelector(".home")],
+  });
+
   // The card fills itself in when the server answers; the page does not wait for it.
   setUpRemindersCard({
     catalog: reminderCatalog,
+    dialog,
     elements: {
       card: document.getElementById("reminders-card"),
       summary: document.getElementById("reminders-summary"),
       todaysList: document.getElementById("reminders-today"),
       fold: document.getElementById("other-days-fold"),
       otherDaysList: document.getElementById("reminders-other-days"),
+      addButton: document.getElementById("add-reminder-button"),
+      addButtonBelow: document.getElementById("add-reminder-button-below"),
     },
   });
 

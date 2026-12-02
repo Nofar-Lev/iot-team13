@@ -122,6 +122,25 @@ def problems_of_new_reminder(reminder: Any, catalog: ReminderCatalog, now: datet
     return problems
 
 
+def problems_of_changed_reminder(reminder: Any, catalog: ReminderCatalog, now: datetime,
+                                 as_it_was: dict[str, Any]) -> dict[str, str]:
+    """What is wrong with a change to a reminder that exists. The same rules as for a new one,
+    with one exception: a one-time reminder whose moment has passed may still be changed, as
+    long as its date and time stay as they were. Refusing a passed moment is there to catch a
+    slip in choosing it; correcting the text or the icon of today's missed item is no slip."""
+    problems = problems_of_reminder(reminder, catalog)
+    if problems:
+        return problems
+    moment_is_untouched = (
+        as_it_was["repeat"]["kind"] == ONCE
+        and reminder["repeat"] == as_it_was["repeat"]
+        and reminder["time"] == as_it_was["time"]
+    )
+    if not moment_is_untouched and has_already_passed(reminder, now):
+        problems["time"] = "This time has already passed."
+    return problems
+
+
 def tidied(reminder: dict[str, Any], catalog: ReminderCatalog) -> dict[str, Any]:
     """A good reminder in its one true form: the text without spaces around it, and the days
     of a weekly repeat in the order of the week, so that the same reminder is always written

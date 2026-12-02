@@ -7,7 +7,8 @@ from reminder_helpers import (
 from server.config import ServerConfig
 from server.reminder_catalog import ReminderCatalog
 from server.reminder_validation import (
-    date_of, has_already_passed, problems_of_new_reminder, problems_of_reminder, tidied, time_of,
+    date_of, has_already_passed, problems_of_changed_reminder, problems_of_new_reminder, problems_of_reminder,
+    tidied, time_of,
 )
 
 CATALOG = ReminderCatalog.load(ServerConfig().reminder_catalog_path)
@@ -179,6 +180,38 @@ def test_a_new_reminder_with_other_problems_is_told_those():
     assert problems_of_new_reminder(changed(one_time(WEDNESDAY, "09:00"), text=""), CATALOG, NOW) == {
         "text": "Write what to remember."
     }
+
+
+# --- Changing a reminder that exists ---------------------------------------------------------------
+
+def changed_problems(reminder, as_it_was):
+    return problems_of_changed_reminder(reminder, CATALOG, NOW, as_it_was)
+
+
+def test_a_passed_one_time_reminder_may_be_changed_while_its_moment_stays_as_it_was():
+    as_it_was = one_time(WEDNESDAY, "09:00")                 # NOW is 11:00 on that day
+    assert changed_problems({**as_it_was, "text": "Call the dentist", "icon": "calendar"}, as_it_was) == {}
+
+
+def test_moving_it_to_another_passed_moment_is_refused():
+    as_it_was = one_time(WEDNESDAY, "09:00")
+    assert changed_problems(one_time(WEDNESDAY, "10:00"), as_it_was) == {"time": "This time has already passed."}
+    assert changed_problems(one_time("2026-12-01", "09:00"), as_it_was) == {"time": "This time has already passed."}
+
+
+def test_a_repeating_reminder_cannot_be_changed_into_a_passed_one_time_reminder():
+    assert changed_problems(one_time(WEDNESDAY, "08:00"), morning_pills()) == {"time": "This time has already passed."}
+
+
+def test_a_change_is_checked_by_the_usual_rules_too():
+    as_it_was = one_time(WEDNESDAY, "09:00")
+    assert changed_problems({**as_it_was, "text": ""}, as_it_was) == {"text": "Write what to remember."}
+    assert changed_problems(None, as_it_was) != {}
+
+
+def test_a_change_to_a_moment_still_to_come_is_accepted():
+    assert changed_problems(one_time(WEDNESDAY, "17:00"), one_time(WEDNESDAY, "09:00")) == {}
+    assert changed_problems({**morning_pills(), "time": "07:00"}, morning_pills()) == {}
 
 
 # --- The tidy form ---------------------------------------------------------------------------------

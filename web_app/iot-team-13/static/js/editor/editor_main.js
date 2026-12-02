@@ -3,8 +3,8 @@
 //   editing_session.js   this page's part in "one editor at a time": asking to be the editor
 //                        in use, keeping the server's draft up to date, taking over (in
 //                        ../editing/, like everything the phone editor uses too)
-//   session_messages.js, dialog.js   what the session's messages say, and the dialog they
-//                        are shown in (../editing/)
+//   session_messages.js  what the session's messages say (../editing/). The dialog they
+//                        are shown in is every page's: ../common/dialog.js
 //   editor_state.js      the layout being edited, and the rules for changing it (../editing/)
 //   widget_palette.js    the list of widgets on the left
 //   drag_and_drop.js     dragging from the list and on the display
@@ -23,7 +23,7 @@ import { showToast } from "../common/toast.js";
 import { createDisplayView } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { createWidget } from "../display/widgets/index.js";
-import { createDialog } from "../editing/dialog.js";
+import { createDialog } from "../common/dialog.js";
 import { createEditingSession } from "../editing/editing_session.js";
 import { createEditorState } from "../editing/editor_state.js";
 import { createLeaving } from "../editing/leaving.js";

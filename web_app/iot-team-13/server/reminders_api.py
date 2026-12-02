@@ -37,7 +37,7 @@ from .live_updates import LiveUpdates
 from .local_time import Clock
 from .reminder_catalog import ReminderCatalog
 from .reminder_store import ReminderStore
-from .reminder_validation import problems_of_new_reminder, tidied
+from .reminder_validation import problems_of_changed_reminder, problems_of_new_reminder, tidied
 from .todays_items import comes_up_on, reminders_of_other_days, seconds_until_something_changes, todays_items
 
 
@@ -56,10 +56,14 @@ def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, day_clo
     def not_found():
         return jsonify({"errors": ["There is no such reminder. It may have been removed elsewhere."]}), 404
 
-    def checked_reminder_from_request():
-        """The reminder in the request in its tidy form, or the answer that refuses it."""
+    def checked_reminder_from_request(as_it_was=None):
+        """The reminder in the request in its tidy form, or the answer that refuses it.
+        as_it_was: the reminder that is being changed, or None for a new one."""
         reminder = request.get_json(silent=True)
-        problems = problems_of_new_reminder(reminder, catalog, clock())
+        if as_it_was is None:
+            problems = problems_of_new_reminder(reminder, catalog, clock())
+        else:
+            problems = problems_of_changed_reminder(reminder, catalog, clock(), as_it_was)
         if problems:
             return None, (jsonify({"problems": problems}), 400)
         return tidied(reminder, catalog), None
@@ -94,9 +98,10 @@ def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, day_clo
 
     @reminders_api.put("/api/reminders/<reminder_id>")
     def change_reminder(reminder_id: str):
-        if store.get(reminder_id) is None:
+        as_it_was = store.get(reminder_id)
+        if as_it_was is None:
             return not_found()
-        reminder, refusal = checked_reminder_from_request()
+        reminder, refusal = checked_reminder_from_request(as_it_was)
         if refusal:
             return refusal
         changed = store.change(reminder_id, reminder)

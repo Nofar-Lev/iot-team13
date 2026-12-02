@@ -106,3 +106,41 @@ test("every icon of the catalog has a picture, and so does the usual one", () =>
 test("the marks of the card have pictures", () => {
   for (const name of ["reminder_missed", "forward", "down"]) assert.ok(hasIcon(name), name);
 });
+
+// --- A date in words nobody can misread, and the second Add button --------------------------------
+
+import { dateInFullWords } from "../static/js/home/reminders/when_sentence.js";
+import { MOST_LINES_WITH_ONE_BUTTON, needsSecondAddButton } from "../static/js/home/reminders/second_add_button.js";
+
+test("a date is said with its day of the week, its month in words and its year", () => {
+  assert.equal(dateInFullWords("2026-12-02", catalog), "Wednesday, 2 December 2026");
+  assert.equal(dateInFullWords("2026-12-09", catalog), "Wednesday, 9 December 2026");
+  assert.equal(dateInFullWords("2026-12-06", catalog), "Sunday, 6 December 2026");
+  assert.equal(dateInFullWords("2027-01-01", catalog), "Friday, 1 January 2027");
+  assert.equal(dateInFullWords("2028-02-29", catalog), "Tuesday, 29 February 2028");
+});
+
+test("something that is not a real date has no words", () => {
+  for (const notADate of ["", "2026-02-30", "soon", "2026-13-01", undefined]) {
+    assert.equal(dateInFullWords(notADate, catalog), "");
+  }
+});
+
+test("a short list has the Add button of the header alone", () => {
+  assert.equal(MOST_LINES_WITH_ONE_BUTTON, 5);
+  assert.equal(needsSecondAddButton(0, 0, false), false);
+  assert.equal(needsSecondAddButton(5, 0, false), false);
+  assert.equal(needsSecondAddButton(2, 3, true), false);
+});
+
+test("a long list gets a second Add button under it", () => {
+  assert.equal(needsSecondAddButton(6, 0, false), true);
+  assert.equal(needsSecondAddButton(2, 4, true), true);
+  assert.equal(needsSecondAddButton(0, 6, true), true);
+});
+
+test("the other days count only while they are unfolded", () => {
+  assert.equal(needsSecondAddButton(5, 7, false), false);
+  assert.equal(needsSecondAddButton(5, 7, true), true);
+  assert.equal(needsSecondAddButton(0, 20, false), false);
+});

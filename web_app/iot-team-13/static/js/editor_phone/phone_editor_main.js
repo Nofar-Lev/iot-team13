@@ -25,8 +25,8 @@
 //
 //   editing_session.js       asking to be the editor in use, keeping the server's draft up
 //                            to date, taking over
-//   session_messages.js, dialog.js   what the session's messages say, and the dialog they
-//                            are shown in
+//   session_messages.js      what the session's messages say. The dialog they are shown
+//                            in is every page's: ../common/dialog.js
 //   saving.js, leaving.js    Save and Discard, and leaving with unsaved changes
 //
 // The drawing of the display (../display/) is the one every page uses.
@@ -34,7 +34,7 @@
 import { fetchCatalog, fetchDemoData } from "../common/server_api.js";
 import { showToast } from "../common/toast.js";
 import { preloadBackgrounds } from "../display/display_view.js";
-import { createDialog } from "../editing/dialog.js";
+import { createDialog } from "../common/dialog.js";
 import { createEditingSession } from "../editing/editing_session.js";
 import { createEditorState } from "../editing/editor_state.js";
 import { createLeaving } from "../editing/leaving.js";

@@ -38,6 +38,22 @@ function dateInWords(date, today) {
 }
 
 /**
+ * A date with its day of the week, in words nobody can misread: "Wednesday, 9 December 2026".
+ * The form shows it under its date box, because the box itself is written the way the
+ * browser's language writes dates, and "12/09/2026" is September to some and December to others.
+ *
+ * date: "2026-12-09". Returns "" for anything that is not a real date.
+ */
+export function dateInFullWords(date, catalog) {
+  const [year, month, day] = String(date).split("-").map(Number);
+  const moment = new Date(Date.UTC(year, month - 1, day));
+  const isARealDate = moment.getUTCFullYear() === year && moment.getUTCMonth() === month - 1 && moment.getUTCDate() === day;
+  if (!isARealDate) return "";
+  // The catalog lists the days Sunday first, which is also how JavaScript counts them.
+  return `${catalog.days[moment.getUTCDay()].name}, ${day} ${MONTHS[month - 1]} ${year}`;
+}
+
+/**
  * reminder: as the server keeps it: { text, time, repeat, icon }.
  * catalog:  the reminder catalog (api/reminder-catalog), for the names of the days.
  * today:    today's date on the display's clock, as the server gives it: "2026-12-02".

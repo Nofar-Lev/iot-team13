@@ -175,7 +175,7 @@ def test_the_longest_text_stays_inside_the_card(open_page, server, text, viewpor
     home.click(FOLD)
 
     card = home.locator("#reminders-card").bounding_box()
-    for part in home.locator("#reminders-card .reminder > *").all():
+    for part in home.locator("#reminders-card .reminder__open > *").all():
         box = part.bounding_box()
         assert box["x"] >= card["x"] and box["x"] + box["width"] <= card["x"] + card["width"] + 0.5, part.inner_text()
     # And the page did not grow sideways.

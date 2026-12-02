@@ -195,6 +195,35 @@ def test_a_reminder_cannot_be_changed_into_a_one_time_reminder_in_the_past(clien
     assert response.get_json() == {"problems": {"time": "This time has already passed."}}
 
 
+def test_the_text_and_icon_of_a_one_time_reminder_can_be_changed_after_its_time_has_passed(client, clock):
+    clock.set("2026-12-02 09:00")
+    clinic = add(client, call_the_clinic())                  # today at 10:30
+    clock.set("2026-12-02 12:15")
+
+    response = client.put(f"/api/reminders/{clinic['id']}", json={**call_the_clinic(), "text": "Call the dentist", "icon": "calendar"})
+    assert response.status_code == 200
+    assert today(client) == [("10:30", "Call the dentist", "missed")]
+
+
+def test_a_passed_one_time_reminder_cannot_be_moved_to_another_moment_that_has_passed(client, clock):
+    clock.set("2026-12-02 09:00")
+    clinic = add(client, call_the_clinic())                  # today at 10:30
+    clock.set("2026-12-02 12:15")
+
+    response = client.put(f"/api/reminders/{clinic['id']}", json={**call_the_clinic(), "time": "11:00"})
+    assert response.status_code == 400
+    assert response.get_json() == {"problems": {"time": "This time has already passed."}}
+
+
+def test_a_passed_one_time_reminder_can_be_moved_to_a_moment_still_to_come(client, clock):
+    clock.set("2026-12-02 09:00")
+    clinic = add(client, call_the_clinic())
+    clock.set("2026-12-02 12:15")
+
+    assert client.put(f"/api/reminders/{clinic['id']}", json={**call_the_clinic(), "time": "16:00"}).status_code == 200
+    assert today(client) == [("16:00", "Call the clinic", "waiting")]
+
+
 def test_changing_a_reminder_that_is_not_there_is_refused(client):
     response = client.put("/api/reminders/nobody", json=morning_pills())
     assert response.status_code == 404
