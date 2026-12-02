@@ -1,16 +1,19 @@
 // The home page: what the finished app's first page will look like.
 //
-// Real:    the picture of the display, its connection state, and the Edit button.
-// Sample:  the reminders, the "add reminder" button, the box for typing or saying a reminder.
+// Real:    the picture of the display, its connection state, the Edit button, and the reminders.
+// Sample:  the box for typing or saying a reminder.
 
-import { fetchCatalog, fetchDemoData } from "../common/server_api.js";
+import { fetchCatalog, fetchDemoData, fetchReminderCatalog } from "../common/server_api.js";
 import { showToast } from "../common/toast.js";
 import { icon } from "../common/icons.js";
 import { setUpDisplayCard } from "./display_card.js";
+import { setUpRemindersCard } from "./reminders/reminders_card.js";
 import { setUpSampleSections } from "./sample_sections.js";
 
 async function startHomePage() {
-  const [catalog, demoData] = await Promise.all([fetchCatalog(), fetchDemoData()]);
+  const [catalog, demoData, reminderCatalog] = await Promise.all([
+    fetchCatalog(), fetchDemoData(), fetchReminderCatalog(),
+  ]);
 
   setUpDisplayCard({
     catalog,
@@ -22,7 +25,19 @@ async function startHomePage() {
   });
   document.getElementById("edit-button").prepend(icon("pencil"));
 
-  setUpSampleSections({ demoData });
+  // The card fills itself in when the server answers; the page does not wait for it.
+  setUpRemindersCard({
+    catalog: reminderCatalog,
+    elements: {
+      card: document.getElementById("reminders-card"),
+      summary: document.getElementById("reminders-summary"),
+      todaysList: document.getElementById("reminders-today"),
+      fold: document.getElementById("other-days-fold"),
+      otherDaysList: document.getElementById("reminders-other-days"),
+    },
+  });
+
+  setUpSampleSections();
   document.body.dataset.ready = "true";
 }
 

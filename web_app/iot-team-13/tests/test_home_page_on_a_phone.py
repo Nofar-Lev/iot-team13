@@ -62,7 +62,7 @@ def test_every_button_is_large_enough_for_a_finger(open_page, viewport):
     home = open_home(open_page, viewport)
 
     buttons = home.locator(".button, .icon-button").all()
-    assert len(buttons) >= 5   # Edit, the two screen arrows, Add reminder, the microphone, Send
+    assert len(buttons) >= 5   # Edit, the two screen arrows, the microphone, Send
     for button in buttons:
         box = button.bounding_box()
         assert box["height"] >= SMALLEST_FINGER_TARGET, button.inner_text() or button.get_attribute("aria-label")

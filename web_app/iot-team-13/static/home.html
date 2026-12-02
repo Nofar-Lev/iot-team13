@@ -37,15 +37,18 @@
     </section>
 
     <div class="home__side">
-      <!-- Sample: an example of the reminders section. -->
-      <section class="card card--sample" id="reminders-card">
+      <!-- Real: today's items, and under them, folded shut, the reminders of the other days.
+           Both lists come from the server. -->
+      <section class="card" id="reminders-card">
         <div class="card__header">
-          <h2 class="card__title">Today's reminders</h2>
-          <span class="sample-label">Sample</span>
+          <h2 class="card__title">Reminders</h2>
         </div>
         <p class="card__summary" id="reminders-summary"></p>
-        <ul class="reminder-list" id="reminder-list"></ul>
-        <button class="button" id="add-reminder-button" type="button">Add reminder</button>
+        <ul class="reminder-list" id="reminders-today" aria-label="Today"></ul>
+        <button class="reminders-fold" id="other-days-fold" type="button"
+                aria-controls="reminders-other-days" aria-expanded="false" hidden></button>
+        <ul class="reminder-list reminder-list--other-days" id="reminders-other-days"
+            aria-label="On other days" hidden></ul>
       </section>
 
       <!-- Sample: an example of adding a reminder by typing or saying it. -->

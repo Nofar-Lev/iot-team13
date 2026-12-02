@@ -1,4 +1,4 @@
-/* The home page: the display's preview and state (real), and the sample sections.
+/* The home page: the display's preview and state and the reminders (real), and the sample section.
 
    It is one page for a desktop and for a phone. The rules for a small window and for a touch
    screen are at the end of this file. */
@@ -196,22 +196,23 @@
   text-decoration: none;
 }
 
-/* --- Reminders (sample) --------------------------------------------------------------------- */
+/* --- Reminders (real) ----------------------------------------------------------------------- */
 
 .reminder-list {
   display: grid;
   gap: 2px;
-  margin: 12px 0 16px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
+/* One line: today's item (picture, time, text, and "Missed" if its time has passed), or a
+   reminder of the other days (picture, text, and when it comes up). */
 .reminder {
-  --tick-colour: #ffffff;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 4px;
+  gap: 11px;
+  padding: 9px 2px;
   border-bottom: 1px solid #f0eee9;
 }
 
@@ -220,36 +221,77 @@
 }
 
 .reminder .icon {
+  flex: none;
   width: 20px;
   height: 20px;
+  color: var(--accent);
 }
 
 .reminder__time {
+  flex: none;
   width: 46px;
-  color: var(--ink-soft);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
+/* The text takes the room that is left, and goes on to a second line if it must. A long word
+   is broken, so that no text can push the line wider than the card. */
 .reminder__text {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reminder__when {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 13.5px;
 }
 
 .reminder__state {
+  flex: none;
   padding: 2px 10px;
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 500;
 }
 
-.reminder--done .icon { color: var(--good); }
-.reminder--done .reminder__text { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: #c9c5bb; }
-.reminder--done .reminder__state { background: #e4f5ec; color: #17754a; }
-
 .reminder--missed .icon { color: #d07a12; }
+.reminder--missed .reminder__text { color: var(--ink-soft); }
 .reminder--missed .reminder__state { background: #fdebd2; color: #a35a05; }
 
-.reminder--waiting .icon { color: #a9a59b; }
-.reminder--waiting .reminder__state { background: #efede8; color: var(--ink-soft); }
+/* The line that folds the other days: an arrow, "On other days", and how many there are. */
+.reminders-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 2px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reminders-fold .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-soft);
+}
+
+.reminders-fold__count {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.reminder-list--other-days {
+  margin-top: 2px;
+}
 
 /* --- Typing or saying a reminder (sample) --------------------------------------------------- */
 
@@ -296,6 +338,19 @@
     border-radius: 18px;
   }
 
+  /* A reminder of the other days takes two lines: its text, and under it when it comes up,
+     so that a long "when" never squeezes the text out. */
+  .reminder-list--other-days .reminder {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .reminder-list--other-days .reminder__when {
+    /* Under the text, starting where it starts: past the picture's width and the gap after it. */
+    flex: 0 0 calc(100% - 31px);
+    margin-left: 31px;
+  }
+
   /* The Edit button gets a line of its own, as wide as the card. */
   .display-card__footer .button {
     flex: 1 0 100%;
@@ -338,5 +393,9 @@
   .home-page .icon-button {
     width: 44px;
     height: 44px;
+  }
+
+  .reminders-fold {
+    min-height: 44px;
   }
 }

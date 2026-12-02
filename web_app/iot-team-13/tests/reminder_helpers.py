@@ -55,3 +55,22 @@ def dentist():            # one time, a week later
 def with_ids(*reminders):
     """The reminders as the store would hand them out: each with an id, "r1", "r2" and so on."""
     return [{"id": f"r{number}", **reminder} for number, reminder in enumerate(reminders, start=1)]
+
+
+def lunch():
+    return {"text": "Lunch", "time": "13:00", "repeat": {"kind": "daily"}, "icon": "meal"}
+
+
+def call_grandma():       # every Friday; not due on the pretend Wednesday
+    return {"text": "Call grandma", "time": "11:00", "repeat": {"kind": "weekly", "days": ["fri"]}, "icon": "heart"}
+
+
+def add_the_reminders_of_the_mockups(server):
+    """Give a running test server the reminders that the mock-ups show, and leave its display
+    clock at 12:15 on the pretend Wednesday. They are added "in the morning", while the
+    one-time call to the clinic at 10:30 is still ahead; added at 12:15 it would be refused."""
+    server.set_display_time("2026-12-02 07:00")
+    for reminder in (morning_pills(), call_the_clinic(), lunch(), water_the_plants(), take_out_the_bins(),
+                     evening_pills(), dentist(), call_grandma()):
+        server.add_reminder(reminder)
+    server.set_display_time("2026-12-02 12:15")

@@ -57,8 +57,15 @@ def sideways(phone: tuple) -> dict:
 class RunningServer:
     """The real server, as a separate program that a test can stop and start again."""
 
-    def __init__(self, saved_layout_path: Path, take_over_seconds: float = None, app_path: str = None):
+    def __init__(self, saved_layout_path: Path, take_over_seconds: float = None, app_path: str = None,
+                 display_time: str = None):
         self.saved_layout_path = saved_layout_path
+        # The moment it is on the display's clock, for example "2026-12-02 12:15", kept in a
+        # file that the server reads. None leaves the server on the real clock.
+        self._display_time_file = saved_layout_path.with_name("display_time.txt")
+        self._has_a_set_clock = display_time is not None
+        if self._has_a_set_clock:
+            self.set_display_time(display_time)
         # None leaves the app at the path it is usually served at.
         self._app_path = app_path
         # The unsaved work of the editor in use. The file exists only while something is unsaved.
@@ -84,7 +91,8 @@ class RunningServer:
             [sys.executable, str(TESTS_DIR / "serve_with_temporary_data.py"),
              str(self.port), str(self.saved_layout_path),
              *(["--take-over-seconds", str(self._take_over_seconds)] if self._take_over_seconds is not None else []),
-             *(["--app-path", self._app_path] if self._app_path is not None else [])],
+             *(["--app-path", self._app_path] if self._app_path is not None else []),
+             *(["--display-time-file", str(self._display_time_file)] if self._has_a_set_clock else [])],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         deadline = time.monotonic() + 15
@@ -105,6 +113,23 @@ class RunningServer:
     def read_layout(self) -> dict:
         with urllib.request.urlopen(f"{self.address}/api/layout", timeout=2) as answer:
             return json.load(answer)
+
+    def set_display_time(self, moment: str) -> None:
+        """Move the display's clock, for a server that was started with a clock of its own."""
+        assert self._has_a_set_clock, "This server runs on the real clock"
+        # Written whole and swapped in, so that the server never reads half a moment.
+        temporary = self._display_time_file.with_suffix(".tmp")
+        temporary.write_text(moment, encoding="utf-8")
+        temporary.replace(self._display_time_file)
+
+    def add_reminder(self, reminder: dict) -> dict:
+        """Add a reminder the way a page does. Returns it as the server kept it, with its id."""
+        request = urllib.request.Request(
+            f"{self.address}/api/reminders", data=json.dumps(reminder).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=2) as answer:
+            return json.load(answer)["reminder"]
 
     def read_draft(self):
         """The draft the server keeps, or None when nothing is unsaved."""
@@ -129,9 +154,16 @@ def browser():
 @pytest.fixture
 def server(tmp_path, request):
     """The real server. A test marked with @pytest.mark.take_over_seconds(2) gets a server
-    that gives an editor two seconds, not twenty, to answer a take-over."""
-    marker = request.node.get_closest_marker("take_over_seconds")
-    running = RunningServer(tmp_path / "saved_layout.json", take_over_seconds=marker.args[0] if marker else None)
+    that gives an editor two seconds, not twenty, to answer a take-over. A test marked with
+    @pytest.mark.display_time("2026-12-02 12:15") gets a server whose display clock says that
+    moment, and stays there until the test moves it with server.set_display_time()."""
+    take_over = request.node.get_closest_marker("take_over_seconds")
+    display_time = request.node.get_closest_marker("display_time")
+    running = RunningServer(
+        tmp_path / "saved_layout.json",
+        take_over_seconds=take_over.args[0] if take_over else None,
+        display_time=display_time.args[0] if display_time else None,
+    )
     running.start()
     yield running
     running.stop()

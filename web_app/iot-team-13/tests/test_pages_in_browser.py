@@ -346,6 +346,5 @@ def test_the_edit_button_opens_the_editor(open_page):
 def test_a_sample_button_says_that_it_is_a_sample(open_page):
     home = open_page("/", DESKTOP)
     home.wait_for_selector("body[data-ready]")
-    expect(home.locator(".reminder")).to_have_count(5)
-    home.click("#add-reminder-button")
+    home.click("#microphone-button")
     expect(home.locator(".toast")).to_contain_text("sample")

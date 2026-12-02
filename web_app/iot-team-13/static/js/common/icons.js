@@ -49,9 +49,30 @@ const ICONS = {
   },
   reminder_waiting: { box: 24, shapes: `<circle cx="12" cy="12" r="9" ${LINE}/>` },
 
+  // --- The pictures a reminder can have. One for every icon of data/reminder_catalog.json,
+  //     named "reminder_icon_" and the icon's id there. ---
+  reminder_icon_bell: { box: 24, shapes: `<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" ${LINE}/>` },
+  reminder_icon_pill: {
+    box: 24,
+    shapes: `<rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-40 12 12)" ${LINE}/><path d="M9.8 9.2l4.4 5.6" ${LINE}/>`,
+  },
+  reminder_icon_phone: {
+    box: 24,
+    shapes: `<path d="M6 4h3l1.5 4-2 1.5a10 10 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4 6a2 2 0 0 1 2-2z" ${LINE}/>`,
+  },
+  reminder_icon_meal: { box: 24, shapes: `<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 3c-2.5 2-2.5 7 0 9.5V21" ${LINE}/>` },
+  reminder_icon_water: { box: 24, shapes: `<path d="M12 3.5c3 3.8 5.5 6.6 5.5 10a5.5 5.5 0 0 1-11 0c0-3.4 2.5-6.2 5.5-10z" ${LINE}/>` },
+  reminder_icon_bed: {
+    box: 24,
+    shapes: `<path d="M3 19v-9M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5" ${LINE}/><circle cx="7" cy="11.5" r="1.6" ${LINE}/>`,
+  },
+  reminder_icon_calendar: { box: 24, shapes: `<path d="M5 6h14v14H5zM5 10.5h14M9 4v4M15 4v4" ${LINE}/>` },
+  reminder_icon_heart: { box: 24, shapes: `<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" ${LINE}/>` },
+
   // --- Buttons in the pages ---
   back: { box: 24, shapes: `<path d="M15 5l-7 7 7 7" ${LINE}/>` },
   forward: { box: 24, shapes: `<path d="M9 5l7 7-7 7" ${LINE}/>` },
+  down: { box: 24, shapes: `<path d="M5 9l7 7 7-7" ${LINE}/>` },
   plus: { box: 24, shapes: `<path d="M12 5v14M5 12h14" ${LINE}/>` },
   close: { box: 24, shapes: `<path d="M6 6l12 12M18 6L6 18" ${LINE}/>` },
   pencil: { box: 24, shapes: `<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" ${LINE}/>` },

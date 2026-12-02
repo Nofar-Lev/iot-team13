@@ -4,18 +4,22 @@ The browser tests run this as a separate program, so that they can stop the serv
 it again the way a person would.
 
     python3 tests/serve_with_temporary_data.py PORT PATH_OF_SAVED_LAYOUT
-            [--take-over-seconds SECONDS] [--app-path PATH]
+            [--take-over-seconds SECONDS] [--app-path PATH] [--display-time-file PATH]
 
-The draft is kept next to the saved layout, so it is in the test's folder too.
+The draft and the reminders are kept next to the saved layout, so they are in the test's
+folder too.
 
 --take-over-seconds shortens the time an editor has to answer when another one asks to take
 over, for the tests that let that time run out. --app-path serves the app at another path
 than its usual one ("" for the top of the address), for the tests that check that the pages
-work wherever the app is served.
+work wherever the app is served. --display-time-file names a file that holds the moment it is
+on the display's clock, for example "2026-12-02 12:15"; the server reads it every time it
+needs the time, so a test moves the clock by writing the file. Without it the clock is real.
 """
 import argparse
 import sys
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 WEB_APP_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +35,7 @@ def main() -> None:
     parser.add_argument("saved_layout_path", type=Path)
     parser.add_argument("--take-over-seconds", type=float)
     parser.add_argument("--app-path")
+    parser.add_argument("--display-time-file", type=Path)
     asked = parser.parse_args()
 
     config = replace(ServerConfig(), host="127.0.0.1", port=asked.port, saved_layout_path=asked.saved_layout_path)
@@ -38,7 +43,11 @@ def main() -> None:
         config = replace(config, take_over_seconds=asked.take_over_seconds)
     if asked.app_path is not None:
         config = replace(config, app_path=asked.app_path)
-    create_app(config).run(host=config.host, port=config.port, threaded=True)
+
+    clock = None   # the real one
+    if asked.display_time_file is not None:
+        clock = lambda: datetime.fromisoformat(asked.display_time_file.read_text(encoding="utf-8").strip())
+    create_app(config, clock=clock).run(host=config.host, port=config.port, threaded=True)
 
 
 if __name__ == "__main__":
