@@ -46,9 +46,10 @@ class ServerConfig:
     display_time_zone: str = "Asia/Jerusalem"
 
     @property
-    def reminders_path(self) -> Path:
-        """The reminders, kept next to the saved layout."""
-        return self.saved_layout_path.with_name("reminders.json")
+    def database_path(self) -> Path:
+        """The database, kept next to the saved layout: the reminders, and the record of the
+        days that have ended (server/database.py)."""
+        return self.saved_layout_path.with_name("smart_screen.db")
 
     @property
     def reminder_catalog_path(self) -> Path:

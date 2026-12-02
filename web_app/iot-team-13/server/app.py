@@ -7,6 +7,8 @@ from flask import Flask, redirect, request
 
 from .catalog_api import create_catalog_api
 from .config import ServerConfig
+from .database import Database
+from .day_closing import DayClosing
 from .draft_store import DraftStore
 from .editing_api import create_editing_api
 from .events_api import create_events_api
@@ -17,6 +19,7 @@ from .live_updates import LiveUpdates
 from .local_time import Clock, clock_of
 from .one_editor_at_a_time import OneEditorAtATime
 from .pages import create_pages
+from .past_days_store import PastDaysStore
 from .reminder_catalog import ReminderCatalog
 from .reminder_store import ReminderStore
 from .reminder_validation import problems_of_reminder
@@ -50,10 +53,12 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     drafts = DraftStore(config.draft_layout_path, validator=problems_of)
 
     reminder_catalog = ReminderCatalog.load(config.reminder_catalog_path)
+    database = Database(config.database_path)
     reminders = ReminderStore(
-        config.reminders_path,
+        database,
         is_good=lambda reminder: not problems_of_reminder(reminder, reminder_catalog),
     )
+    day_closing = DayClosing(reminders, PastDaysStore(database))
 
     live_updates = LiveUpdates()
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
@@ -68,7 +73,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         create_catalog_api(catalog, config.demo_data_path),
         create_layout_api(store),
         create_editing_api(editors),
-        create_reminders_api(reminders, reminder_catalog, live_updates, clock),
+        create_reminders_api(reminders, reminder_catalog, day_closing, live_updates, clock),
         create_events_api(store, live_updates, editors, config.heartbeat_seconds),
     ):
         app.register_blueprint(part, url_prefix=app_path or None)

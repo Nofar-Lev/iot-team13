@@ -336,10 +336,10 @@ def test_a_change_of_reminders_leaves_the_layout_alone(client, default_layout):
 
 # --- Where they are kept, and where they answer ------------------------------------------------------
 
-def test_reminders_are_kept_next_to_the_saved_layout(config, client):
+def test_reminders_are_kept_in_a_database_next_to_the_saved_layout(config, client):
     add(client, morning_pills())
-    assert config.reminders_path == config.saved_layout_path.with_name("reminders.json")
-    assert config.reminders_path.exists()
+    assert config.database_path == config.saved_layout_path.with_name("smart_screen.db")
+    assert config.database_path.exists()
 
 
 def test_reminders_survive_a_restart_of_the_server(config, clock, client):
@@ -358,7 +358,8 @@ def test_a_server_told_to_keep_its_files_elsewhere_keeps_the_reminders_there(tmp
     elsewhere = tmp_path / "kept" / "by-the-machine"
     config = read_command_line(ServerConfig(), ["--port", "23634", "--saved-layouts-folder", str(elsewhere)])
     add(create_app(config, clock=clock).test_client(), morning_pills())
-    assert (elsewhere / "reminders.json").exists()
+    assert (elsewhere / "smart_screen.db").exists()
+    assert not ServerConfig().database_path.exists() or ServerConfig().database_path != elsewhere / "smart_screen.db"
 
 
 def test_the_real_clock_is_used_when_no_other_is_given(config):
@@ -376,3 +377,198 @@ def test_the_addresses_are_under_the_apps_path_and_nowhere_else(config, address)
 
 def test_the_answers_are_never_kept_by_a_browser(client):
     assert "no-store" in client.get("/api/reminders").headers.get("Cache-Control", "")
+
+
+# --- The days that have ended are written down --------------------------------------------------------
+#
+# Nothing shows this record. The tests read it from the database the server keeps it in.
+
+def past_days(config):
+    from server.database import Database
+    from server.past_days_store import PastDaysStore
+    return PastDaysStore(Database(config.database_path))
+
+
+def recorded(config):
+    """Every recorded day as {date: [(time, text, status, hidden), ...]}."""
+    return {
+        day["date"]: [(item["time"], item["text"], item["status"], item["hidden"]) for item in day["items"]]
+        for day in past_days(config).days()
+    }
+
+
+def test_the_record_begins_on_the_day_the_server_is_first_asked(config, client):
+    from datetime import date
+    shown(client)
+    assert past_days(config).recorded_until() == date(2026, 12, 1)       # the day before the pretend Wednesday
+    assert recorded(config) == {}
+
+
+def test_during_the_day_nothing_is_written_down(config, client, clock):
+    add(client, morning_pills())
+    clock.set("2026-12-02 23:59:59")
+    shown(client)
+    assert recorded(config) == {}
+
+
+def test_after_midnight_the_day_is_written_down_with_what_became_of_each_item(config, client, clock):
+    clock.set("2026-12-02 07:00")
+    for reminder in (morning_pills(), call_the_clinic(), take_out_the_bins(), evening_pills()):
+        add(client, reminder)
+
+    clock.set("2026-12-03 00:00:01")
+    shown(client)
+    assert recorded(config) == {"2026-12-02": [
+        ("08:00", "Morning pills", "missed", False),
+        ("10:30", "Call the clinic", "missed", False),
+        ("21:00", "Evening pills", "missed", False),
+    ]}
+    assert past_days(config).recorded_until().isoformat() == "2026-12-02"
+
+
+def test_a_one_time_reminder_is_written_down_before_it_is_dropped(config, client, clock):
+    add(client, {**call_the_clinic(), "time": "18:00"})
+    clock.set("2026-12-03 09:00")
+    assert shown(client)["reminders"] == []                              # it is gone from the reminders
+    assert recorded(config) == {"2026-12-02": [("18:00", "Call the clinic", "missed", False)]}
+
+
+def test_an_item_hidden_with_the_x_is_written_down_and_marked_as_hidden(config, client, clock):
+    morning, _evening = add(client, morning_pills()), add(client, evening_pills())
+    client.post(f"/api/reminders/{morning['id']}/hide-today")
+    clock.set("2026-12-03 09:00")
+    shown(client)
+    assert recorded(config) == {"2026-12-02": [
+        ("08:00", "Morning pills", "missed", True),
+        ("21:00", "Evening pills", "missed", False),
+    ]}
+
+
+def test_a_day_is_written_down_only_once_however_often_the_server_is_asked(config, client, clock):
+    add(client, morning_pills())
+    clock.set("2026-12-03 09:00")
+    for _ in range(5):
+        shown(client)
+    assert list(recorded(config)) == ["2026-12-02"]
+
+
+def test_days_in_which_nobody_asked_are_all_written_down(config, client, clock):
+    add(client, morning_pills())
+    add(client, take_out_the_bins())                 # Monday and Thursday
+    clock.set("2026-12-05 10:00")                    # Saturday: nobody asked on Thursday or Friday
+    shown(client)
+    assert recorded(config) == {
+        "2026-12-02": [("08:00", "Morning pills", "missed", False)],
+        "2026-12-03": [("08:00", "Morning pills", "missed", False), ("19:00", "Take out the bins", "missed", False)],
+        "2026-12-04": [("08:00", "Morning pills", "missed", False)],
+    }
+
+
+def test_a_change_made_the_next_day_does_not_alter_what_was_written_about_yesterday(config, client, clock):
+    added = add(client, morning_pills())
+    clock.set("2026-12-03 09:00")
+    # The first thing the server hears on Thursday is the change itself.
+    client.put(f"/api/reminders/{added['id']}", json={**morning_pills(), "text": "Vitamins", "time": "09:30"})
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+
+
+def test_a_reminder_added_the_next_day_is_not_in_yesterdays_record(config, client, clock):
+    add(client, morning_pills())
+    clock.set("2026-12-03 09:00")
+    add(client, evening_pills())
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+
+
+def test_a_reminder_removed_the_next_day_is_still_in_yesterdays_record(config, client, clock):
+    added = add(client, morning_pills())
+    clock.set("2026-12-03 07:00")
+    client.delete(f"/api/reminders/{added['id']}")
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+
+
+def test_a_reminder_removed_after_its_time_today_keeps_todays_item_for_the_record(config, client, clock):
+    morning, _evening = add(client, morning_pills()), add(client, evening_pills())
+    client.delete(f"/api/reminders/{morning['id']}")         # at 12:15: its 08:00 has passed
+    assert today(client) == [("21:00", "Evening pills", "waiting")]
+
+    clock.set("2026-12-03 09:00")
+    shown(client)
+    assert recorded(config) == {"2026-12-02": [
+        ("08:00", "Morning pills", "missed", False),
+        ("21:00", "Evening pills", "missed", False),
+    ]}
+
+
+def test_the_item_of_a_removed_reminder_is_not_in_the_record_before_its_day_has_ended(config, client, clock):
+    morning = add(client, morning_pills())
+    client.delete(f"/api/reminders/{morning['id']}")
+    clock.set("2026-12-02 23:00")
+    shown(client)
+    assert recorded(config) == {}
+
+
+def test_a_reminder_removed_before_its_time_today_leaves_nothing_for_the_record(config, client, clock):
+    morning, evening = add(client, morning_pills()), add(client, evening_pills())
+    client.delete(f"/api/reminders/{evening['id']}")         # at 12:15: its 21:00 never came
+    clock.set("2026-12-03 09:00")
+    shown(client)
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+
+
+def test_a_hidden_item_whose_reminder_is_then_removed_is_recorded_as_hidden(config, client, clock):
+    morning = add(client, morning_pills())
+    client.post(f"/api/reminders/{morning['id']}/hide-today")
+    client.delete(f"/api/reminders/{morning['id']}")
+    clock.set("2026-12-03 09:00")
+    shown(client)
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", True)]}
+
+
+def test_the_record_goes_on_after_a_restart_of_the_server(config, clock, client):
+    add(client, morning_pills())
+    clock.set("2026-12-03 09:00")
+    shown(client)
+
+    after_restart = create_app(config, clock=clock).test_client()
+    clock.set("2026-12-04 09:00")
+    shown(after_restart)
+    assert list(recorded(config)) == ["2026-12-02", "2026-12-03"]
+
+
+def test_days_that_passed_while_the_server_was_off_are_written_down_when_it_is_back(config, clock, client):
+    add(client, morning_pills())
+    clock.set("2026-12-05 09:00")                    # it was off from Wednesday to Saturday
+    shown(create_app(config, clock=clock).test_client())
+    assert list(recorded(config)) == ["2026-12-02", "2026-12-03", "2026-12-04"]
+
+
+def test_nothing_of_the_record_is_handed_to_a_page(client, clock):
+    add(client, morning_pills())
+    clock.set("2026-12-03 09:00")
+    answer = shown(client)
+    assert set(answer) == {"revision", "date", "time", "today", "other_days", "reminders", "ask_again_in_seconds"}
+    assert "2026-12-02" not in str(answer)
+
+
+def test_writing_a_day_down_is_not_a_change_that_pages_hear_of(app, client, clock):
+    add(client, morning_pills())
+    home = Channel(app, "home")
+    home.next_news()
+    clock.set("2026-12-03 09:00")
+    shown(client)                                    # the day is written down here
+    add(client, evening_pills())
+    assert home.next_news_that_is_not_a_heartbeat() == ("reminders", {"revision": 2})
+    home.close()
+
+
+def test_a_server_told_to_keep_its_files_elsewhere_keeps_the_record_there(tmp_path, clock):
+    from run_server import read_command_line
+
+    elsewhere = tmp_path / "kept" / "by-the-machine"
+    config = read_command_line(ServerConfig(), ["--port", "23634", "--saved-layouts-folder", str(elsewhere)])
+    client = create_app(config, clock=clock).test_client()
+    add(client, morning_pills())
+    clock.set("2026-12-03 09:00")
+    shown(client)
+    assert list(recorded(config)) == ["2026-12-02"]
+    assert config.database_path == elsewhere / "smart_screen.db"

@@ -22,6 +22,9 @@ the form can say each next to its field:  {"problems": {"time": "This time has a
 
 Every change is announced on the live channel ("reminders", with the new revision), so that
 every open page shows it at once.
+
+Before any of these is answered, the days that have ended are closed (day_closing.py): each is
+written down, with what became of its items. That record has no address yet; nothing shows it.
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ from typing import Any
 
 from flask import Blueprint, jsonify, request
 
+from .day_closing import DayClosing
 from .live_updates import LiveUpdates
 from .local_time import Clock
 from .reminder_catalog import ReminderCatalog
@@ -37,8 +41,14 @@ from .reminder_validation import problems_of_new_reminder, tidied
 from .todays_items import comes_up_on, reminders_of_other_days, seconds_until_something_changes, todays_items
 
 
-def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, live_updates: LiveUpdates, clock: Clock) -> Blueprint:
+def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, day_closing: DayClosing,
+                         live_updates: LiveUpdates, clock: Clock) -> Blueprint:
     reminders_api = Blueprint("reminders_api", __name__)
+
+    @reminders_api.before_request
+    def close_the_days_that_ended():
+        # First of all, whatever was asked: yesterday is written down before today is touched.
+        day_closing.close_the_days_that_ended(clock().date())
 
     def announce_the_change() -> None:
         live_updates.announce("reminders", {"revision": store.revision()})
@@ -61,7 +71,6 @@ def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, live_up
     @reminders_api.get("/api/reminders")
     def read_reminders():
         now = clock()
-        store.forget_what_is_over(now.date())
         reminders = store.all()
         items = todays_items(reminders, now, store.hidden_ids(now.date()))
         return jsonify({
@@ -98,7 +107,7 @@ def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, live_up
 
     @reminders_api.delete("/api/reminders/<reminder_id>")
     def remove_reminder(reminder_id: str):
-        if not store.remove(reminder_id):
+        if not day_closing.remove_reminder(reminder_id, clock()):
             return not_found()
         announce_the_change()
         return jsonify({"revision": store.revision()})
