@@ -128,3 +128,31 @@ def test_an_empty_file_becomes_a_database(database_path):
     Database(database_path)
     assert "reminders" in tables_of(database_path)
     assert [path.name for path in database_path.parent.iterdir()] == ["smart_screen.db"]
+
+
+# --- A database from before a column was added ------------------------------------------------------
+
+def test_a_database_made_before_a_column_existed_gets_it_and_keeps_what_it_has(database_path):
+    # The reminders table as the first version of the app made it, with one reminder in it.
+    old = sqlite3.connect(database_path)
+    old.executescript("""
+        CREATE TABLE reminders (
+            added_order INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, text TEXT NOT NULL,
+            time TEXT NOT NULL, icon TEXT NOT NULL, repeat_kind TEXT NOT NULL, repeat_date TEXT, repeat_days TEXT
+        );
+        INSERT INTO reminders (id, text, time, icon, repeat_kind) VALUES ('r1', 'Morning pills', '08:00', 'pill', 'daily');
+    """)
+    old.close()
+
+    with Database(database_path).reading() as connection:
+        row = connection.execute("SELECT * FROM reminders").fetchone()
+    assert (row["id"], row["text"], row["time"]) == ("r1", "Morning pills", "08:00")
+    assert row["set_at"] is None                       # the new column, with nothing in it
+
+
+def test_opening_an_up_to_date_database_again_changes_nothing(database_path):
+    Database(database_path)
+    Database(database_path)                            # the column is not added a second time
+    with Database(database_path).reading() as connection:
+        names = [row["name"] for row in connection.execute("PRAGMA table_info(reminders)")]
+    assert names.count("set_at") == 1

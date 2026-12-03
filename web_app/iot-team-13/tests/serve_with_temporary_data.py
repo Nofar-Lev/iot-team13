@@ -13,13 +13,14 @@ folder too.
 over, for the tests that let that time run out. --app-path serves the app at another path
 than its usual one ("" for the top of the address), for the tests that check that the pages
 work wherever the app is served. --display-time-file names a file that holds the moment it is
-on the display's clock, for example "2026-12-02 12:15"; the server reads it every time it
-needs the time, so a test moves the clock by writing the file. Without it the clock is real.
+where the device is, for example "2026-12-02 12:15"; the server reads it every time it needs
+the time, so a test moves the clock by writing the file. Without it the clock is real.
 """
 import argparse
 import sys
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 WEB_APP_DIR = Path(__file__).resolve().parent.parent
@@ -46,7 +47,13 @@ def main() -> None:
 
     clock = None   # the real one
     if asked.display_time_file is not None:
-        clock = lambda: datetime.fromisoformat(asked.display_time_file.read_text(encoding="utf-8").strip())
+        # The file says the time as the device's clock shows it. The server's clock gives the
+        # same moment in world time (server/local_time.py).
+        device_zone = ZoneInfo(config.display_time_zone)
+
+        def clock():
+            device_time = datetime.fromisoformat(asked.display_time_file.read_text(encoding="utf-8").strip())
+            return device_time.replace(tzinfo=device_zone).astimezone(timezone.utc)
     create_app(config, clock=clock).run(host=config.host, port=config.port, threaded=True)
 
 

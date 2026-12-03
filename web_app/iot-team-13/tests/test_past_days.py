@@ -90,3 +90,9 @@ def test_a_clock_that_went_back_makes_nothing_wait():
 
 def test_days_across_the_end_of_a_month_and_a_year():
     assert days_to_close(recorded_until=date(2026, 12, 30), today=date(2027, 1, 2)) == [date(2026, 12, 31), date(2027, 1, 1)]
+
+
+def test_a_reminder_that_was_set_after_its_time_that_day_has_no_line_in_the_days_record():
+    late = {**with_ids(morning_pills())[0], "set_at": "2026-12-02T22:00:00"}      # 08:00, set at 22:00 on Wednesday
+    assert record_of_day([late], WEDNESDAY) == []
+    assert [item["text"] for item in record_of_day([late], THURSDAY)] == ["Morning pills"]

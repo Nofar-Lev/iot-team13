@@ -10,7 +10,7 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect  # noqa: E402
 
 from browser_fixtures import COMMON_PHONE, sideways  # noqa: E402
-from reminder_helpers import add_the_reminders_of_the_mockups, evening_pills, morning_pills  # noqa: E402
+from reminder_helpers import add_the_reminders_of_the_mockups, evening_pills, lines_of, tea  # noqa: E402
 
 pytestmark = pytest.mark.display_time("2026-12-02 12:15")
 
@@ -25,7 +25,7 @@ THE_MOCKUPS_TODAY = EXAMPLE_ITEMS       # the mock-ups' reminders give the same 
 
 
 def rows(page, widget=WIDGET):
-    return [" ".join(text.split()) for text in page.locator(f"{widget} .reminders__row").all_inner_texts()]
+    return lines_of(page, f"{widget} .reminders__row")
 
 
 def statuses(page, widget=WIDGET):
@@ -87,10 +87,10 @@ def test_the_device_follows_every_change_at_once(open_page, server):
     assert rows(device) == ["21:00 Evening pills"]
     expect(device.locator("body")).to_have_attribute("data-reminders-revision", "1")
 
-    server.add_reminder(morning_pills())
+    server.add_reminder(tea())
     expect(device.locator(ROWS)).to_have_count(2)
-    assert statuses(device) == ["missed", "waiting"]
-    expect(device.locator(f"{WIDGET} .reminders__count")).to_have_text("1 to come")
+    assert rows(device) == ["16:00 Tea", "21:00 Evening pills"]
+    expect(device.locator(f"{WIDGET} .reminders__count")).to_have_text("2 to come")
     assert added["text"] in rows(device)[1]
 
 
@@ -132,9 +132,18 @@ def test_on_a_day_with_more_items_than_rows_the_ones_to_come_are_shown(open_page
     expect(device.locator(f"{WIDGET} .reminders__count")).to_have_text("6 to come")       # all of them, also the one with no row
 
 
+def test_an_ordinary_text_of_the_full_length_fits_a_line_of_the_widget(open_page, server):
+    server.add_reminder({**evening_pills(), "text": "Take the blue pill at ten"})                 # 25 characters
+    device = open_device(open_page)
+    text = device.locator(f"{ROWS} .reminders__text")
+    expect(text).to_have_text("Take the blue pill at ten")
+    # Nothing of it is cut off: the text needs no more room than it has.
+    assert text.evaluate("element => element.scrollWidth <= element.clientWidth")
+
+
 def test_a_long_text_is_cut_at_the_widgets_edge_and_never_sticks_out(open_page, server):
-    server.add_reminder({**evening_pills(), "text": "W" * 40})
-    server.add_reminder({**evening_pills(), "text": "<b>bold</b> & <i>not markup</i>", "time": "20:00"})
+    server.add_reminder({**evening_pills(), "text": "W" * 25})        # the widest text there can be
+    server.add_reminder({**evening_pills(), "text": "<b>bold</b> & <i>no</i>", "time": "20:00"})
     device = open_device(open_page)
 
     widget = device.locator(WIDGET).bounding_box()
@@ -142,7 +151,7 @@ def test_a_long_text_is_cut_at_the_widgets_edge_and_never_sticks_out(open_page, 
         box = text.bounding_box()
         assert box["x"] + box["width"] <= widget["x"] + widget["width"]
     # Typed text is shown as text, never as part of the page.
-    expect(device.locator(f"{ROWS} .reminders__text").first).to_have_text("<b>bold</b> & <i>not markup</i>")
+    expect(device.locator(f"{ROWS} .reminders__text").first).to_have_text("<b>bold</b> & <i>no</i>")
     expect(device.locator(f"{WIDGET} b, {WIDGET} i")).to_have_count(0)
 
 
@@ -212,9 +221,9 @@ def test_the_desktop_editor_shows_the_real_items_on_the_display_and_example_item
     assert rows(editor, in_the_list) == EXAMPLE_ITEMS
 
     # A reminder added elsewhere while the editor is open appears on its display too.
-    server.add_reminder(morning_pills())
+    server.add_reminder(tea())
     expect(editor.locator(f"{on_the_display} .reminders__row")).to_have_count(2)
-    assert rows(editor, on_the_display) == ["08:00 Morning pills", "21:00 Evening pills"]
+    assert rows(editor, on_the_display) == ["16:00 Tea", "21:00 Evening pills"]
 
 
 def test_the_phone_editor_shows_the_real_items_in_its_preview(open_page, server):
@@ -230,5 +239,5 @@ def test_the_phone_editor_shows_the_real_items_in_its_preview(open_page, server)
     expect(editor.locator(f"{in_the_preview} .reminders__row")).to_have_count(1)
     assert rows(editor, in_the_preview) == ["21:00 Evening pills"]
 
-    server.add_reminder(morning_pills())
+    server.add_reminder(tea())
     expect(editor.locator(f"{in_the_preview} .reminders__row")).to_have_count(2)

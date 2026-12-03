@@ -3,7 +3,7 @@
 Run it from the web_app folder:
 
     python3 tools/take_screenshots.py                        every set
-    python3 tools/take_screenshots.py one_editor_at_a_time   one set, or several
+    python3 tools/take_screenshots.py reminders              one set, or several
     python3 tools/take_screenshots.py --list                 which sets there are
 
 Each set starts the real server on this computer only, with data of its own that is thrown
@@ -31,12 +31,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from screenshots import one_editor_at_a_time  # noqa: E402
+from screenshots import one_editor_at_a_time, reminders  # noqa: E402
 from screenshots.studio import Studio  # noqa: E402
 
 # Every set of screenshots, by the name it is asked for.
 SETS = {
     "one_editor_at_a_time": one_editor_at_a_time,
+    "reminders": reminders,
 }
 
 

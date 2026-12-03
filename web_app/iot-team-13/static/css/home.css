@@ -259,6 +259,17 @@
   outline-offset: -2px;
 }
 
+/* A reminder that was just added or changed is lit up for a moment, so that the eye finds it. */
+.reminder--just-saved {
+  border-radius: 8px;
+  animation: reminder-just-saved 2.4s ease-out;
+}
+
+@keyframes reminder-just-saved {
+  from { background: var(--accent-soft); }
+  to { background: transparent; }
+}
+
 /* The small X at the end of a line. */
 .reminder__x {
   flex: none;

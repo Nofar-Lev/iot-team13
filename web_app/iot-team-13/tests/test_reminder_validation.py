@@ -46,15 +46,15 @@ def test_a_reminder_needs_a_text(text):
     assert problems(changed(morning_pills(), text=text)) == {"text": "Write what to remember."}
 
 
-def test_a_text_of_forty_characters_fits_and_one_more_does_not():
-    assert problems(changed(morning_pills(), text="x" * 40)) == {}
-    assert problems(changed(morning_pills(), text="x" * 41)) == {
-        "text": "Keep it to 40 characters, so that it fits on the display."
+def test_a_text_of_twenty_five_characters_fits_and_one_more_does_not():
+    assert problems(changed(morning_pills(), text="x" * 25)) == {}
+    assert problems(changed(morning_pills(), text="x" * 26)) == {
+        "text": "Keep it to 25 characters, so that it fits on the display."
     }
 
 
 def test_spaces_around_the_text_do_not_count():
-    assert problems(changed(morning_pills(), text="  " + "x" * 40 + "  ")) == {}
+    assert problems(changed(morning_pills(), text="  " + "x" * 25 + "  ")) == {}
 
 
 # --- The time ------------------------------------------------------------------------------------

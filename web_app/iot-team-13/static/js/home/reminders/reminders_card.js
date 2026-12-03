@@ -34,7 +34,31 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
   // --- Adding and changing ----------------------------------------------------------------------
 
   // After a change of its own the page asks the server at once, and does not wait for the news.
-  const form = createReminderForm({ dialog, catalog, onSaved: () => feed.refresh() });
+  const form = createReminderForm({ dialog, catalog, onSaved: showTheSavedReminder });
+
+  /**
+   * After a reminder was added or changed: show the new lists, and make sure the reminder
+   * can be seen in them. One that has an item today is in sight already. One that has none
+   * (it is for another day, or it starts tomorrow) would be saved without anything on the
+   * card seeming to change, so the other days are unfolded for it. Its line is lit up for a
+   * moment either way, so that the eye finds it.
+   */
+  async function showTheSavedReminder(reminderId) {
+    await feed.refresh();
+    if (reminderId === null || shown === null) return;
+
+    const isInToday = shown.today.some((item) => item.reminder_id === reminderId);
+    if (!isInToday && !otherDaysAreUnfolded && shown.other_days.some((reminder) => reminder.id === reminderId)) {
+      otherDaysAreUnfolded = true;
+      showFoldAndSecondButton();
+    }
+
+    const list = isInToday ? todaysList : otherDaysList;
+    const line = [...list.children].find((one) => one.dataset.reminderId === reminderId);
+    if (!line) return;
+    line.classList.add("reminder--just-saved");
+    line.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 
   const reminderWithId = (reminderId) => shown.reminders.find((one) => one.id === reminderId);
 

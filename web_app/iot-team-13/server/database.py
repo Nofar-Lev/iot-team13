@@ -32,7 +32,14 @@ CREATE TABLE IF NOT EXISTS reminders (
     icon         TEXT NOT NULL,
     repeat_kind  TEXT NOT NULL CHECK (repeat_kind IN ('once', 'daily', 'weekly')),
     repeat_date  TEXT,                                -- for 'once':   "2026-12-09"
-    repeat_days  TEXT                                 -- for 'weekly': "sun,wed,thu"
+    repeat_days  TEXT,                                -- for 'weekly': "sun,wed,thu"
+    -- The server's own. The three times are technical times (server_time.py), in the server's time.
+    set_at        TEXT,                               -- since when its time and repeat are as they are now
+    created_at    TEXT,                               -- when it was added
+    last_modified TEXT,                               -- when it was last added to, changed, hidden or removed
+    deleted       INTEGER NOT NULL DEFAULT 0          -- 1: it was removed. The row stays until the device has
+                                                      -- heard of it (device_sync.py), so that it has a
+                                                      -- "last modified" to be found by
 );
 
 -- The reminders whose item was taken out of one day's list with the X. The reminder stays.
@@ -56,13 +63,23 @@ CREATE TABLE IF NOT EXISTS past_items (
 );
 CREATE INDEX IF NOT EXISTS past_items_by_day ON past_items (day);
 
--- Single values the server keeps: the revision number of the reminders, and the last day
--- that was written down in past_items.
+-- Single values the server keeps: the revision number of the reminders, the last day that
+-- was written down in past_items, the newest technical time given out, and up to when the
+-- device has the reminders.
 CREATE TABLE IF NOT EXISTS facts (
     name   TEXT PRIMARY KEY,
     value  TEXT NOT NULL
 );
 """
+
+# Columns that were added to a table after the first databases were made. A database from
+# before gets them when it is opened, with nothing in them, and keeps everything it has.
+COLUMNS_ADDED_LATER = [
+    ("reminders", "set_at", "TEXT"),
+    ("reminders", "created_at", "TEXT"),
+    ("reminders", "last_modified", "TEXT"),
+    ("reminders", "deleted", "INTEGER NOT NULL DEFAULT 0"),
+]
 
 # How long a change waits for another one that is being saved at the same moment.
 WAIT_FOR_ANOTHER_CHANGE_SECONDS = 10
@@ -123,6 +140,10 @@ class Database:
         connection = self._open()
         try:
             connection.executescript(TABLES)
+            for table, column, kind in COLUMNS_ADDED_LATER:
+                columns_there = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+                if column not in columns_there:
+                    connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
         finally:
             connection.close()
 

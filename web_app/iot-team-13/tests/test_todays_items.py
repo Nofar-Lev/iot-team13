@@ -210,3 +210,53 @@ def test_asking_again_then_really_shows_the_change():
 def test_the_wait_is_never_shorter_than_a_second():
     now = moment("2026-12-02 23:59:59.900000")
     assert seconds_until_something_changes([], now) >= 1
+
+
+# --- A reminder has no item for a time that came before it was set -----------------------------------
+
+from server.todays_items import is_due_on  # noqa: E402
+
+
+def set_at(reminder, moment_text):
+    return {**reminder, "set_at": moment_text}
+
+
+def test_a_reminder_set_in_the_evening_for_the_morning_has_nothing_for_that_morning():
+    late = set_at(morning_pills(), "2026-12-02T22:00:00")            # 08:00 every day, set at 22:00
+    assert not is_due_on(late, WEDNESDAY)
+    assert is_due_on(late, THURSDAY)
+    assert todays_items(with_ids(late), moment("2026-12-02 22:30")) == []
+    assert summary(todays_items(with_ids(late), moment("2026-12-03 09:00"))) == [("08:00", "Morning pills", "missed")]
+
+
+def test_a_reminder_set_before_its_time_has_its_item_that_day():
+    early = set_at(morning_pills(), "2026-12-02T07:59:59")
+    assert is_due_on(early, WEDNESDAY)
+
+
+@pytest.mark.parametrize("moment_it_was_set, has_an_item_today", [
+    ("2026-12-02T07:00:00", True),
+    ("2026-12-02T08:00:00", True),      # in the very minute it is for
+    ("2026-12-02T08:00:59", True),
+    ("2026-12-02T08:01:00", False),     # a minute too late: it starts tomorrow
+    ("2026-12-02T23:59:59", False),
+    ("2026-12-01T23:00:00", True),      # set yesterday
+])
+def test_the_minute_a_reminder_is_set_in_decides(moment_it_was_set, has_an_item_today):
+    assert is_due_on(set_at(morning_pills(), moment_it_was_set), WEDNESDAY) is has_an_item_today
+
+
+def test_a_reminder_with_no_such_moment_counts_as_having_always_been_there():
+    assert is_due_on(morning_pills(), WEDNESDAY)
+    assert is_due_on(set_at(morning_pills(), None), WEDNESDAY)
+
+
+def test_the_day_must_still_be_one_of_its_days():
+    bins = set_at(take_out_the_bins(), "2026-11-01T10:00:00")        # Monday and Thursday
+    assert not is_due_on(bins, WEDNESDAY)
+    assert is_due_on(bins, THURSDAY)
+
+
+def test_it_is_still_listed_among_the_other_days_from_the_moment_it_is_set():
+    late = set_at(morning_pills(), "2026-12-02T22:00:00")
+    assert [reminder["text"] for reminder in reminders_of_other_days(with_ids(late), WEDNESDAY)] == ["Morning pills"]

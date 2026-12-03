@@ -36,14 +36,34 @@ def comes_up_on(reminder: Reminder, day: date) -> bool:
     return False
 
 
+def is_due_on(reminder: Reminder, day: date) -> bool:
+    """Whether a reminder has an item on this day: the day is one of its days, and the
+    reminder had been set by the time of day it is for.
+
+    A reminder that is set at ten in the evening for seven every morning has nothing for this
+    morning: at seven it did not exist, so nothing was missed. Its first item is tomorrow's.
+    The same holds when the time or the repeat of a reminder is changed: what counts is since
+    when it has been as it is now ("set_at", which the server writes; a reminder without it
+    counts as having always been there).
+    """
+    if not comes_up_on(reminder, day):
+        return False
+    set_at = reminder.get("set_at")
+    if set_at is None:
+        return True
+    its_moment = datetime.combine(day, time_of(reminder["time"]))
+    # The minute it was set in counts: set at 21:00:40 for 21:00, it is still for today.
+    return its_moment >= datetime.fromisoformat(set_at).replace(second=0, microsecond=0)
+
+
 def todays_items(reminders: Iterable[Reminder], now: datetime, hidden_ids: Iterable[str] = ()) -> list[dict[str, Any]]:
-    """Today's items, earliest first: every reminder that is due today, except the ones that
-    were hidden for today, each with what became of it."""
+    """Today's items, earliest first: every reminder that has an item today, except the ones
+    that were hidden for today, each with what became of it."""
     hidden = set(hidden_ids)
     this_minute = now.time().replace(second=0, microsecond=0)
     items = []
     for reminder in reminders:
-        if reminder["id"] in hidden or not comes_up_on(reminder, now.date()):
+        if reminder["id"] in hidden or not is_due_on(reminder, now.date()):
             continue
         # The minute a reminder is set for is still "to come"; it is missed once that minute is over.
         status = MISSED if time_of(reminder["time"]) < this_minute else WAITING

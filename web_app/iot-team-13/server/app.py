@@ -16,7 +16,9 @@ from .layout_api import create_layout_api
 from .layout_store import LayoutStore
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
-from .local_time import Clock, clock_of
+from .device_sync import DeviceSync
+from .device_sync_api import create_device_sync_api
+from .local_time import Clock, device_clock, real_clock
 from .one_editor_at_a_time import OneEditorAtATime
 from .pages import create_pages
 from .past_days_store import PastDaysStore
@@ -31,10 +33,11 @@ LARGEST_REQUEST_BYTES = 64 * 1024
 
 
 def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = None) -> Flask:
-    """clock: what time it is where the display lives. Left out, it is the real clock of the
-    display's time zone; the tests hand in a clock that says what they choose."""
+    """clock: the moment it is now, in world time. Left out, it is the real clock; the tests
+    hand in a clock that says what they choose. The device's time (for "today" and for the
+    times of reminders) and the technical times are both told from it (local_time.py)."""
     config = config or ServerConfig()
-    clock = clock or clock_of(config.display_time_zone)
+    clock = clock or real_clock
 
     # static_folder=None: the pages are served by our own code, not by Flask's default.
     app = Flask(__name__, static_folder=None)
@@ -57,8 +60,11 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     reminders = ReminderStore(
         database,
         is_good=lambda reminder: not problems_of_reminder(reminder, reminder_catalog),
+        clock=clock,
+        device_time_zone=config.display_time_zone,
     )
     day_closing = DayClosing(reminders, PastDaysStore(database))
+    device_sync = DeviceSync(database)
 
     live_updates = LiveUpdates()
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
@@ -73,7 +79,11 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         create_catalog_api(catalog, config.demo_data_path),
         create_layout_api(store),
         create_editing_api(editors),
-        create_reminders_api(reminders, reminder_catalog, day_closing, live_updates, clock),
+        create_reminders_api(
+            reminders, reminder_catalog, day_closing, device_sync, live_updates,
+            clock=device_clock(clock, config.display_time_zone),
+        ),
+        create_device_sync_api(device_sync, live_updates),
         create_events_api(store, live_updates, editors, config.heartbeat_seconds),
     ):
         app.register_blueprint(part, url_prefix=app_path or None)

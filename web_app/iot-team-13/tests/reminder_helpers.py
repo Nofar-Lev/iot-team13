@@ -2,7 +2,11 @@
 
 The pretend day is Wednesday, 2 December 2026, the day the mock-ups show.
 """
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+# The time zone of the device in the tests: the one the app ships with.
+DEVICE_TIME_ZONE = ZoneInfo("Asia/Jerusalem")
 
 WEDNESDAY = "2026-12-02"
 THURSDAY = "2026-12-03"
@@ -14,16 +18,24 @@ def moment(text):
 
 
 class ClockTheTestSets:
-    """A clock that says what the test tells it to. The server takes it in place of the real one."""
+    """A clock that says what the test tells it to. The server takes it in place of the real one.
+
+    The test says the time as the device's clock would show it ("2026-12-02 12:15", in Israel),
+    since that is what reminders are about. The server is handed the same moment in world
+    time, which is what its clock gives it."""
 
     def __init__(self, now="2026-12-02 12:15"):
         self.set(now)
 
     def set(self, now):
-        self._now = moment(now)
+        self._device_time = moment(now)
+
+    def device_time(self):
+        """The moment as the test said it: the date and time of day where the device is."""
+        return self._device_time
 
     def __call__(self):
-        return self._now
+        return self._device_time.replace(tzinfo=DEVICE_TIME_ZONE).astimezone(timezone.utc)
 
 
 def morning_pills():
@@ -74,3 +86,32 @@ def add_the_reminders_of_the_mockups(server):
                      evening_pills(), dentist(), call_grandma()):
         server.add_reminder(reminder)
     server.set_display_time("2026-12-02 12:15")
+
+
+def tea():                # every day at 16:00: still ahead at the pretend moment, 12:15
+    return {"text": "Tea", "time": "16:00", "repeat": {"kind": "daily"}, "icon": "meal"}
+
+
+def add_in_the_morning(server, *reminders):
+    """Give a running test server reminders as if they had been set at seven on the pretend
+    Wednesday, and leave its display clock at 12:15. A reminder has no item for a time of day
+    that came before it was set, so a test that wants today's 08:00 item to be there (and
+    missed) has to have set the reminder before 08:00."""
+    server.set_display_time("2026-12-02 07:00")
+    added = [server.add_reminder(reminder) for reminder in reminders]
+    server.set_display_time("2026-12-02 12:15")
+    return added
+
+
+def lines_of(page, selector):
+    """What each element that matches the selector says, as one text per element with single
+    spaces, read in ONE step inside the page.
+
+    The test tool's own way of reading a list (all_inner_texts) takes two steps: find the
+    elements, then read them. A page redraws its lists whenever the reminders change, and
+    after its own save it may draw twice a few milliseconds apart (once for the answer to the
+    save, once for the news of it). A redraw between the two steps leaves the tool reading
+    elements that were just replaced, and a browser gives the text of an element that is no
+    longer in the page without the line breaks between its parts: "Call grandmaEvery day"."""
+    texts = page.evaluate("selector => [...document.querySelectorAll(selector)].map((element) => element.innerText)", selector)
+    return [" ".join(text.split()) for text in texts]

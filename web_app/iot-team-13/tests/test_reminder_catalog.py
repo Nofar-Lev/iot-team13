@@ -28,5 +28,5 @@ def test_the_days_are_the_ones_the_rule_for_today_knows():
     assert set(shipped_catalog().day_ids) == set(DAY_IDS_FROM_MONDAY)
 
 
-def test_a_text_may_be_forty_characters_long():
-    assert shipped_catalog().longest_text == 40
+def test_a_text_may_be_twenty_five_characters_long():
+    assert shipped_catalog().longest_text == 25

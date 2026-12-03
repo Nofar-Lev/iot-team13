@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any, Iterable, Optional
 
-from .todays_items import MISSED, comes_up_on
+from .todays_items import MISSED, is_due_on
 
 Reminder = dict[str, Any]
 RecordedItem = dict[str, Any]
@@ -39,8 +39,8 @@ def recorded_item(reminder: Reminder, hidden: bool) -> RecordedItem:
 
 
 def record_of_day(reminders: Iterable[Reminder], day: date, hidden_ids: Iterable[str] = ()) -> list[RecordedItem]:
-    """What is written down when a day has ended: every reminder that was due on it, as one
-    line each, earliest first.
+    """What is written down when a day has ended: every reminder that had an item on it
+    (todays_items.is_due_on), as one line each, earliest first.
 
     hidden_ids: the reminders whose item was hidden from that day's list.
 
@@ -48,7 +48,7 @@ def record_of_day(reminders: Iterable[Reminder], day: date, hidden_ids: Iterable
     time had passed, its line was written at the moment it was removed: day_closing.py.)
     """
     hidden = set(hidden_ids)
-    items = [recorded_item(reminder, reminder["id"] in hidden) for reminder in reminders if comes_up_on(reminder, day)]
+    items = [recorded_item(reminder, reminder["id"] in hidden) for reminder in reminders if is_due_on(reminder, day)]
     return sorted(items, key=lambda item: (item["time"], item["text"].lower()))
 
 

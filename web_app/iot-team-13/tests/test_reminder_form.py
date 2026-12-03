@@ -8,7 +8,9 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect  # noqa: E402
 
 from browser_fixtures import COMMON_PHONE, SMALL_PHONE, sideways, upright  # noqa: E402
-from reminder_helpers import add_the_reminders_of_the_mockups, call_the_clinic, morning_pills  # noqa: E402
+from reminder_helpers import (  # noqa: E402
+    add_the_reminders_of_the_mockups, call_the_clinic, evening_pills, lines_of, morning_pills,
+)
 
 pytestmark = pytest.mark.display_time("2026-12-02 12:15")
 
@@ -33,7 +35,7 @@ def open_home(open_page, viewport=LAPTOP, as_phone=False, prepare=None):
 
 
 def lines(page, selector):
-    return [" ".join(text.split()) for text in page.locator(selector).all_inner_texts()]
+    return lines_of(page, selector)
 
 
 def choose_time(page, time):
@@ -192,7 +194,7 @@ def test_adding_a_one_time_reminder_for_a_later_date(open_page, server):
 
     expect(home.locator(FOLD)).to_have_text("On other days(1)")
     expect(home.locator("#reminders-summary")).to_have_text("Nothing for today.")
-    home.click(FOLD)
+    expect(home.locator("#reminders-other-days")).to_be_visible()       # unfolded by itself
     assert lines(home, OTHER_DAYS) == ["Dentist On 9 December at 14:30"]
 
 
@@ -232,7 +234,7 @@ def test_a_day_can_be_switched_off_again(open_page, server):
     choose_days(home, "Mon", "Tue", "Thu")
     choose_days(home, "Tue")                         # a second press takes it off
     save(home)
-    home.click(FOLD)
+    expect(home.locator("#reminders-other-days")).to_be_visible()       # unfolded by itself
     assert lines(home, OTHER_DAYS) == ["Take out the bins Every Monday and Thursday at 19:00"]
 
 
@@ -267,11 +269,93 @@ def test_the_form_opens_empty_again_after_a_reminder_was_added(open_page, server
     expect(home.locator("input[name=reminder-day]:checked")).to_have_count(0)
 
 
-def test_the_text_box_takes_no_more_than_forty_characters(open_page, server):
+def test_the_text_box_takes_no_more_than_twenty_five_characters(open_page, server):
     home = open_home(open_page)
     home.click(ADD)
-    home.locator("#reminder-text").press_sequentially("x" * 45)
-    expect(home.locator("#reminder-text")).to_have_value("x" * 40)
+    home.locator("#reminder-text").press_sequentially("x" * 30)
+    expect(home.locator("#reminder-text")).to_have_value("x" * 25)
+
+
+# --- After saving, the reminder can be seen ----------------------------------------------------------
+
+def test_a_reminder_that_is_not_in_today_unfolds_the_other_days_so_that_it_can_be_seen(open_page, server):
+    add_the_reminders_of_the_mockups(server)
+    home = open_home(open_page)
+    expect(home.locator("#reminders-other-days")).to_be_hidden()
+
+    home.click(ADD)
+    home.fill("#reminder-text", "Call the bank")
+    choose_time(home, "10:00")
+    choose_repeat(home, "Some days")
+    choose_days(home, "Mon")                         # today is a Wednesday
+    save(home)
+
+    expect(home.locator("#reminders-other-days")).to_be_visible()
+    expect(home.locator(FOLD)).to_have_attribute("aria-expanded", "true")
+    line = home.locator(OTHER_DAYS, has_text="Call the bank")
+    expect(line).to_be_visible()
+    expect(line).to_have_class("reminder reminder--just-saved")      # lit up for a moment
+
+
+def test_a_reminder_that_is_in_today_leaves_the_other_days_folded(open_page, server):
+    add_the_reminders_of_the_mockups(server)
+    home = open_home(open_page)
+    home.click(ADD)
+    home.fill("#reminder-text", "Tea")
+    choose_time(home, "16:00")
+    choose_repeat(home, "Every day")
+    save(home)
+
+    expect(home.locator("#reminders-other-days")).to_be_hidden()     # it is in sight already, in Today
+    line = home.locator(TODAY, has_text="Tea")
+    expect(line).to_have_class("reminder reminder--waiting reminder--just-saved")
+
+
+def test_a_reminder_that_starts_tomorrow_unfolds_the_other_days(open_page, server):
+    home = open_home(open_page)
+    home.click(ADD)
+    home.fill("#reminder-text", "Morning pills")
+    choose_time(home, "07:00")                       # it is 12:15: its first item is tomorrow's
+    choose_repeat(home, "Every day")
+    save(home)
+
+    expect(home.locator(TODAY)).to_have_count(0)
+    expect(home.locator(OTHER_DAYS, has_text="Morning pills")).to_be_visible()
+
+
+def test_the_other_days_stay_unfolded_if_they_already_were(open_page, server):
+    add_the_reminders_of_the_mockups(server)
+    home = open_home(open_page)
+    home.click(FOLD)
+    home.click(ADD)
+    home.fill("#reminder-text", "Tea")
+    choose_time(home, "16:00")
+    choose_repeat(home, "Every day")
+    save(home)
+    expect(home.locator("#reminders-other-days")).to_be_visible()
+
+
+def test_cancelling_the_form_unfolds_nothing(open_page, server):
+    add_the_reminders_of_the_mockups(server)
+    home = open_home(open_page)
+    home.click(ADD)
+    home.fill("#reminder-text", "Never mind")
+    home.click(CANCEL)
+    expect(home.locator("#reminders-other-days")).to_be_hidden()
+
+
+def test_on_a_phone_the_saved_reminder_is_brought_into_view(open_page, server):
+    add_the_reminders_of_the_mockups(server)
+    viewport = upright(COMMON_PHONE)
+    home = open_home(open_page, viewport, as_phone=True)
+    home.locator(ADD).tap()
+    home.fill("#reminder-text", "Call the bank")
+    choose_time(home, "10:00")
+    home.fill("#reminder-date", "2026-12-20")        # a one-time reminder for another day: the last line of the list
+    and_wait_for_the_card(home, lambda: home.locator(SAVE).tap())
+
+    line = home.locator(OTHER_DAYS, has_text="Call the bank")
+    expect(line).to_be_in_viewport()
 
 
 # --- What the form refuses ------------------------------------------------------------------------
@@ -337,11 +421,15 @@ def test_a_one_time_reminder_whose_time_has_passed_is_refused_next_to_the_time(o
     expect(home.locator("#reminder-text")).to_have_value("Call the clinic")      # nothing typed was lost
     assert what_the_server_has(server)["reminders"] == []
 
-    # What the person most likely meant: every day.
+    # What the person most likely meant: every day. That is accepted, and it starts tomorrow:
+    # nothing was missed this morning, when the reminder did not exist yet.
     choose_repeat(home, "Every day")
     save(home)
     expect(home.locator("#dialog")).to_be_hidden()
-    assert lines(home, TODAY) == ["09:00 Call the clinic Missed"]
+    expect(home.locator("#reminders-summary")).to_have_text("Nothing for today.")
+    expect(home.locator(TODAY)).to_have_count(0)
+    expect(home.locator("#reminders-other-days")).to_be_visible()       # unfolded by itself
+    assert lines(home, OTHER_DAYS) == ["Call the clinic Every day at 09:00"]
 
 
 def test_only_an_hour_with_no_minutes_is_not_a_time(open_page, server):
@@ -381,10 +469,10 @@ def test_problems_from_last_time_are_gone_when_the_form_opens_again(open_page, s
 def test_a_click_beside_the_form_does_nothing(open_page, server):
     home = open_home(open_page)
     home.click(ADD)
-    home.fill("#reminder-text", "Something long that I typed")
+    home.fill("#reminder-text", "Something that I typed")
     home.mouse.click(8, 8)                           # the dimmed page, far from the form
     expect(home.locator(FORM)).to_be_visible()
-    expect(home.locator("#reminder-text")).to_have_value("Something long that I typed")
+    expect(home.locator("#reminder-text")).to_have_value("Something that I typed")
 
 
 def test_cancel_closes_the_form_and_adds_nothing(open_page, server):
@@ -467,18 +555,53 @@ def test_changing_the_time_moves_todays_item_at_once(open_page, server):
     add_the_reminders_of_the_mockups(server)
     home = open_home(open_page)
     home.locator(TODAY, has_text="Lunch").locator(".reminder__open").click()
-    choose_time(home, "12:00")                       # it is 12:15: now it has passed
+    choose_time(home, "18:30")                       # from 13:00 to after the plants
     save(home)
 
     expect(home.locator(".toast")).to_have_text("Reminder changed.")
     assert lines(home, TODAY) == [
         "08:00 Morning pills Missed",
         "10:30 Call the clinic Missed",
-        "12:00 Lunch Missed",
         "17:00 Water the plants",
+        "18:30 Lunch",
         "21:00 Evening pills",
     ]
     assert len(what_the_server_has(server)["reminders"]) == 8        # changed, not added
+
+
+def test_a_time_changed_to_one_that_has_passed_today_leaves_today_and_starts_tomorrow(open_page, server):
+    add_the_reminders_of_the_mockups(server)
+    home = open_home(open_page)
+    home.locator(TODAY, has_text="Lunch").locator(".reminder__open").click()
+    choose_time(home, "12:00")                       # it is 12:15: today's 12:00 has gone by
+    save(home)
+
+    # No "12:00 Lunch, Missed": at 12:00 the reminder was not for 12:00.
+    expect(home.locator(TODAY, has_text="Lunch")).to_have_count(0)
+    expect(home.locator("#reminders-other-days")).to_be_visible()       # unfolded by itself
+    assert "Lunch Every day at 12:00" in lines(home, OTHER_DAYS)
+
+    server.set_display_time("2026-12-03 12:30")
+    home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")       # the page is looked at again
+    expect(home.locator(TODAY, has_text="Lunch")).to_contain_text("Missed")
+
+
+def test_a_reminder_added_for_an_hour_that_has_passed_today_starts_tomorrow(open_page, server):
+    home = open_home(open_page)
+    home.click(ADD)
+    home.fill("#reminder-text", "Morning pills")
+    choose_time(home, "07:00")                       # it is 12:15
+    choose_repeat(home, "Every day")
+    save(home)
+
+    expect(home.locator("#reminders-summary")).to_have_text("Nothing for today.")
+    expect(home.locator(TODAY)).to_have_count(0)     # and no "Missed" for this morning
+    expect(home.locator(FOLD)).to_have_text("On other days(1)")
+
+    server.set_display_time("2026-12-03 06:00")
+    home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(home.locator("#reminders-card")).to_have_attribute("data-date", "2026-12-03")
+    assert lines(home, TODAY) == ["07:00 Morning pills"]
 
 
 def test_changing_the_text_and_the_icon(open_page, server):
@@ -503,7 +626,7 @@ def test_a_reminder_that_is_no_longer_for_today_leaves_todays_list(open_page, se
     save(home)
 
     expect(home.locator(TODAY, has_text="Water the plants")).to_have_count(0)
-    home.click(FOLD)
+    expect(home.locator("#reminders-other-days")).to_be_visible()       # unfolded by itself
     assert "Water the plants Every Sun, Thu and Sat at 17:00" in lines(home, OTHER_DAYS)
 
 
@@ -516,7 +639,8 @@ def test_changing_the_kind_of_repeat(open_page, server):
     save(home)
 
     assert "Call grandma Every day at 11:00" in lines(home, OTHER_DAYS)
-    assert "11:00 Call grandma Missed" in lines(home, TODAY)
+    # It is 12:15, so today's 11:00 is not counted against her: it starts tomorrow.
+    expect(home.locator(TODAY, has_text="Call grandma")).to_have_count(0)
 
 
 def test_the_text_of_a_missed_one_time_reminder_can_be_corrected(open_page, server):
@@ -558,11 +682,11 @@ def test_cancelling_a_change_leaves_the_reminder_as_it_was(open_page, server):
 
 
 def test_a_line_can_be_opened_from_the_keyboard(open_page, server):
-    server.add_reminder(morning_pills())
+    server.add_reminder(evening_pills())
     home = open_home(open_page)
     home.locator(f"{TODAY} .reminder__open").focus()
     home.keyboard.press("Enter")
-    expect(home.locator("#reminder-text")).to_have_value("Morning pills")
+    expect(home.locator("#reminder-text")).to_have_value("Evening pills")
 
 
 # --- The second Add button, under a long list --------------------------------------------------------
@@ -652,7 +776,7 @@ def test_a_second_press_while_saving_does_not_add_the_reminder_twice(open_page, 
 
 def test_changing_a_reminder_that_was_removed_elsewhere_says_so_and_shows_the_real_list(open_page, server):
     import urllib.request
-    morning = server.add_reminder(morning_pills())
+    morning = server.add_reminder(evening_pills())
     home = open_home(open_page)
     home.locator(f"{TODAY} .reminder__open").click()
 
@@ -727,12 +851,12 @@ def test_on_a_phone_held_sideways_the_whole_form_can_be_reached_by_scrolling(ope
 
 
 def test_on_a_phone_a_line_is_large_enough_for_a_finger_and_opens_its_reminder(open_page, server):
-    server.add_reminder(morning_pills())
+    server.add_reminder(evening_pills())
     home = open_home(open_page, upright(COMMON_PHONE), as_phone=True)
     line = home.locator(f"{TODAY} .reminder__open")
     assert line.bounding_box()["height"] >= SMALLEST_FINGER_TARGET
     line.tap()
-    expect(home.locator("#reminder-text")).to_have_value("Morning pills")
+    expect(home.locator("#reminder-text")).to_have_value("Evening pills")
 
 
 def test_on_a_phone_both_add_buttons_are_large_enough_for_a_finger(open_page, server):

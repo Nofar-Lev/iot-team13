@@ -16,8 +16,9 @@ const COULD_NOT_SAVE = "It could not be saved. Check the connection and try agai
 /**
  * dialog:  the page's dialog (common/dialog.js).
  * catalog: the reminder catalog.
- * onSaved: called when a reminder was added or changed, or turned out to be gone, so that the
- *          card shows the new state.
+ * onSaved(reminderId): called when a reminder was added or changed, with its id, so that the
+ *          card shows the new state and the reminder in it. Called with null when the
+ *          reminder to change turned out to be gone.
  * Returns { openToAdd(today), openToChange(reminder, today) }.
  */
 export function createReminderForm({ dialog, catalog, onSaved }) {
@@ -56,11 +57,11 @@ export function createReminderForm({ dialog, catalog, onSaved }) {
     } else if (answer.ok) {
       dialog.close();
       showToast(savedWords, "success");
-      onSaved();
+      onSaved(answer.reminder.id);
     } else if (answer.gone) {
       dialog.close();
       showToast("This reminder was removed in the meantime.", "problem");
-      onSaved();
+      onSaved(null);
     } else {
       fields.showProblems(answer.problems);
     }

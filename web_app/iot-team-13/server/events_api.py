@@ -12,6 +12,7 @@ The news the server sends:
     display    the display went online or offline
     reminders  a reminder was added, changed, hidden or removed: the new revision of the
                reminders (reminders_api.py announces it)
+    device_reminders  the device said up to when it has the reminders (device_sync_api.py)
     heartbeat  nothing happened; sent so that both sides notice a connection that died silently
 
 And to one editor only, about taking over (the rules are in one_editor_at_a_time.py):

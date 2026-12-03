@@ -24,7 +24,11 @@ from browser_fixtures import ANDROID_PHONE_LABEL, COMMON_PHONE, RunningServer, s
 # Every page is told that it is this moment, always. The display's clock and date then look
 # the same in every picture and every time the pictures are taken again, so a retaken picture
 # only differs where the app does. Timers and countdowns still run as usual.
+# The server is told the same moment for its display clock, which decides what "today" is for
+# the reminders. It is a Tuesday. A set that needs another moment on the server moves its
+# clock with studio.server.set_display_time().
 THE_TIME_IN_EVERY_PICTURE = "2026-03-10T10:30:00"
+THE_SERVERS_DISPLAY_TIME = THE_TIME_IN_EVERY_PICTURE.replace("T", " ")
 
 # A laptop's window, and how sharp its pictures are. Larger numbers make larger files.
 LAPTOP_WINDOW = {"width": 1280, "height": 720}
@@ -54,7 +58,9 @@ class Studio:
         from playwright.sync_api import sync_playwright
 
         self._data_folder = tempfile.TemporaryDirectory(prefix="smart-screen-screenshots-")
-        self.server = RunningServer(Path(self._data_folder.name) / "saved_layout.json")
+        self.server = RunningServer(
+            Path(self._data_folder.name) / "saved_layout.json", display_time=THE_SERVERS_DISPLAY_TIME,
+        )
         self.server.start()
         self._playwright = sync_playwright().start()
         self._browser = self._playwright.chromium.launch()
@@ -94,8 +100,11 @@ class Studio:
 
     # ---- Taking pictures -----------------------------------------------------------------
 
-    def shot(self, page, name: str) -> None:
-        """Save a picture of the page as <name>.jpg in the set's folder."""
+    def shot(self, page, name: str, whole_page: bool = False) -> None:
+        """Save a picture of the page as <name>.jpg in the set's folder: what its window shows,
+        or with whole_page all of the page, also the part one would have to scroll to."""
         page.wait_for_timeout(SETTLE_BEFORE_A_PICTURE_MS)
-        page.screenshot(path=str(self.pictures_folder / f"{name}.jpg"), type="jpeg", quality=JPEG_QUALITY)
+        page.screenshot(
+            path=str(self.pictures_folder / f"{name}.jpg"), type="jpeg", quality=JPEG_QUALITY, full_page=whole_page,
+        )
         self.pictures_taken.append(name)

@@ -10,7 +10,8 @@ from playwright.sync_api import expect  # noqa: E402
 
 from browser_fixtures import COMMON_PHONE, SMALL_PHONE, upright  # noqa: E402
 from reminder_helpers import (  # noqa: E402
-    add_the_reminders_of_the_mockups, dentist, evening_pills, morning_pills, take_out_the_bins, water_the_plants,
+    add_in_the_morning, add_the_reminders_of_the_mockups, dentist, evening_pills, lines_of, morning_pills,
+    take_out_the_bins, water_the_plants,
 )
 
 pytestmark = pytest.mark.display_time("2026-12-02 12:15")
@@ -32,7 +33,7 @@ def open_home(open_page, viewport=LAPTOP, as_phone=False, prepare=None):
 
 def lines(page, selector):
     """What each line of a list says, as one text per line with single spaces."""
-    return [" ".join(text.split()) for text in page.locator(selector).all_inner_texts()]
+    return lines_of(page, selector)
 
 
 # --- Today ---------------------------------------------------------------------------------------
@@ -94,7 +95,7 @@ def test_with_reminders_but_none_today_the_card_says_nothing_for_today(open_page
 
 
 def test_when_everything_of_today_has_passed(open_page, server):
-    server.add_reminder(morning_pills())
+    add_in_the_morning(server, morning_pills())
     home = open_home(open_page)
     expect(home.locator("#reminders-summary")).to_have_text("Today: nothing more to come")
 
@@ -158,17 +159,17 @@ def test_the_fold_works_from_the_keyboard(open_page, server):
 # --- What a reminder's text may do to the page -------------------------------------------------------
 
 def test_a_text_is_shown_as_it_was_typed_and_never_as_part_of_the_page(open_page, server):
-    typed = "<b>Pills</b> & <img src=x onerror=boo()>"
+    typed = "<b>Pills</b> & <i>x</i>"
     server.add_reminder({**evening_pills(), "text": typed})
     home = open_home(open_page)
     expect(home.locator(f"{TODAY} .reminder__text")).to_have_text(typed)
     expect(home.locator("#reminders-card b, #reminders-card img")).to_have_count(0)
 
 
-@pytest.mark.parametrize("text", ["W" * 40, "Take the big blue pill after the meal ok"], ids=["one long word", "forty characters"])
+@pytest.mark.parametrize("text", ["W" * 25, "Take the blue pill at ten"], ids=["one long word", "twenty-five characters"])
 @pytest.mark.parametrize("viewport, as_phone", [(LAPTOP, False), (upright(SMALL_PHONE), True)], ids=["laptop", "small phone"])
 def test_the_longest_text_stays_inside_the_card(open_page, server, text, viewport, as_phone):
-    assert len(text) == 40
+    assert len(text) == 25
     server.add_reminder({**morning_pills(), "text": text})                                   # missed: with the "Missed" mark
     server.add_reminder({**water_the_plants(), "text": text, "repeat": {"kind": "weekly", "days": ["sun", "mon", "tue", "wed", "thu", "fri"]}})
     home = open_home(open_page, viewport, as_phone=as_phone)

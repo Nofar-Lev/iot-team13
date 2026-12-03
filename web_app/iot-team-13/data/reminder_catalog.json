@@ -1,6 +1,6 @@
 {
   "about": "What a reminder may hold. The web app builds its form from this file, the server checks every reminder against it, and the device draws the same icons.",
-  "longest_text": 40,
+  "longest_text": 25,
   "days": [
     { "id": "sun", "name": "Sunday",    "short_name": "Sun" },
     { "id": "mon", "name": "Monday",    "short_name": "Mon" },

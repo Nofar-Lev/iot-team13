@@ -12,7 +12,7 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect  # noqa: E402
 
 from browser_fixtures import COMMON_PHONE, upright  # noqa: E402
-from reminder_helpers import add_the_reminders_of_the_mockups, evening_pills, morning_pills  # noqa: E402
+from reminder_helpers import add_in_the_morning, add_the_reminders_of_the_mockups, evening_pills, morning_pills  # noqa: E402
 
 pytestmark = pytest.mark.display_time("2026-12-02 12:15")
 
@@ -96,9 +96,10 @@ def test_a_change_made_on_one_page_shows_on_the_other(laptop, phone, server):
     expect(laptop.locator(TODAY)).to_have_count(1)
 
 
-def test_an_item_cleared_on_one_page_is_cleared_on_the_other(laptop, phone, server):
-    server.add_reminder(morning_pills())                             # 08:00: passed
-    server.add_reminder(evening_pills())
+def test_an_item_cleared_on_one_page_is_cleared_on_the_other(open_page, server):
+    add_in_the_morning(server, morning_pills(), evening_pills())     # by 12:15 the 08:00 item has passed
+    laptop = open_home(open_page)
+    phone = open_home(open_page, upright(COMMON_PHONE), as_phone=True)
     expect(laptop.locator(TODAY)).to_have_count(2)
 
     phone.locator(TODAY, has_text="Morning pills").locator(".reminder__x").tap()
@@ -149,14 +150,14 @@ def test_the_other_days_stay_unfolded_when_a_change_arrives(laptop, server):
 
 def test_a_form_that_is_open_keeps_what_was_typed_while_the_list_behind_it_changes(laptop, server):
     laptop.click(ADD)
-    laptop.fill("#reminder-text", "Something I am still typing")
+    laptop.fill("#reminder-text", "Still typing this")
     laptop.select_option("#reminder-hour", "18")
 
     server.add_reminder(evening_pills())
     expect(laptop.locator(TODAY)).to_have_count(1)                   # the card behind the form followed
 
     expect(laptop.locator("#dialog .reminder-form")).to_be_visible()
-    expect(laptop.locator("#reminder-text")).to_have_value("Something I am still typing")
+    expect(laptop.locator("#reminder-text")).to_have_value("Still typing this")
     expect(laptop.locator("#reminder-hour")).to_have_value("18")
 
     # And the form still saves what is in it.
