@@ -1,0 +1,357 @@
+# Design decisions: reminders
+
+**Status: built in the web app, on a laptop and on a phone: adding reminders, seeing them,
+changing them and removing them, and showing today's items on the display. Nothing rings yet.**
+
+The Smart Screen reminds people of things: the morning pills, a call to the clinic, watering
+the plants. This document is about the first piece of that: how the admin manages reminders in
+the web app, what the display shows, where it is all kept, and why we built it this way. The
+screenshots are of the app itself.
+
+Ringing, and answering a reminder on the device (Done, snooze), are the next piece. They are
+listed at the end.
+
+## Two words
+
+| Word | What it is | Example |
+|---|---|---|
+| **A reminder** | The rule that the admin writes | "Morning pills, every day at 08:00" |
+| **Today's item** | One time that a rule comes due, with what became of it | "Today 08:00, Morning pills: missed" |
+
+They are two things because "done" and "missed" belong to a day, not to the rule. Keeping them
+apart is also what makes "today at a glance" possible, and later a weekly report.
+
+A reminder has a text (up to 40 characters), a time of day, a repeat (once on a date, every
+day, or on chosen days of the week), and one of eight icons.
+
+## What the admin sees
+
+There is no page for reminders and no history to scroll through. One card on the home page
+holds everything, in two parts:
+
+- **Today:** today's items in order of time. One whose time has passed is marked.
+- **On other days:** every reminder that repeats, and every one-time reminder for a later
+  date, each with a sentence that says when it comes up. Folded shut until it is opened.
+
+| The card | With "On other days" unfolded |
+|---|---|
+| <img src="screenshots/reminders/laptop_the_card.jpg" width="430" alt="The reminders card on a laptop: today's five items, two of them missed"> | <img src="screenshots/reminders/laptop_other_days_unfolded.jpg" width="430" alt="The same card with the other days unfolded, and a second Add button under the lists"> |
+
+On a phone it is the same card, full width. A line of "On other days" takes two lines there,
+so that a long "when" never squeezes the text out:
+
+| The card on a phone | Unfolded |
+|---|---|
+| <img src="screenshots/reminders/phone_the_card.jpg" width="250" alt="The reminders card on a phone"> | <img src="screenshots/reminders/phone_other_days_unfolded.jpg" width="250" alt="The other days unfolded on a phone: the text on one line and when it comes up under it"> |
+
+**Why a second list at all.** A reminder for "every Friday" is in nobody's "today" on a
+Tuesday. Without the list it could not be seen or corrected until Friday came.
+
+**Why a reminder that repeats is in both parts on a day it is due.** The two lines say
+different things. In "Today" it is today's item ("08:00, Morning pills, missed"); in "On other
+days" it is the rule ("Every day at 08:00"), which is true on the other days too. So the list
+of rules never loses a reminder on the day it is due. Only a one-time reminder for today is in
+"Today" alone: it has no other day.
+
+**Why two Add buttons.** The one in the card's header is in sight whatever the list holds.
+After scrolling down a long list, nobody should have to scroll back up to add, so a second
+button appears under the lists when more than five lines are showing. With a short list there
+is only the one; two buttons next to each other would look like a mistake.
+
+**The sentence that says when** stays short: one or two days are written in full ("Every
+Monday and Thursday at 19:00"), from three days up their names are shortened ("Every Sun, Tue,
+Thu and Sat at 17:00"), and all seven days read "Every day".
+
+## Adding and changing
+
+Add opens a form over the page. Pressing any line opens the same form, filled in, to change
+that reminder.
+
+| A new reminder, on a phone | Filled in, on a laptop | Changing a reminder |
+|---|---|---|
+| <img src="screenshots/reminders/phone_a_new_reminder.jpg" width="230" alt="The form for a new reminder on a phone: the bell, Once, today's date"> | <img src="screenshots/reminders/laptop_add_a_reminder.jpg" width="400" alt="The form filled in for some days of the week"> | <img src="screenshots/reminders/laptop_edit_a_reminder.jpg" width="400" alt="The form opened on an existing one-time reminder"> |
+
+- **A new reminder starts as** the bell, "Once", today's date, and no time yet.
+- **A click beside the form does nothing.** A slip of the hand must not throw away what was
+  just typed. Cancel closes the form, and so does the Escape key.
+- **The time is two short lists, hours and minutes.** The browser's own time box follows the
+  browser's language: in American English it shows "05:00 PM" where the rest of the app says
+  "17:00". With the lists, the time is written in 24 hours for everyone. Choosing an hour
+  fills in ":00", since most reminders are on the hour.
+- **The date is also said in words, under its box.** The box keeps the browser's calendar,
+  which is pleasant on a phone, but it writes dates the way the browser's language does, and
+  "03/10/2026" is March to some people and October to others.
+
+### What the form refuses
+
+The form refuses what cannot work, and says why next to the field it is about. Nothing that
+was typed is lost.
+
+| An empty form | A one-time reminder for a time that has passed |
+|---|---|
+| <img src="screenshots/reminders/phone_what_the_form_refuses.jpg" width="250" alt="An empty form on a phone: 'Write what to remember' and 'Choose a time' under their fields"> | <img src="screenshots/reminders/laptop_a_time_that_has_passed.jpg" width="520" alt="A one-time reminder for 09:00 when it is 10:30: 'This time has already passed'"> |
+
+**A one-time reminder whose time has already passed is refused.** It is most likely a mistake:
+the person meant the next day, or every day. Accepting it would show a reminder that is
+"missed" the moment it is made.
+
+**One exception: a one-time reminder that was missed today can still have its text or icon
+corrected.** The refusal is there to catch a slip in choosing the time, and fixing a typo is
+no slip. Moving it to another time that has passed is still refused.
+
+**The server is the judge.** The form sends what was filled in, and shows the server's answer
+next to the fields. There is one set of rules, in one place, so the form cannot drift away
+from what the server accepts.
+
+## Removing: the small X
+
+Every line has an X. What it does depends on what would be lost:
+
+| Where the X is | What it does |
+|---|---|
+| Today's item whose **time has passed** | Clears it from today. No question: it only removes clutter |
+| A **one-time** reminder | Removes it at once. No question |
+| Today's item still to come, of a reminder that **repeats** | Asks: **Only today** / **Remove completely** / Cancel |
+| A reminder that **repeats**, under "On other days" | Asks: **Delete** / Cancel |
+
+| The X on today's item of a repeating reminder | The X on a repeating reminder of another day |
+|---|---|
+| <img src="screenshots/reminders/phone_x_on_a_repeating_reminder_today.jpg" width="250" alt="'Remove Evening pills?' with Only today, Remove completely and Cancel"> | <img src="screenshots/reminders/laptop_x_on_a_repeating_reminder_of_another_day.jpg" width="520" alt="'Delete Call grandma?' with Delete and Cancel"> |
+
+**Why only a reminder that repeats is asked about.** A one-time reminder removed by a slip is
+typed again in ten seconds. A repeating one is something a person relies on, and there is no
+undo. Asking about everything would teach people to press "yes" without reading.
+
+**Why "Only today".** Skipping today's pills is not the same as never wanting the reminder
+again. The question says that the reminder stays under "On other days", and afterwards the
+card says "Removed from today. It is back tomorrow", so nobody wonders whether they deleted it.
+
+**A click beside one of these questions is a Cancel,** and so is the Escape key. Unlike the
+form, a question holds nothing that could be lost.
+
+## Today, and midnight
+
+- **"Today" is about today.** During the day every item stays visible, whatever became of it.
+  At midnight the list starts fresh.
+- **For now, an item whose time has passed counts as missed.** Nothing rings yet, so nothing
+  can be confirmed. When a person can press Done on the device, "missed" will mean what it
+  says. We chose the word the finished product will use over a neutral one such as "passed",
+  so that nothing has to change later.
+- **The day is the display's day.** "Today", midnight, and "has 08:00 passed?" need one clock
+  that everyone agrees on. The machine the server runs on keeps world time, hours away from
+  ours, and a browser abroad has yet another clock. So the server has one setting, the time
+  zone the display lives in, and every page gets its "today" from the server.
+- **The page stays right by itself.** With its answer, the server says how long the answer
+  stays true: until the next item's time passes, or until midnight. The page asks again then.
+  An item turns to "Missed", and the list starts fresh, with nobody touching anything. A phone
+  that wakes the page up asks at once, so it never shows yesterday's list.
+
+## Past days are remembered
+
+At midnight the items leave the home page, and the server writes the day down: every item that
+was due, and what became of it. Nothing shows this record yet. A weekly report ("the pills
+were taken on six days out of seven") will be built on it, and a day that was not written down
+cannot be brought back later, so it is kept from the first day.
+
+- **For now every line says "missed",** since nothing can be confirmed yet. When Done exists,
+  the same record will say "done" where it was pressed.
+- **A line copies the item's text, time and icon** as they were that day. It does not point at
+  the reminder, so the record stays true after the reminder is changed or removed.
+- **An item that was cleared with the X is still recorded,** marked as hidden. Clearing tidies
+  the page; it does not undo what happened.
+- **The server has no clock that rings at midnight.** A day is closed the first time anyone
+  asks about reminders after it ended, before that request is answered. So a change that is
+  made on Wednesday can never alter what is written about Tuesday. Days in which nobody
+  asked, or in which the server was off, are all written down the next time it is asked.
+
+## Everyone sees a change at once
+
+A reminder that is added on a phone appears on a laptop's home page, and on the display, with
+nobody refreshing. Every page keeps one connection open to the server (the same one that
+announces a saved layout), and the server announces every change of the reminders on it.
+
+The display editor needed stricter rules for two pages at once (see
+[one editor at a time](one_editor_at_a_time.md)), because work in progress could be lost
+there. Here nothing is ever in progress: each change is saved the moment it is made. So the
+rule is short: **a page shows what the server has.**
+
+- A form or a question that is open stays open while the lists behind it change, with
+  everything that was typed.
+- If two people change the same reminder in the same second, the later change stays, and both
+  see it.
+- A page that lost its connection asks for the whole list again when the connection is back.
+  It cannot know what it missed, and the list is small.
+
+## The display
+
+The reminders widget of the display shows today's items: on the device, in the home page's
+picture of the display, and in the editor.
+
+| An ordinary day | An empty day | More items than rows |
+|---|---|---|
+| <img src="screenshots/reminders/display_today.jpg" width="330" alt="The display: Today, 3 to come, and five rows, two of them missed"> | <img src="screenshots/reminders/display_nothing_for_today.jpg" width="330" alt="The display's widget saying 'Nothing for today'"> | <img src="screenshots/reminders/display_a_full_day.jpg" width="330" alt="The display on a day with eight items: the five that are still to come, the last one cut with three dots"> |
+
+- **A row is** a picture, the time and the text. An item still to come shows the picture of
+  its reminder; a missed one shows a "missed" mark, with its time in amber. The corner says
+  how much of today is ahead.
+- **The widget has five rows. On a day with more items, the ones still to come get the rows
+  first,** and what room is left goes to the items that passed most recently. A display is
+  looked at to see what is coming. The corner still counts every item to come.
+- **A text that is too wide for a line is cut with "…".** A line of the widget holds about 35
+  ordinary characters, and a text may be 40, so the longest ones lose their last letters on
+  the display. The home page always shows the whole text.
+- **It follows a change at once,** and **without a connection it keeps what it shows.**
+- **The icons are a small fixed set of eight,** because the device has to draw the same
+  pictures, and each one costs it memory.
+
+For the ESP32 this piece settles what it will ask the server for: today's items, each with its
+time, text, icon and what became of it, and the news that they changed. The rule for the five
+rows is written apart from any page, so that the device can follow the same one.
+
+## Where reminders are kept: a database
+
+The reminders and the record of past days are kept in a database, SQLite. The layout of the
+display stays in a file.
+
+**Why a database, and not files.**
+
+- **The record of past days is many small facts, and it only grows.** A file has to be read
+  whole and written whole for every change. A database adds a row.
+- **We will ask it questions.** "How often were the morning pills missed this week" is one
+  question to a database. With a file, the server reads everything and counts by hand.
+- **It keeps the data safe by itself.** Two changes at the same moment, or a crash in the
+  middle of saving, are the database's job. With files we had to write that care ourselves,
+  and it holds only while the server is a single program.
+- To be fair to the files: at the size of one display they would work. The database is the
+  fitting tool for this kind of data, not a rescue from something broken.
+
+**Why SQL, and why SQLite.**
+
+- **The data is tables.** Every reminder has the same fields; every past item has the same
+  fields. That fixed shape is what SQL is made for. A document database is at its best when
+  records differ from one another, which ours do not.
+- **The questions are counting and grouping,** by day and by reminder: the strong side of SQL.
+- **Only our server talks to the database.** The great strength of a cloud database such as
+  Firebase's is that pages and devices talk to it directly. Here a server already stands in
+  between: it checks every reminder, tells the time on the display's clock, and announces the
+  changes. So all we need is a place to keep rows.
+- **SQLite is a whole database in one file, inside our server.** It comes with Python: nothing
+  to install, no second program to keep running, no account, no keys, nothing that can be
+  down on its own.
+- Its limit, said plainly: SQLite serves one machine. A product with thousands of displays
+  would move to a larger SQL database, and the tables and the questions would stay as they
+  are.
+
+**Why the layout is not in it.** The layout is one nested document, always read whole and
+saved whole: the editor saves all of it and the display reads all of it. Nobody ever asks for
+"the widgets that...". Tables answer questions about parts, and there are none to ask. Each
+kind of data is kept in the shape it has: a document as a file, rows in a database.
+
+**The tables.**
+
+| Table | One row is |
+|---|---|
+| `reminders` | A reminder: its text, time, icon, and when it repeats |
+| `hidden_items` | A reminder whose item was taken out of one day's list with the X |
+| `past_items` | One item of a day that has ended, with what became of it |
+| `facts` | Single values: the revision number of the reminders, the last day written down |
+
+A change is saved whole or not at all: adding a reminder and raising the revision number, or
+writing all of a day's items, happen together. Nothing is held in memory between two requests,
+so the file is the one truth.
+
+## Edge cases, and what happens in each
+
+| Case | What happens |
+|---|---|
+| A reminder for "every Friday", looked for on a Tuesday | It is under "On other days", with when it comes up |
+| A one-time reminder is set for a time that has passed | Refused, with "This time has already passed" next to the time |
+| A typo in a one-time reminder that was already missed today | The text and the icon can be corrected. Another passed time is refused |
+| "Some days" is chosen and no day is switched on | Refused, with "Choose at least one day" |
+| The X of a reminder that repeats is pressed by mistake | It asks first, and Cancel, Escape and a click beside the question all change nothing |
+| "Only today" was pressed | Today's item is gone, the reminder stays under "On other days", and tomorrow it is back |
+| A passed item is cleared with its X | It leaves the page and stays in the day's record, marked as hidden |
+| Save, or an X, is pressed twice quickly | The second press does nothing while the first is on its way |
+| The server cannot be reached while saving | The form says so and keeps what was typed. It can be tried again |
+| A reminder is removed elsewhere while its form is open | Saving says "This reminder was removed in the meantime", and brings nothing back |
+| A change arrives from another page while a form is being filled in | The lists behind the form follow. The form and what was typed stay |
+| Two people change the same reminder at the same moment | The later change stays, and both pages show it |
+| A page lost its connection for a while | When it is back, the page asks for the list again and shows the newest one |
+| An item's time passes while the page is open | It turns to "Missed" by itself |
+| Midnight passes while the page is open | The list starts fresh by itself |
+| A phone slept through midnight with the page open | On waking, the page asks at once. It does not show yesterday's list |
+| Nobody opens the app for three days, or the server was off | Each of those days is written down the next time the server is asked |
+| The first thing that happens in the morning is a change | Yesterday is written down first, as it was, and only then the change is made |
+| A reminder is removed after its time today | Today's item still goes into the day's record: the item happened |
+| The server's machine keeps world time | "Today" is told on the display's clock, from one setting |
+| The browser's language is American English | The time is still chosen and shown in 24 hours, and the date is also said in words |
+| A day has more items than the display's widget has rows | The items still to come get the rows, and the corner counts all of them |
+| A text is too wide for a line | On the home page it goes on to a second line. On the display it is cut with "…" |
+| A text is typed that looks like code for a page | It is shown as the text that was typed, on every page |
+| The display loses its connection | It keeps what it shows, and catches up when the connection is back |
+| The database file is damaged | It is set aside under another name, not deleted, and a new one is begun, so that the server starts |
+| A new version of the app is uploaded from a laptop | The laptop's own database is never sent. The reminders that are online stay |
+
+## How it is built, in short
+
+- **The server keeps the rules.** It checks every reminder, works out today's items and the
+  reminders of the other days on the display's clock, closes a day when it has ended, and
+  announces every change. A page cannot go around the rules, because the server has no other
+  way to keep a reminder.
+- **The rule that turns reminders into today's items reads no clock and no file.** The day,
+  the moment and the reminders are handed to it, so every case can be tried, midnight
+  included, without waiting for it.
+- **Every page has one copy of the reminders,** which all of its parts read: on the home page,
+  the card and the picture of the display. The page asks the server once, and its parts can
+  never disagree.
+- **The form and the questions use the dialog that the display editor already had.** It is
+  written once, for every page.
+
+## How it is tested
+
+- **The rules,** on the server, with a clock that the tests set: which reminder comes up on
+  which day, the minute an item turns to "missed", midnight, days in which nobody asked, a
+  one-time reminder after its day.
+- **The database:** what survives a restart, a change that fails in the middle, a damaged
+  file, two copies of the server over one database.
+- **The words** on the page, apart from any page: the sentence that says when, the question
+  texts, which rows the display shows.
+- **The whole thing in a real browser,** as a laptop and as a phone: adding each kind of
+  repeat, changing, every row of the X's table, what the form refuses, the fold. Then with a
+  laptop and a phone open at once, each following the other, and with the server stopped and
+  started in the middle.
+- **The tests themselves were checked:** for each rule, the code was broken on purpose in one
+  place, to see that a test notices. Where none did, a test was added.
+
+## What we considered and did not choose
+
+| Alternative | Why not |
+|---|---|
+| A page of their own for reminders, with a history of every time one came up | A list of every morning's pills is clutter, not help. The history is the weekly report's job, and the record for it is already kept |
+| One list called "All reminders", holding every reminder | It showed today's reminders twice, and its name suggested that "Today" was not the whole of today |
+| Leaving a reminder out of the second list on the days it is due | The reminder vanished from the list of rules every morning, so one could not see at a glance what repeats |
+| Asking before every removal | People stop reading a question that is always asked. Now it is asked only where something would really be lost |
+| Never asking | A reminder that someone relies on would be gone at one slip, with no undo |
+| Accepting a one-time reminder for a time that has passed | It would appear as "missed" the moment it was made, which looks like a fault |
+| The browser's own box for the time | It shows 12 hours or 24 hours depending on the browser's language, and the rest of the app says 24 |
+| Each browser telling "today" by its own clock | A laptop abroad would show a different "today" from the display it manages |
+| The word "Passed" for an item whose time has gone by | More exact while nothing rings, but it would be replaced by "Missed" the moment ringing exists |
+| Keeping reminders in files | Fine at this size, but the record of past days only grows, and we will want to count in it |
+| A cloud document database | Its strength is pages and devices talking to it directly. Our server already stands in between, and our data is tables |
+| The layout in the database too | It is one nested document that is always read and saved whole. Tables would add work and answer no question |
+| Pages asking the server every few seconds | The live connection already exists, and with it a change shows at once and an idle page asks nothing |
+
+## What this does not cover
+
+- **Ringing.** Nothing rings yet. Which side rings, and what the other side is told, is still
+  to be decided in the team.
+- **Done and snooze,** as things that can happen to today's item when it rings. The record of
+  past days is ready for them.
+- **An "Undo"** after a removal. It would also be the way back after "Only today" was pressed
+  by mistake; for now a one-time reminder for today stands in.
+- **Saying or typing a reminder in plain language.** It will end in the same form, filled in,
+  for the admin to confirm.
+- **The weekly report,** phone notifications, a calendar, and adding items on the device
+  itself.
+- **Who may see and change the reminders.** That belongs to connecting a display with its
+  owner in the web app, which is a piece of its own.

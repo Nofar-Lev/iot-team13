@@ -8,5 +8,8 @@ The wiring diagram and the instructions for operating the project.
   edge cases they handle.
   * `one_editor_at_a_time.md`: what happens when the display editor is open in two places at
     once.
-  * `screenshots`: the pictures that document uses, taken from the app itself by
-    `web_app/tools/take_screenshots.py`.
+  * `reminders.md`: adding, seeing, changing and removing reminders, what the display shows of
+    them, and why they are kept in a database.
+  * `screenshots`: the pictures those documents use, taken from the app itself by
+    `web_app/iot-team-13/tools/take_screenshots.py`. Those of `reminders.md` are in
+    `screenshots/reminders`.
