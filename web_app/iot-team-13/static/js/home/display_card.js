@@ -18,12 +18,16 @@ const LARGEST_ZOOM = 1.4;
 const CASE_EDGE = 12;
 
 /**
+ * reminders: the page's reminders (common/reminders_feed.js); the display's reminders widget
+ *            shows today's items from it.
  * Returns { onNews(name, details), onConnectionChange(isConnected) }: what the card wants to
  * be told from the page's live channel.
  */
-export function setUpDisplayCard({ catalog, demoData, preview, screensBar, status, savedText }) {
+export function setUpDisplayCard({ catalog, demoData, reminders, preview, screensBar, status, savedText }) {
   preloadBackgrounds(catalog);
-  const display = createDisplayView({ catalog, demoData });
+  const display = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
+  // When the reminders change, the widget shows it at once, not at the clock's next tick.
+  reminders.subscribe(() => display.updateNow());
   preview.append(display.frame);
   keepDisplayFitted(display.frame, preview, { margin: CASE_EDGE, largestZoom: LARGEST_ZOOM, useHeight: false });
 

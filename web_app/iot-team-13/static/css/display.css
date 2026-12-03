@@ -321,9 +321,18 @@
   font-size: 14px;
 }
 
-.reminders__row .icon { width: 14px; height: 14px; }
+.reminders__row .icon { flex: none; width: 14px; height: 14px; }
 .reminders__time { flex: none; width: 40px; opacity: 0.85; }
 .reminders__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A day with nothing on it says so, in the middle of the room the rows would take. */
+.reminders__nothing {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  opacity: 0.75;
+}
 
 .reminders__row--done .reminders__time,
 .reminders__row--done .reminders__text { opacity: 0.6; }

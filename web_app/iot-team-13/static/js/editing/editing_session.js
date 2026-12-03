@@ -40,7 +40,7 @@ import { createDraftSender } from "./draft_sender.js";
 import { askEditingServer, tellServerThisEditorIsLeaving } from "./editing_addresses.js";
 
 // News that every page gets. The session passes it on to the editor page.
-const NEWS_FOR_EVERY_PAGE = ["hello", "display", "layout"];
+const NEWS_FOR_EVERY_PAGE = ["hello", "display", "layout", "reminders"];
 
 // A refused draft update can overtake the news that says why ("another editor took over").
 // So the session waits this long for that news before it calls the connection lost.
@@ -48,7 +48,8 @@ const WAIT_FOR_THE_REASON_MS = 1000;
 
 /**
  * onSituation(situation): called every time the situation changes (the names are above).
- * onNews(name, details):  the live channel's news for every page: "hello", "display", "layout".
+ * onNews(name, details):  the live channel's news for every page: "hello", "display", "layout",
+ *                         "reminders".
  *
  * The rest stands in for the browser and the server in the tests, and is left out by the pages.
  */

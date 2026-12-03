@@ -13,15 +13,20 @@ import { createWidget } from "./widgets/index.js";
 
 /**
  * catalog, demoData: as the server gives them.
+ * todaysItems: a function that gives today's reminders as the page has them now (the page's
+ *              feed, common/reminders_feed.js). Left out, the reminders widget shows example
+ *              items.
  * Returns:
  *   frame          the element to put in the page
  *   overlay        an empty layer above the widgets, for a page's own extras (the editor's
  *                  grid lines, the device's connection icon)
  *   showScreen(screen)   draw one screen: { background, widgets }
  *   widgetElements()     the widgets' elements, in the same order as screen.widgets
+ *   updateNow()          have every widget look at its data again, now and not at the next
+ *                        tick: a page calls it when its reminders changed
  *   stop()               stop the clock ticking, when the display is no longer shown
  */
-export function createDisplayView({ catalog, demoData }) {
+export function createDisplayView({ catalog, demoData, todaysItems }) {
   const cellPixels = catalog.grid.cell_pixels;
   const backgroundFiles = new Map(catalog.backgrounds.map((entry) => [entry.id, entry.file]));
 
@@ -45,7 +50,7 @@ export function createDisplayView({ catalog, demoData }) {
     display.style.backgroundImage = backgroundFile ? `url("static/backgrounds/${backgroundFile}")` : "none";
 
     shownWidgets = screen.widgets.map((widget, index) => {
-      const drawn = createWidget(widget, { cellPixels, demoData });
+      const drawn = createWidget(widget, { cellPixels, demoData, todaysItems });
       drawn.element.style.left = `${widget.col * cellPixels}px`;
       drawn.element.style.top = `${widget.row * cellPixels}px`;
       drawn.element.dataset.widgetIndex = String(index);
@@ -54,11 +59,13 @@ export function createDisplayView({ catalog, demoData }) {
     widgetLayer.replaceChildren(...shownWidgets.map((drawn) => drawn.element));
   }
 
-  const stopTicking = everySecond((now) => {
+  function updateWidgets(now) {
     for (const drawn of shownWidgets) {
       if (drawn.update) drawn.update(now);
     }
-  });
+  }
+
+  const stopTicking = everySecond(updateWidgets);
 
   return {
     frame,
@@ -66,6 +73,7 @@ export function createDisplayView({ catalog, demoData }) {
     overlay,
     showScreen,
     widgetElements: () => shownWidgets.map((drawn) => drawn.element),
+    updateNow: () => updateWidgets(new Date()),
     stop: stopTicking,
   };
 }

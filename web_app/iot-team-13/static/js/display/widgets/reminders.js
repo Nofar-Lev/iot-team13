@@ -1,34 +1,65 @@
-// Today's reminders, each marked done, missed or waiting. Size 4x2. No settings.
-// The list is an example for now.
+// Today's reminders on the display. Size 4x2. No settings.
+//
+// On a page that has the reminders (the device page, the home page's picture of the display,
+// the editors' previews) it shows today's real items, and follows them as they change. In the
+// small pictures of the widget types, where a widget is only shown as a sample, it shows the
+// example items of data/demo_data.json.
+//
+// Nothing rings here and nothing is confirmed here yet: an item is still to come, or its time
+// has passed.
 
 import { el } from "../../common/dom.js";
-import { icon } from "../../common/icons.js";
+import { hasIcon, icon } from "../../common/icons.js";
+import { countWords, pictureOfRow, rowsToShow } from "./reminders_rows.js";
 
 // How many rows fit in the widget.
 const MOST_ROWS = 5;
 
-export function buildReminders(body, { demoData }) {
-  const reminders = demoData.reminders;
-  const doneCount = reminders.filter((reminder) => reminder.status === "done").length;
+/**
+ * todaysItems: a function that gives today's items as the page's feed has them now
+ *              (common/reminders_feed.js), or null before the first answer. Left out, the
+ *              widget shows the example items.
+ */
+export function buildReminders(body, { demoData, todaysItems }) {
+  const card = el("div", "reminders");
+  body.append(card);
 
-  const header = el("div", "reminders__header");
-  header.append(
-    el("span", "reminders__title", "Today"),
-    el("span", "reminders__count", `${doneCount} of ${reminders.length} done`),
-  );
+  let drawnFrom;   // the list that is on the screen, to tell when there is a newer one
 
-  const list = el("div", "reminders__list");
-  for (const reminder of reminders.slice(0, MOST_ROWS)) {
-    const row = el("div", `reminders__row reminders__row--${reminder.status}`);
-    row.append(
-      icon(`reminder_${reminder.status}`),
-      el("span", "reminders__time", reminder.time),
-      el("span", "reminders__text", reminder.text),
-    );
-    list.append(row);
+  function draw() {
+    const items = todaysItems ? todaysItems() : demoData.reminders;
+    if (items === drawnFrom) return;
+    drawnFrom = items;
+
+    const header = el("div", "reminders__header");
+    header.append(el("span", "reminders__title", "Today"));
+    card.replaceChildren(header);
+    card.dataset.state = items === null ? "waiting-for-the-server" : "shown";
+    if (items === null) return;
+
+    header.append(el("span", "reminders__count", countWords(items)));
+    if (items.length === 0) {
+      card.append(el("div", "reminders__nothing", "Nothing for today"));
+      return;
+    }
+
+    const list = el("div", "reminders__list");
+    for (const item of rowsToShow(items, MOST_ROWS)) {
+      const pictureName = pictureOfRow(item);
+      const row = el("div", `reminders__row reminders__row--${item.status}`);
+      row.dataset.picture = pictureName;
+      row.append(
+        // An icon this page does not know (a newer catalog than the page) leaves a plain mark.
+        icon(hasIcon(pictureName) ? pictureName : "reminder_waiting"),
+        el("span", "reminders__time", item.time),
+        el("span", "reminders__text", item.text),
+      );
+      list.append(row);
+    }
+    card.append(list);
   }
 
-  const card = el("div", "reminders");
-  card.append(header, list);
-  body.append(card);
+  draw();
+  // The example never changes. The real list is looked at again whenever the display asks.
+  return todaysItems ? draw : null;
 }

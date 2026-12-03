@@ -9,12 +9,13 @@ import { createDisplayView } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 
 /**
+ * todaysItems: today's reminders as the page has them (see display_view.js).
  * holder: the element the preview's picture is put into (it also holds the arrows).
  * room:   the element whose size is the room the preview may fill.
  * Returns the display view (see display_view.js).
  */
-export function createPreview({ catalog, demoData, holder, room }) {
-  const displayView = createDisplayView({ catalog, demoData });
+export function createPreview({ catalog, demoData, todaysItems, holder, room }) {
+  const displayView = createDisplayView({ catalog, demoData, todaysItems });
 
   // The grid goes in first, so that every widget is drawn on top of it.
   const grid = el("div", "preview-grid");

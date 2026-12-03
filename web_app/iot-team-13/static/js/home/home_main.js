@@ -6,6 +6,7 @@
 import { fetchCatalog, fetchDemoData, fetchReminderCatalog } from "../common/server_api.js";
 import { createDialog } from "../common/dialog.js";
 import { openLiveChannel } from "../common/live_channel.js";
+import { createRemindersFeed } from "../common/reminders_feed.js";
 import { showToast } from "../common/toast.js";
 import { icon } from "../common/icons.js";
 import { setUpDisplayCard } from "./display_card.js";
@@ -17,9 +18,14 @@ async function startHomePage() {
     fetchCatalog(), fetchDemoData(), fetchReminderCatalog(),
   ]);
 
+  // The page's reminders: the card shows all of them, and the picture of the display shows
+  // today's items in its reminders widget.
+  const reminders = createRemindersFeed();
+
   const displayCard = setUpDisplayCard({
     catalog,
     demoData,
+    reminders,
     preview: document.getElementById("display-preview"),
     screensBar: document.getElementById("display-screens"),
     status: document.getElementById("display-status"),
@@ -34,9 +40,10 @@ async function startHomePage() {
   });
 
   // The card fills itself in when the server answers; the page does not wait for it.
-  const remindersCard = setUpRemindersCard({
+  setUpRemindersCard({
     catalog: reminderCatalog,
     dialog,
+    feed: reminders,
     elements: {
       card: document.getElementById("reminders-card"),
       summary: document.getElementById("reminders-summary"),
@@ -48,14 +55,14 @@ async function startHomePage() {
     },
   });
 
-  // One live channel for the page. Each card is told all the news and takes what concerns it:
-  // a saved layout and the display's connection for the one, a change of the reminders for
-  // the other. So what is done on another page, or on a phone, shows here at once.
+  // One live channel for the page. Its news goes to whoever it concerns: a saved layout and
+  // the display's connection to the display card, a change of the reminders to the page's
+  // reminders. So what is done on another page, or on a phone, shows here at once.
   openLiveChannel({
     role: "home",
     onNews(name, details) {
       displayCard.onNews(name, details);
-      remindersCard.onNews(name, details);
+      reminders.onNews(name, details);
     },
     onConnectionChange: displayCard.onConnectionChange,
   });

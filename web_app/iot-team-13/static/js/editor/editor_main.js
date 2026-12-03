@@ -20,6 +20,7 @@ import { el } from "../common/dom.js";
 import { icon } from "../common/icons.js";
 import { fetchCatalog, fetchDemoData, fetchSavedLayout } from "../common/server_api.js";
 import { showToast } from "../common/toast.js";
+import { createRemindersFeed } from "../common/reminders_feed.js";
 import { createDisplayView } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { createWidget } from "../display/widgets/index.js";
@@ -47,7 +48,11 @@ async function startEditor() {
   // The display in the middle. Until this page is the editor in use, it shows the saved
   // layout as a picture, behind whatever the page has to ask first.
   const stage = document.getElementById("editor-stage");
-  const displayView = createDisplayView({ catalog, demoData });
+  // Today's reminders, so that the reminders widget looks in the editor as it will on the
+  // display. (The small pictures in the list of widgets show example items.)
+  const reminders = createRemindersFeed();
+  const displayView = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
+  reminders.subscribe(() => displayView.updateNow());
   stage.append(displayView.frame);
   keepDisplayFitted(displayView.frame, stage, { margin: ROOM_AROUND_DISPLAY, largestZoom: LARGEST_ZOOM });
   displayView.showScreen(saved.layout.screens[0]);
@@ -66,12 +71,13 @@ async function startEditor() {
     onNews(name, details) {
       if (name === "hello") displayIsOnline = details.display_online;
       if (name === "display") displayIsOnline = details.online;
+      reminders.onNews(name, details);
     },
     onSituation(situation) {
       if (situation.name === "editing" && !isEditorBuilt) {
         isEditorBuilt = true;
         buildEditor({
-          catalog, demoData, displayView, dialog, session, goHome,
+          catalog, demoData, reminders, displayView, dialog, session, goHome,
           savedLayout: situation.saved.layout,
           draftLayout: situation.draft,
           isDisplayOnline: () => displayIsOnline,
@@ -93,7 +99,7 @@ async function startEditor() {
 }
 
 /** Build the editor itself. Called once, when this page becomes the editor in use. */
-function buildEditor({ catalog, demoData, displayView, dialog, session, goHome, savedLayout, draftLayout, isDisplayOnline }) {
+function buildEditor({ catalog, demoData, reminders, displayView, dialog, session, goHome, savedLayout, draftLayout, isDisplayOnline }) {
   const state = createEditorState({ catalog, savedLayout, draftLayout });
 
   // Every change of the layout goes to the server's draft. The session sends it only if the
@@ -140,7 +146,10 @@ function buildEditor({ catalog, demoData, displayView, dialog, session, goHome, 
     state,
     displayView,
     createGhostPicture(widget) {
-      const drawn = createWidget(widget, { cellPixels: catalog.grid.cell_pixels, demoData });
+      // A widget that is dragged looks as it does on the display, real reminders included.
+      const drawn = createWidget(widget, {
+        cellPixels: catalog.grid.cell_pixels, demoData, todaysItems: reminders.todaysItems,
+      });
       drawn.element.style.left = "0";
       drawn.element.style.top = "0";
       return drawn.element;
