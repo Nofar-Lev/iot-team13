@@ -1,11 +1,11 @@
 # Design decisions: reminders
 
 **Status: built in the web app, on a laptop and on a phone: adding reminders, seeing them,
-changing them and removing them, and showing today's items on the display. Nothing rings yet.**
+changing them and removing them, and showing today's items on the device. Nothing rings yet.**
 
 The Smart Screen reminds people of things: the morning pills, a call to the clinic, watering
 the plants. This document is about the first piece of that: how the admin manages reminders in
-the web app, what the display shows, where it is all kept, and why we built it this way. The
+the web app, what the device shows, where it is all kept, and why we built it this way. The
 screenshots are of the app itself.
 
 Ringing, and answering a reminder on the device (Done, snooze), are the next piece. They are
@@ -21,7 +21,7 @@ listed at the end.
 They are two things because "done" and "missed" belong to a day, not to the rule. Keeping them
 apart is also what makes "today at a glance" possible, and later a weekly report.
 
-A reminder has a text (up to 40 characters), a time of day, a repeat (once on a date, every
+A reminder has a text (up to 25 characters), a time of day, a repeat (once on a date, every
 day, or on chosen days of the week), and one of eight icons.
 
 ## What the admin sees
@@ -72,6 +72,9 @@ that reminder.
 | <img src="screenshots/reminders/phone_a_new_reminder.jpg" width="230" alt="The form for a new reminder on a phone: the bell, Once, today's date"> | <img src="screenshots/reminders/laptop_add_a_reminder.jpg" width="400" alt="The form filled in for some days of the week"> | <img src="screenshots/reminders/laptop_edit_a_reminder.jpg" width="400" alt="The form opened on an existing one-time reminder"> |
 
 - **A new reminder starts as** the bell, "Once", today's date, and no time yet.
+- **After saving, the reminder can be seen.** If it has no item today (it is for another day,
+  or it starts tomorrow), "On other days" is unfolded for it; otherwise the card would look as
+  if nothing had been saved. Its line is lit up for a moment.
 - **A click beside the form does nothing.** A slip of the hand must not throw away what was
   just typed. Cancel closes the form, and so does the Escape key.
 - **The time is two short lists, hours and minutes.** The browser's own time box follows the
@@ -133,14 +136,18 @@ form, a question holds nothing that could be lost.
 
 - **"Today" is about today.** During the day every item stays visible, whatever became of it.
   At midnight the list starts fresh.
+- **A reminder's first item is the first one after it was set.** Set at ten in the evening
+  for seven every morning, it has nothing for this morning: at seven it did not exist, so
+  nothing was missed. It is listed under "On other days" at once, and starts tomorrow. The
+  same holds when a reminder's time or repeat is changed.
 - **For now, an item whose time has passed counts as missed.** Nothing rings yet, so nothing
   can be confirmed. When a person can press Done on the device, "missed" will mean what it
   says. We chose the word the finished product will use over a neutral one such as "passed",
   so that nothing has to change later.
-- **The day is the display's day.** "Today", midnight, and "has 08:00 passed?" need one clock
+- **The day is the device's day.** "Today", midnight, and "has 08:00 passed?" need one clock
   that everyone agrees on. The machine the server runs on keeps world time, hours away from
   ours, and a browser abroad has yet another clock. So the server has one setting, the time
-  zone the display lives in, and every page gets its "today" from the server.
+  zone the device is in, and every page gets its "today" from the server.
 - **The page stays right by itself.** With its answer, the server says how long the answer
   stays true: until the next item's time passes, or until midnight. The page asks again then.
   An item turns to "Missed", and the list starts fresh, with nobody touching anything. A phone
@@ -166,7 +173,7 @@ cannot be brought back later, so it is kept from the first day.
 
 ## Everyone sees a change at once
 
-A reminder that is added on a phone appears on a laptop's home page, and on the display, with
+A reminder that is added on a phone appears on a laptop's home page, and on the device, with
 nobody refreshing. Every page keeps one connection open to the server (the same one that
 announces a saved layout), and the server announces every change of the reminders on it.
 
@@ -182,14 +189,14 @@ rule is short: **a page shows what the server has.**
 - A page that lost its connection asks for the whole list again when the connection is back.
   It cannot know what it missed, and the list is small.
 
-## The display
+## On the device
 
-The reminders widget of the display shows today's items: on the device, in the home page's
+The reminders widget of the device's display shows today's items: on the device, in the home page's
 picture of the display, and in the editor.
 
 | An ordinary day | An empty day | More items than rows |
 |---|---|---|
-| <img src="screenshots/reminders/display_today.jpg" width="330" alt="The display: Today, 3 to come, and five rows, two of them missed"> | <img src="screenshots/reminders/display_nothing_for_today.jpg" width="330" alt="The display's widget saying 'Nothing for today'"> | <img src="screenshots/reminders/display_a_full_day.jpg" width="330" alt="The display on a day with eight items: the five that are still to come, the last one cut with three dots"> |
+| <img src="screenshots/reminders/display_today.jpg" width="330" alt="The display: Today, 3 to come, and five rows, two of them missed"> | <img src="screenshots/reminders/display_nothing_for_today.jpg" width="330" alt="The display's widget saying 'Nothing for today'"> | <img src="screenshots/reminders/display_a_full_day.jpg" width="330" alt="The display on a day with eight items: the five that are still to come, the last one with a text of the full 25 characters"> |
 
 - **A row is** a picture, the time and the text. An item still to come shows the picture of
   its reminder; a missed one shows a "missed" mark, with its time in amber. The corner says
@@ -197,10 +204,11 @@ picture of the display, and in the editor.
 - **The widget has five rows. On a day with more items, the ones still to come get the rows
   first,** and what room is left goes to the items that passed most recently. A display is
   looked at to see what is coming. The corner still counts every item to come.
-- **A text that is too wide for a line is cut with "…".** A line of the widget holds about 35
-  ordinary characters, and a text may be 40, so the longest ones lose their last letters on
-  the display. The home page always shows the whole text.
-- **It follows a change at once,** and **without a connection it keeps what it shows.**
+- **A text may be 25 characters, and that fits a line.** Reminders are short, and a line of
+  the widget holds about 35 ordinary characters, which leaves room for larger letters on the
+  small screen. Only a text of unusually wide letters is too wide for the line, and that one
+  is cut with "…"; the home page always shows the whole text.
+- **The device follows a change at once,** and **without a connection it keeps what it shows.**
 - **The icons are a small fixed set of eight,** because the device has to draw the same
   pictures, and each one costs it memory.
 
@@ -222,7 +230,7 @@ display stays in a file.
 - **It keeps the data safe by itself.** Two changes at the same moment, or a crash in the
   middle of saving, are the database's job. With files we had to write that care ourselves,
   and it holds only while the server is a single program.
-- To be fair to the files: at the size of one display they would work. The database is the
+- To be fair to the files: at the size of one device they would work. The database is the
   fitting tool for this kind of data, not a rescue from something broken.
 
 **Why SQL, and why SQLite.**
@@ -233,17 +241,17 @@ display stays in a file.
 - **The questions are counting and grouping,** by day and by reminder: the strong side of SQL.
 - **Only our server talks to the database.** The great strength of a cloud database such as
   Firebase's is that pages and devices talk to it directly. Here a server already stands in
-  between: it checks every reminder, tells the time on the display's clock, and announces the
+  between: it checks every reminder, tells the time on the device's clock, and announces the
   changes. So all we need is a place to keep rows.
 - **SQLite is a whole database in one file, inside our server.** It comes with Python: nothing
   to install, no second program to keep running, no account, no keys, nothing that can be
   down on its own.
-- Its limit, said plainly: SQLite serves one machine. A product with thousands of displays
+- Its limit, said plainly: SQLite serves one machine. A product with thousands of devices
   would move to a larger SQL database, and the tables and the questions would stay as they
   are.
 
 **Why the layout is not in it.** The layout is one nested document, always read whole and
-saved whole: the editor saves all of it and the display reads all of it. Nobody ever asks for
+saved whole: the editor saves all of it and the device reads all of it. Nobody ever asks for
 "the widgets that...". Tables answer questions about parts, and there are none to ask. Each
 kind of data is kept in the shape it has: a document as a file, rows in a database.
 
@@ -267,6 +275,8 @@ so the file is the one truth.
 | A reminder for "every Friday", looked for on a Tuesday | It is under "On other days", with when it comes up |
 | A one-time reminder is set for a time that has passed | Refused, with "This time has already passed" next to the time |
 | A typo in a one-time reminder that was already missed today | The text and the icon can be corrected. Another passed time is refused |
+| A reminder is set in the evening for an hour of the morning, every day | It is accepted and starts tomorrow. Today shows no "missed" item for this morning |
+| The time of a reminder is moved, in the evening, to an hour that has passed | The same: no item today for the new time, and tomorrow it comes up as usual |
 | "Some days" is chosen and no day is switched on | Refused, with "Choose at least one day" |
 | The X of a reminder that repeats is pressed by mistake | It asks first, and Cancel, Escape and a click beside the question all change nothing |
 | "Only today" was pressed | Today's item is gone, the reminder stays under "On other days", and tomorrow it is back |
@@ -283,19 +293,19 @@ so the file is the one truth.
 | Nobody opens the app for three days, or the server was off | Each of those days is written down the next time the server is asked |
 | The first thing that happens in the morning is a change | Yesterday is written down first, as it was, and only then the change is made |
 | A reminder is removed after its time today | Today's item still goes into the day's record: the item happened |
-| The server's machine keeps world time | "Today" is told on the display's clock, from one setting |
+| The server's machine keeps world time | "Today" is told on the device's clock, from one setting |
 | The browser's language is American English | The time is still chosen and shown in 24 hours, and the date is also said in words |
 | A day has more items than the display's widget has rows | The items still to come get the rows, and the corner counts all of them |
-| A text is too wide for a line | On the home page it goes on to a second line. On the display it is cut with "…" |
+| A text is too wide for a line | On the home page it goes on to a second line. On the display a text of ordinary letters always fits; one of unusually wide letters is cut with "…" |
 | A text is typed that looks like code for a page | It is shown as the text that was typed, on every page |
-| The display loses its connection | It keeps what it shows, and catches up when the connection is back |
+| The device loses its connection | It keeps what it shows, and catches up when the connection is back |
 | The database file is damaged | It is set aside under another name, not deleted, and a new one is begun, so that the server starts |
 | A new version of the app is uploaded from a laptop | The laptop's own database is never sent. The reminders that are online stay |
 
 ## How it is built, in short
 
 - **The server keeps the rules.** It checks every reminder, works out today's items and the
-  reminders of the other days on the display's clock, closes a day when it has ended, and
+  reminders of the other days on the device's clock, closes a day when it has ended, and
   announces every change. A page cannot go around the rules, because the server has no other
   way to keep a reminder.
 - **The rule that turns reminders into today's items reads no clock and no file.** The day,
@@ -333,8 +343,9 @@ so the file is the one truth.
 | Asking before every removal | People stop reading a question that is always asked. Now it is asked only where something would really be lost |
 | Never asking | A reminder that someone relies on would be gone at one slip, with no undo |
 | Accepting a one-time reminder for a time that has passed | It would appear as "missed" the moment it was made, which looks like a fault |
+| Showing today's item of a repeating reminder that was set after its time | The same fault: "missed" for an hour at which the reminder did not exist yet |
 | The browser's own box for the time | It shows 12 hours or 24 hours depending on the browser's language, and the rest of the app says 24 |
-| Each browser telling "today" by its own clock | A laptop abroad would show a different "today" from the display it manages |
+| Each browser telling "today" by its own clock | A laptop abroad would show a different "today" from the device it manages |
 | The word "Passed" for an item whose time has gone by | More exact while nothing rings, but it would be replaced by "Missed" the moment ringing exists |
 | Keeping reminders in files | Fine at this size, but the record of past days only grows, and we will want to count in it |
 | A cloud document database | Its strength is pages and devices talking to it directly. Our server already stands in between, and our data is tables |
@@ -353,5 +364,5 @@ so the file is the one truth.
   for the admin to confirm.
 - **The weekly report,** phone notifications, a calendar, and adding items on the device
   itself.
-- **Who may see and change the reminders.** That belongs to connecting a display with its
+- **Who may see and change the reminders.** That belongs to connecting a device with its
   owner in the web app, which is a piece of its own.

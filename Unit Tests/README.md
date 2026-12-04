@@ -17,6 +17,9 @@ Unit Tests/
   old-screen/                ILI9488 4" SPI display (no longer used)
     green_test/green_test.ino
     touch_test/touch_test.ino
+    pattern_slides/pattern_slides.ino
+    color_test/color_test.ino
+    backgrounds/backgrounds.ino
   new-screen/                Guition JC3248W535C board (current)
     hardware/
       board_test/board_test.ino
@@ -44,8 +47,11 @@ work uses the new board; the old tests are kept for the record.
 |---|---|---|---|
 | Old Screen ILI9488 | [`old-screen/green_test`](old-screen/green_test/green_test.ino) | The ESP32 can talk to the display's driver chip (ILI9488) and draw on it | A black screen with one green rectangle |
 | Old Screen ILI9488 | [`old-screen/touch_test`](old-screen/touch_test/touch_test.ino) | The touch chip (XPT2046) reports where the screen is pressed, on the same wires the display uses | A green dot wherever you press, and a `Touch at x=... y=...` line in the Serial Monitor |
+| Old Screen ILI9488 | [`old-screen/pattern_slides`](old-screen/pattern_slides/pattern_slides.ino) | Whether a whole screen can be redrawn fast enough for a sliding animation between two screens | Four patterns that slide from one to the next, and the time each slide took in the Serial Monitor. What it showed: the picture arrives intact but is redrawn too slowly to look smooth, so the project uses no sliding animations |
+| Old Screen ILI9488 | [`old-screen/color_test`](old-screen/color_test/color_test.ino) | A colour that is asked for is the colour the screen shows, both when the library fills an area and when it is handed ready-made pixels | Two rows of eight colour bars in the same colours, and a strip that goes smoothly from black to white |
+| Old Screen ILI9488 | [`old-screen/backgrounds`](old-screen/backgrounds/backgrounds.ino) | How the web app's six background pictures look on the real screen, with white text over them | Each background in turn with "12:34" and a date over it, changing every 3 seconds, and the time each took to draw in the Serial Monitor |
 
-Run them in this order. The touch test assumes the display already works.
+Run them in this order. Every test after the first assumes the display already works.
 
 ### New screen – Guition JC3248W535C (current)
 
@@ -58,7 +64,7 @@ Run them in this order. The touch test assumes the display already works.
 | LVGL | [`hardware/lvgl_test`](new-screen/hardware/lvgl_test/lvgl_test.ino) | LVGL draws widgets and reacts to touch | A DONE button that counts taps, a brightness slider, a dark mode switch, a seconds counter | PASS |
 | Speaker | [`hardware/speaker_test`](new-screen/hardware/speaker_test/speaker_test.ino) | The built-in speaker output (I2S) | A 1 kHz tone, 3 volume levels, the alert chime, the confirmation tone, then silence with no hum | PASS |
 | Network | [`network/network_test`](new-screen/network/network_test/network_test.ino) | Wi-Fi, automatic reconnect, weather API, time from the internet | `PASS` lines for each step in the Serial Monitor | PASS (see known limits) |
-| Network | [`network/ntp_test`](new-screen/network/ntp_test/ntp_test.ino), [`network/ntp_raw_test`](new-screen/network/ntp_raw_test/ntp_raw_test.ino) | Why NTP fails: the library function vs. a request sent by hand | The time from an NTP server, or `no answer` | NTP blocked |
+| Network | [`network/NTP_test`](new-screen/network/NTP_test/NTP_test.ino), [`network/raw_NTP_test`](new-screen/network/raw_NTP_test/raw_NTP_test.ino) | Why NTP fails: the library function vs. a request sent by hand | The time from an NTP server, or `no answer` | NTP blocked |
 | Network | [`network/MQTT_test`](new-screen/network/MQTT_test/MQTT_test.ino) | MQTT publish, subscribe, retained message and last will | Messages in MQTT Explorer and in the Serial Monitor | not run yet |
 
 Run the hardware tests in this order. Each one assumes the parts before it already work.
@@ -137,7 +143,7 @@ Everything below is already wired on the board; these are the pins the tests use
 ### New screen
 
 - **Time:** NTP got no answer on the phone hotspot, even when a request was sent by hand
-  (`ntp_raw_test`), so UDP port 123 is blocked there. The display takes the time from the
+  (`raw_NTP_test`), so UDP port 123 is blocked there. The display takes the time from the
   `Date` header of a normal web request instead, and will keep it in a DS3231 battery clock.
 - **Technion IoT network:** the board connects and gets an IP address but has no internet
   access, probably until the device is registered. We use a phone hotspot for now.
