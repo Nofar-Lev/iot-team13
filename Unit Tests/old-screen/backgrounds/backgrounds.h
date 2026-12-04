@@ -1,6 +1,6 @@
 // The six background pictures, as JPEG bytes (generated from the .jpg files).
 //
-// The .jpg files are the web app's backgrounds: web_app/static/backgrounds in this repository.
+// The .jpg files are the web app's backgrounds: web_app/iot-team-13/static/backgrounds in this repository.
 // Each array below holds one file, byte for byte. Every picture is 480 x 320 pixels, the size
 // of the screen. Together they take about 54 KB of the program's space.
 // Used by backgrounds.ino, which must sit in the same folder.

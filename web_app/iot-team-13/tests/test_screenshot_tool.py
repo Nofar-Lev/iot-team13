@@ -16,6 +16,7 @@ import take_screenshots  # noqa: E402
 
 def test_there_is_at_least_one_set_of_screenshots():
     assert "one_editor_at_a_time" in take_screenshots.SETS
+    assert "reminders" in take_screenshots.SETS
 
 
 def test_every_set_says_where_its_pictures_go_and_how_to_take_them():

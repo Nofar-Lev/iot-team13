@@ -1,8 +1,9 @@
-/* The dialog of the two editors: the messages of "one editor at a time" and the question on
-   leaving (js/editing/dialog.js builds the elements). The desktop editor and the phone editor
-   both load this file, because the dialog looks the same in both. What differs on a phone,
-   such as its buttons going one under the other when the phone is upright, is in
-   editor_phone.css.
+/* The dialog of every page (js/common/dialog.js builds the elements): in the two editors, the
+   messages of "one editor at a time" and the question on leaving; on the home page, the form
+   of a reminder. Every page that shows a dialog loads this file, because the dialog looks the
+   same everywhere. What differs in the phone editor, such as its buttons going one under the
+   other when the phone is upright, is in editor_phone.css; the fields of the reminder form
+   are in reminder_form.css.
 
    A dialog covers the whole page, dimmed, and sits in its middle. */
 

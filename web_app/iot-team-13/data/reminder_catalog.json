@@ -1,0 +1,24 @@
+{
+  "about": "What a reminder may hold. The web app builds its form from this file, the server checks every reminder against it, and the device draws the same icons.",
+  "longest_text": 25,
+  "days": [
+    { "id": "sun", "name": "Sunday",    "short_name": "Sun" },
+    { "id": "mon", "name": "Monday",    "short_name": "Mon" },
+    { "id": "tue", "name": "Tuesday",   "short_name": "Tue" },
+    { "id": "wed", "name": "Wednesday", "short_name": "Wed" },
+    { "id": "thu", "name": "Thursday",  "short_name": "Thu" },
+    { "id": "fri", "name": "Friday",    "short_name": "Fri" },
+    { "id": "sat", "name": "Saturday",  "short_name": "Sat" }
+  ],
+  "icons": [
+    { "id": "bell",     "name": "Bell" },
+    { "id": "pill",     "name": "Pill" },
+    { "id": "phone",    "name": "Phone" },
+    { "id": "meal",     "name": "Meal" },
+    { "id": "water",    "name": "Water" },
+    { "id": "bed",      "name": "Bed" },
+    { "id": "calendar", "name": "Calendar" },
+    { "id": "heart",    "name": "Heart" }
+  ],
+  "usual_icon": "bell"
+}

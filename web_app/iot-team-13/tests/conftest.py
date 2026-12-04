@@ -54,6 +54,10 @@ def pytest_configure(config):
         "markers",
         "take_over_seconds(seconds): how long the test's server gives an editor to answer a take-over",
     )
+    config.addinivalue_line(
+        "markers",
+        "device_time(moment): the moment on the device's clock of the test's server, as '2026-12-02 12:15'",
+    )
 
 
 @pytest.fixture

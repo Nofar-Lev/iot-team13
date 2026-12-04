@@ -10,10 +10,10 @@
 import { showToast } from "../common/toast.js";
 
 /**
- * isDisplayOnline(): whether a display is connected right now, for the message after a Save.
+ * isDeviceOnline(): whether the device is connected right now, for the message after a Save.
  * Returns { save(), discard(), isBusy() }.
  */
-export function createSaving({ state, session, isDisplayOnline }) {
+export function createSaving({ state, session, isDeviceOnline }) {
   let isBusy = false;
 
   /** Do one thing at a time. While it runs, another Save or Discard answers false. */
@@ -35,9 +35,9 @@ export function createSaving({ state, session, isDisplayOnline }) {
       if (answer.saved) {
         state.markSaved();
         showToast(
-          isDisplayOnline()
-            ? "Saved. The display is updating."
-            : "Saved. The display is offline and will update when it reconnects.",
+          isDeviceOnline()
+            ? "Saved. The device is updating."
+            : "Saved. The device is offline and will update when it reconnects.",
           "success",
         );
         return true;

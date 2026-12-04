@@ -3,8 +3,8 @@
 A page that opens the live channel becomes a listener. Each listener has its own waiting line of
 news; the code that serves the channel takes news from that line and sends it to the page.
 
-Listeners say what they are. A "device" listener is a page that plays the part of the display,
-so "is the display online?" simply means "is at least one device listening?".
+Listeners say what they are. A "device" listener is a page that plays the part of the device,
+so "is the device online?" simply means "is at least one device listening?".
 
 Every listener gets an id of its own when it connects. News can be sent to everyone, or to one
 listener by its id: that is how one editor is asked to hand over to another.
@@ -57,10 +57,10 @@ class LiveUpdates:
     def add_listener(self, role: str) -> Listener:
         listener = Listener(role)
         with self._lock:
-            display_was_online = self._display_is_online()
+            device_was_online = self._device_is_online()
             self._listeners.append(listener)
-            if role == DEVICE and not display_was_online:
-                self._tell_everyone(("display", {"online": True}), except_for=listener)
+            if role == DEVICE and not device_was_online:
+                self._tell_everyone(("device", {"online": True}), except_for=listener)
         return listener
 
     def remove_listener(self, listener: Listener) -> None:
@@ -68,8 +68,8 @@ class LiveUpdates:
             if listener not in self._listeners:
                 return
             self._listeners.remove(listener)
-            if listener.role == DEVICE and not self._display_is_online():
-                self._tell_everyone(("display", {"online": False}))
+            if listener.role == DEVICE and not self._device_is_online():
+                self._tell_everyone(("device", {"online": False}))
 
     def announce(self, name: str, details: dict[str, Any]) -> None:
         """Send one piece of news to every connected page."""
@@ -88,13 +88,13 @@ class LiveUpdates:
         with self._lock:
             return any(listener.id == listener_id and listener.role == role for listener in self._listeners)
 
-    def display_is_online(self) -> bool:
+    def device_is_online(self) -> bool:
         with self._lock:
-            return self._display_is_online()
+            return self._device_is_online()
 
     # The two helpers below expect the caller to hold the lock.
 
-    def _display_is_online(self) -> bool:
+    def _device_is_online(self) -> bool:
         return any(listener.role == DEVICE for listener in self._listeners)
 
     def _tell_everyone(self, news: News, except_for: "Listener | None" = None) -> None:

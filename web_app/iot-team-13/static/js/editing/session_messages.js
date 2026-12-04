@@ -1,7 +1,7 @@
 // Shared by the desktop editor and the phone editor: what each message of "one editor at a
 // time" says, and what each of its buttons does. The wording is the same in both editors, so
-// it is written once, here. How a message looks is each editor's own business (dialog.js
-// builds the elements; each editor styles them).
+// it is written once, here. How a message looks is the dialog's business (common/dialog.js
+// builds the elements).
 //
 // A message is a plain description, with no page elements:
 //
@@ -17,19 +17,9 @@
 //                beside the dialog.
 //   }
 
-// The old editor's timer changes colour as it runs out: at these parts of the time left.
-const TIME_LEFT_THAT_IS_SOON = 0.5;
-const TIME_LEFT_THAT_IS_NOW = 0.25;
-
-/**
- * How urgent a countdown is, from the part of its time that is left (1 at the start, 0 at
- * the end): "calm", then "soon", then "now".
- */
-export function countdownStage(partOfTimeLeft) {
-  if (partOfTimeLeft <= TIME_LEFT_THAT_IS_NOW) return "now";
-  if (partOfTimeLeft <= TIME_LEFT_THAT_IS_SOON) return "soon";
-  return "calm";
-}
+// The old editor's timer changes colour as it runs out. The rule is the dialog's
+// (common/countdown_stage.js); it is handed on from here for whoever asks about the messages.
+export { countdownStage } from "../common/countdown_stage.js";
 
 const seconds = (count) => (count === 1 ? "1 second" : `${count} seconds`);
 

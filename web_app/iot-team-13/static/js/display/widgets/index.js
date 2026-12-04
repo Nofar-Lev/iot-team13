@@ -3,9 +3,10 @@
 // To add a widget: describe it in data/widget_catalog.json, write its drawing file in this
 // folder, and add one line here.
 //
-// A drawing function gets the widget's empty box and { size, settings, demoData }, and fills
-// the box. If the widget changes with time (the clock), it returns a function update(now) that
-// the display calls every second.
+// A drawing function gets the widget's empty box and { size, settings, demoData, todaysItems },
+// and fills the box. If the widget changes by itself (the clock with time, the reminders when
+// the list changes), it returns a function update(now) that the display calls every second,
+// and whenever the page tells it that something changed.
 
 import { el } from "../../common/dom.js";
 import { parseSize } from "../../common/grid.js";
@@ -31,10 +32,12 @@ const WIDGET_DRAWINGS = {
 /**
  * Draw one widget.
  * widget:  { type, size, settings } as in the layout.
+ * todaysItems: for the reminders widget: a function that gives today's items as the page has
+ *          them now. Left out, that widget shows example items (see widgets/reminders.js).
  * Returns { element, update }. element is as large as the widget's cells; update(now) is
  * null for widgets that never change by themselves.
  */
-export function createWidget(widget, { cellPixels, demoData }) {
+export function createWidget(widget, { cellPixels, demoData, todaysItems }) {
   const drawing = WIDGET_DRAWINGS[widget.type];
   const { columns, rows } = parseSize(widget.size);
 
@@ -51,7 +54,7 @@ export function createWidget(widget, { cellPixels, demoData }) {
     return { element, update: null };
   }
 
-  const update = drawing.build(body, { size: widget.size, settings: widget.settings, demoData }) ?? null;
+  const update = drawing.build(body, { size: widget.size, settings: widget.settings, demoData, todaysItems }) ?? null;
   if (update) update(new Date());
   return { element, update };
 }

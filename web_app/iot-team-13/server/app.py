@@ -7,6 +7,8 @@ from flask import Flask, redirect, request
 
 from .catalog_api import create_catalog_api
 from .config import ServerConfig
+from .database import Database
+from .day_closing import DayClosing
 from .draft_store import DraftStore
 from .editing_api import create_editing_api
 from .events_api import create_events_api
@@ -14,16 +16,28 @@ from .layout_api import create_layout_api
 from .layout_store import LayoutStore
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
+from .device_sync import DeviceSync
+from .device_sync_api import create_device_sync_api
+from .local_time import Clock, device_clock, real_clock
 from .one_editor_at_a_time import OneEditorAtATime
 from .pages import create_pages
+from .past_days_store import PastDaysStore
+from .reminder_catalog import ReminderCatalog
+from .reminder_store import ReminderStore
+from .reminder_validation import problems_of_reminder
+from .reminders_api import create_reminders_api
 from .widget_catalog import WidgetCatalog
 
 # A layout is a few kilobytes. Anything much larger is not a layout.
 LARGEST_REQUEST_BYTES = 64 * 1024
 
 
-def create_app(config: Optional[ServerConfig] = None) -> Flask:
+def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = None) -> Flask:
+    """clock: the moment it is now, in world time. Left out, it is the real clock; the tests
+    hand in a clock that says what they choose. The device's time (for "today" and for the
+    times of reminders) and the technical times are both told from it (local_time.py)."""
     config = config or ServerConfig()
+    clock = clock or real_clock
 
     # static_folder=None: the pages are served by our own code, not by Flask's default.
     app = Flask(__name__, static_folder=None)
@@ -41,6 +55,17 @@ def create_app(config: Optional[ServerConfig] = None) -> Flask:
     )
     drafts = DraftStore(config.draft_layout_path, validator=problems_of)
 
+    reminder_catalog = ReminderCatalog.load(config.reminder_catalog_path)
+    database = Database(config.database_path)
+    reminders = ReminderStore(
+        database,
+        is_good=lambda reminder: not problems_of_reminder(reminder, reminder_catalog),
+        clock=clock,
+        device_time_zone=config.device_time_zone,
+    )
+    day_closing = DayClosing(reminders, PastDaysStore(database))
+    device_sync = DeviceSync(database)
+
     live_updates = LiveUpdates()
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
 
@@ -54,6 +79,11 @@ def create_app(config: Optional[ServerConfig] = None) -> Flask:
         create_catalog_api(catalog, config.demo_data_path),
         create_layout_api(store),
         create_editing_api(editors),
+        create_reminders_api(
+            reminders, reminder_catalog, day_closing, device_sync, live_updates,
+            clock=device_clock(clock, config.device_time_zone),
+        ),
+        create_device_sync_api(device_sync, live_updates),
         create_events_api(store, live_updates, editors, config.heartbeat_seconds),
     ):
         app.register_blueprint(part, url_prefix=app_path or None)

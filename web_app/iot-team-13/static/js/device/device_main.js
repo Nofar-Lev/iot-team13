@@ -1,16 +1,19 @@
-// The device page: plays the part of the real display.
+// The device page: plays the part of the real device.
 //
 // It draws the saved layout, listens on the live channel, and redraws by itself when a new
-// layout is saved. If the server becomes unreachable it keeps showing what it has, the clock
-// keeps running, and the connection icon changes. When the server is back it catches up.
+// layout is saved or the reminders change. If the server becomes unreachable it keeps showing
+// what it has, the clock keeps running, and the connection icon changes. When the server is
+// back it catches up.
 
 import { el } from "../common/dom.js";
 import { createLayoutFollower } from "../common/layout_follower.js";
 import { openLiveChannel } from "../common/live_channel.js";
+import { createRemindersFeed } from "../common/reminders_feed.js";
 import { fetchCatalog, fetchDemoData } from "../common/server_api.js";
 import { createDisplayView, preloadBackgrounds } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { createConnectionIcon } from "./connection_icon.js";
+import { createSayingWhatItHas } from "./says_what_it_has.js";
 import { setUpFullScreenButton } from "./full_screen.js";
 import { createScreenDots } from "./screen_dots.js";
 import { watchForScreenSwitching } from "./screen_switching.js";
@@ -25,7 +28,16 @@ async function startDevicePage() {
   const [catalog, demoData] = await Promise.all([fetchCatalog(), fetchDemoData()]);
   preloadBackgrounds(catalog);
 
-  const display = createDisplayView({ catalog, demoData });
+  // Today's reminders, for the reminders widget. The widget follows them as they change.
+  const reminders = createRemindersFeed();
+  const display = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
+  // When it has taken a list in, the device tells the server so (says_what_it_has.js).
+  const sayWhatItHas = createSayingWhatItHas();
+  reminders.subscribe((answer) => {
+    display.updateNow();
+    document.body.dataset.remindersRevision = String(answer.revision);
+    sayWhatItHas(answer);
+  });
   const connectionIcon = createConnectionIcon();
   const screenDots = createScreenDots();
   display.overlay.append(connectionIcon.element, screenDots.element);
@@ -66,6 +78,7 @@ async function startDevicePage() {
     onNews(name, details) {
       // "hello" arrives on every (re)connection, "layout" on every Save.
       if (name === "hello" || name === "layout") catchUpWith(details.revision);
+      reminders.onNews(name, details);
     },
     onConnectionChange: connectionIcon.show,
   });

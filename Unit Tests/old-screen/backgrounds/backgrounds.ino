@@ -7,7 +7,7 @@
 //
 // What it checks
 //   The six backgrounds are the ones the web app offers for a screen (the files in
-//   web_app/static/backgrounds). On the device they will sit behind the widgets. This test
+//   web_app/iot-team-13/static/backgrounds). On the device they will sit behind the widgets. This test
 //   shows each one on the real screen, with white text over it in the place and size of a
 //   clock and a date, to see three things:
 //     - that the ESP32 can unpack a JPEG picture and draw it (drawJpg);

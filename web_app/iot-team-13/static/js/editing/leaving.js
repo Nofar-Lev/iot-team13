@@ -12,7 +12,7 @@ import { leavingQuestion } from "./session_messages.js";
 
 /**
  * state, saving: the editor's state, and its Save and Discard (saving.js).
- * dialog:        where the question is shown (dialog.js).
+ * dialog:        where the question is shown (common/dialog.js).
  * goHome():      go to the home page. The session is told first (the editor's own function).
  * Returns the function to call when the user asks to leave.
  */

@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="static/css/display.css">
   <link rel="stylesheet" href="static/css/base.css">
   <link rel="stylesheet" href="static/css/home.css">
+  <link rel="stylesheet" href="static/css/dialog.css">
+  <link rel="stylesheet" href="static/css/reminder_form.css">
   <script type="module" src="static/js/home/home_main.js"></script>
 </head>
 <body class="home-page">
@@ -23,29 +25,38 @@
 
   <main class="home">
     <!-- Real: the picture is drawn from the saved layout, and the connection state is live. -->
-    <section class="card display-card">
+    <section class="card device-card">
       <div class="card__header">
-        <h2 class="card__title">Your display</h2>
-        <span class="display-status" id="display-status"></span>
+        <h2 class="card__title">Your device</h2>
+        <span class="device-status" id="device-status"></span>
       </div>
-      <div class="display-card__preview" id="display-preview"></div>
-      <div class="display-card__screens" id="display-screens"></div>
-      <div class="display-card__footer">
-        <span class="display-card__saved" id="display-saved"></span>
+      <div class="device-card__preview" id="display-preview"></div>
+      <div class="device-card__screens" id="display-screens"></div>
+      <div class="device-card__footer">
+        <span class="device-card__saved" id="display-saved"></span>
         <a class="button button--primary" href="editor" id="edit-button">Edit display</a>
       </div>
     </section>
 
     <div class="home__side">
-      <!-- Sample: an example of the reminders section. -->
-      <section class="card card--sample" id="reminders-card">
+      <!-- Real: today's items, and under them, folded shut, the reminders of the other days.
+           Both lists come from the server. Add, and a press on a line, open the form. -->
+      <section class="card" id="reminders-card">
         <div class="card__header">
-          <h2 class="card__title">Today's reminders</h2>
-          <span class="sample-label">Sample</span>
+          <h2 class="card__title">Reminders</h2>
+          <button class="button button--primary reminders-add" id="add-reminder-button" type="button">Add</button>
         </div>
         <p class="card__summary" id="reminders-summary"></p>
-        <ul class="reminder-list" id="reminder-list"></ul>
-        <button class="button" id="add-reminder-button" type="button">Add reminder</button>
+        <!-- Shown only when the device does not have every reminder as it is now (device_line.js). -->
+        <p class="reminders-device-line" id="reminders-device-line" role="status" hidden></p>
+        <ul class="reminder-list" id="reminders-today" aria-label="Today"></ul>
+        <button class="reminders-fold" id="other-days-fold" type="button"
+                aria-controls="reminders-other-days" aria-expanded="false" hidden></button>
+        <ul class="reminder-list reminder-list--other-days" id="reminders-other-days"
+            aria-label="On other days" hidden></ul>
+        <!-- A second Add button, shown only under a long list (second_add_button.js). -->
+        <button class="button button--primary reminders-add-below" id="add-reminder-button-below"
+                type="button" hidden>Add reminder</button>
       </section>
 
       <!-- Sample: an example of adding a reminder by typing or saying it. -->

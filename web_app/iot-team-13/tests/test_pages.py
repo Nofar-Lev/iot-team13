@@ -43,7 +43,7 @@ def test_only_files_inside_the_static_folder_are_served(client, address):
 
 def test_the_home_page_marks_its_sample_sections(client):
     page = client.get("/").get_data(as_text=True)
-    assert page.count('<span class="sample-label">Sample</span>') == 3   # the note, and two sections
+    assert page.count('<span class="sample-label">Sample</span>') == 2   # the note, and the one sample section
     assert "show example data" in page
 
 

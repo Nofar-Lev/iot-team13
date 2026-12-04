@@ -22,17 +22,17 @@ def test_the_channel_is_a_stream_of_events(app):
     channel.close()
 
 
-def test_the_first_news_says_what_is_saved_and_whether_the_display_is_online(app):
+def test_the_first_news_says_what_is_saved_and_whether_the_device_is_online(app):
     channel = Channel(app, "home")
-    assert channel.next_news() == ("hello", {"revision": 0, "saved_at": None, "display_online": False})
+    assert channel.next_news() == ("hello", {"revision": 0, "saved_at": None, "device_online": False})
     channel.close()
 
 
-def test_a_device_that_connects_sees_the_display_as_online(app):
+def test_a_device_that_connects_is_told_that_the_device_is_online(app):
     channel = Channel(app, "device")
     name, details = channel.next_news()
     assert name == "hello"
-    assert details["display_online"] is True
+    assert details["device_online"] is True
     channel.close()
 
 
@@ -72,10 +72,10 @@ def test_the_home_page_hears_the_display_come_and_go(app):
 
     device = Channel(app, "device")
     device.next_news()
-    assert home.next_news_that_is_not_a_heartbeat() == ("display", {"online": True})
+    assert home.next_news_that_is_not_a_heartbeat() == ("device", {"online": True})
 
     device.close()
-    assert home.next_news_that_is_not_a_heartbeat() == ("display", {"online": False})
+    assert home.next_news_that_is_not_a_heartbeat() == ("device", {"online": False})
     home.close()
 
 

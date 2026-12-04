@@ -1,5 +1,6 @@
 // The live channel: the page keeps one connection to the server open, and the server pushes
-// news down it (a new layout was saved, the display went online or offline).
+// news down it (a new layout was saved, the device went online or offline, the reminders
+// changed, the device said which reminders it has).
 //
 // The page also learns from it whether the server is reachable. The server sends a "heartbeat"
 // every two seconds; if nothing at all arrives for a while, the connection is treated as lost.
@@ -10,7 +11,7 @@
 
 // The last five are sent to one editor only, about another editor taking over.
 const NEWS_NAMES = [
-  "hello", "layout", "display", "heartbeat",
+  "hello", "layout", "device", "reminders", "device_reminders", "heartbeat",
   "take_over_request", "take_over_withdrawn", "taken_over", "take_over_refused", "take_over_granted",
 ];
 

@@ -23,10 +23,10 @@
     "humidity_percent": 48
   },
   "reminders": [
-    { "time": "08:00", "text": "Morning pills",        "status": "done" },
-    { "time": "10:30", "text": "Call the clinic",      "status": "missed" },
-    { "time": "13:00", "text": "Lunch",                "status": "done" },
-    { "time": "17:00", "text": "Water the plants",     "status": "waiting" },
-    { "time": "21:00", "text": "Evening pills",        "status": "waiting" }
+    { "time": "08:00", "text": "Morning pills",        "icon": "pill",  "status": "done" },
+    { "time": "10:30", "text": "Call the clinic",      "icon": "phone", "status": "missed" },
+    { "time": "13:00", "text": "Lunch",                "icon": "meal",  "status": "done" },
+    { "time": "17:00", "text": "Water the plants",     "icon": "water", "status": "waiting" },
+    { "time": "21:00", "text": "Evening pills",        "icon": "pill",  "status": "waiting" }
   ]
 }

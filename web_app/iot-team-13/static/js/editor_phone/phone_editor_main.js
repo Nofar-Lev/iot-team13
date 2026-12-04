@@ -25,8 +25,8 @@
 //
 //   editing_session.js       asking to be the editor in use, keeping the server's draft up
 //                            to date, taking over
-//   session_messages.js, dialog.js   what the session's messages say, and the dialog they
-//                            are shown in
+//   session_messages.js      what the session's messages say. The dialog they are shown
+//                            in is every page's: ../common/dialog.js
 //   saving.js, leaving.js    Save and Discard, and leaving with unsaved changes
 //
 // The drawing of the display (../display/) is the one every page uses.
@@ -34,7 +34,7 @@
 import { fetchCatalog, fetchDemoData } from "../common/server_api.js";
 import { showToast } from "../common/toast.js";
 import { preloadBackgrounds } from "../display/display_view.js";
-import { createDialog } from "../editing/dialog.js";
+import { createDialog } from "../common/dialog.js";
 import { createEditingSession } from "../editing/editing_session.js";
 import { createEditorState } from "../editing/editor_state.js";
 import { createLeaving } from "../editing/leaving.js";
@@ -47,6 +47,7 @@ import { createCarryingFromList } from "./carrying_from_list.js";
 import { createMainMenuScreen } from "./main_menu.js";
 import { createPanel } from "./panel.js";
 import { createPanelRouter } from "./panel_router.js";
+import { createRemindersFeed } from "../common/reminders_feed.js";
 import { createPreview } from "./preview.js";
 import { setUpPreviewTouches } from "./preview_touches.js";
 import { setUpScreenNavigation } from "./screen_navigation.js";
@@ -93,19 +94,23 @@ async function startPhoneEditor() {
   // the ones the Backgrounds list shows. Moving between screens then never waits for a picture.
   const backgroundsHaveArrived = preloadBackgrounds(catalog);
 
-  // The live channel also says whether a display is connected, so that the message after a
+  // Today's reminders, so that the reminders widget looks in the preview as it will on the
+  // display. (The small pictures in the lists of widgets show example items.)
+  const reminders = createRemindersFeed();
+
+  // The live channel also says whether the device is connected, so that the message after a
   // Save can say what will happen.
-  let displayIsOnline = false;
+  let deviceIsOnline = false;
   let isEditorBuilt = false;
 
   /** This page is the editor in use: build the editing screen, and then show the button. */
   async function becomeTheEditor({ saved, draft }) {
     try {
       buildEditor({
-        catalog, demoData, session, dialog, goHome,
+        catalog, demoData, reminders, session, dialog, goHome,
         savedLayout: saved.layout,
         draftLayout: draft,
-        isDisplayOnline: () => displayIsOnline,
+        isDeviceOnline: () => deviceIsOnline,
       });
       await Promise.race([backgroundsHaveArrived, wait(LONGEST_WAIT_FOR_PICTURES_MS)]);
       sayWhetherTheEditorIsReady(true);
@@ -118,8 +123,9 @@ async function startPhoneEditor() {
 
   const session = createEditingSession({
     onNews(name, details) {
-      if (name === "hello") displayIsOnline = details.display_online;
-      if (name === "display") displayIsOnline = details.online;
+      if (name === "hello") deviceIsOnline = details.device_online;
+      if (name === "device") deviceIsOnline = details.online;
+      reminders.onNews(name, details);
     },
     onSituation(situation) {
       if (situation.name === "editing" && !isEditorBuilt) {
@@ -142,7 +148,7 @@ async function startPhoneEditor() {
 }
 
 /** Build the editing screen. Called once, when this page becomes the editor in use. */
-function buildEditor({ catalog, demoData, session, dialog, goHome, savedLayout, draftLayout, isDisplayOnline }) {
+function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, savedLayout, draftLayout, isDeviceOnline }) {
   const state = createEditorState({ catalog, savedLayout, draftLayout });
 
   // Every change of the layout goes to the server's draft. The session sends it only if the
@@ -154,9 +160,12 @@ function buildEditor({ catalog, demoData, session, dialog, goHome, savedLayout, 
   const displayView = createPreview({
     catalog,
     demoData,
+    todaysItems: reminders.todaysItems,
     holder: document.getElementById("preview"),
     room: document.getElementById("preview-room"),
   });
+  // When the reminders change, the widget shows it at once, not at the clock's next tick.
+  reminders.subscribe(() => displayView.updateNow());
 
   function markSelectedWidget() {
     const selectedIndex = state.selectedIndex();
@@ -185,7 +194,7 @@ function buildEditor({ catalog, demoData, session, dialog, goHome, savedLayout, 
 
   // --- Saving, discarding, and leaving ------------------------------------------------------------
 
-  const saving = createSaving({ state, session, isDisplayOnline });
+  const saving = createSaving({ state, session, isDeviceOnline });
   // Home was pressed. With unsaved changes, the user chooses what happens to them first.
   const leave = createLeaving({ state, saving, dialog, goHome });
 

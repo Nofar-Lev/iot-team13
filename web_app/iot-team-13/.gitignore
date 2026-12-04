@@ -9,3 +9,8 @@ data/draft_layout.tmp
 # Files Python and pytest create while running.
 __pycache__/
 .pytest_cache/
+
+# SQLite database
+data/smart_screen.db
+data/smart_screen.db-journal
+data/smart_screen.damaged-*.db

@@ -258,7 +258,7 @@ def test_a_save_in_the_editor_redraws_the_device_by_itself(open_page, server):
     expect(widgets_on_display(device)).to_have_count(4)   # not saved yet, so not on the device
 
     editor.click("#save-button")
-    expect(editor.locator(".toast")).to_contain_text("The display is updating")
+    expect(editor.locator(".toast")).to_contain_text("The device is updating")
     expect(editor.locator("#unsaved-mark")).to_be_hidden()
 
     # No reload: the device page hears about the save and redraws.
@@ -309,11 +309,11 @@ def test_the_device_keeps_running_without_the_server_and_catches_up_when_it_retu
 
 # --- The home page -----------------------------------------------------------------------------
 
-def test_the_home_page_shows_the_display_and_whether_it_is_online(open_page):
+def test_the_home_page_shows_the_display_and_whether_the_device_is_online(open_page):
     home = open_page("/", DESKTOP)
     home.wait_for_selector("body[data-ready]")
-    status = home.locator("#display-status")
-    expect(home.locator(".display-card__preview .display__widgets > .widget")).to_have_count(4)
+    status = home.locator("#device-status")
+    expect(home.locator(".device-card__preview .display__widgets > .widget")).to_have_count(4)
     expect(status).to_have_attribute("data-state", "offline")
     expect(home.locator("#display-saved")).to_contain_text("Nothing was saved yet")
 
@@ -331,7 +331,7 @@ def test_the_home_page_follows_a_save(open_page):
     editor.click('.palette-entry[data-widget-type="stock"]')
     editor.click("#save-button")
 
-    expect(home.locator(".display-card__preview .display__widgets > .widget")).to_have_count(5)
+    expect(home.locator(".device-card__preview .display__widgets > .widget")).to_have_count(5)
     expect(home.locator("#display-saved")).to_contain_text("Layout saved today at")
 
 
@@ -346,6 +346,5 @@ def test_the_edit_button_opens_the_editor(open_page):
 def test_a_sample_button_says_that_it_is_a_sample(open_page):
     home = open_page("/", DESKTOP)
     home.wait_for_selector("body[data-ready]")
-    expect(home.locator(".reminder")).to_have_count(5)
-    home.click("#add-reminder-button")
+    home.click("#microphone-button")
     expect(home.locator(".toast")).to_contain_text("sample")

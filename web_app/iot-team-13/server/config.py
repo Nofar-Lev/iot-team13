@@ -41,6 +41,20 @@ class ServerConfig:
     # over, in seconds. No answer in that time counts as approval.
     take_over_seconds: float = 20.0
 
+    # The time zone the device is in. "Today", midnight, and whether a reminder's time has
+    # passed are all told on this clock (local_time.py), whatever clock the server's machine keeps.
+    device_time_zone: str = "Asia/Jerusalem"
+
+    @property
+    def database_path(self) -> Path:
+        """The database, kept next to the saved layout: the reminders, and the record of the
+        days that have ended (server/database.py)."""
+        return self.saved_layout_path.with_name("smart_screen.db")
+
+    @property
+    def reminder_catalog_path(self) -> Path:
+        return self.data_dir / "reminder_catalog.json"
+
     @property
     def draft_layout_path(self) -> Path:
         """The layout being worked on in the editor, kept next to the saved one until Save or Discard."""

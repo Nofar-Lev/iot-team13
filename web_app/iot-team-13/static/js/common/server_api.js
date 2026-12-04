@@ -1,4 +1,5 @@
-// Talking to the server: reading the catalog, the example data and the saved layout.
+// Talking to the server: reading the catalogs, the example data, the saved layout and the
+// reminders.
 //
 // Saving is the editors' business, and goes through the editing session (../editing/).
 //
@@ -21,3 +22,12 @@ export const fetchDemoData = () => readJson("api/demo-data");
 
 /** The saved layout: { revision, saved_at, layout }. */
 export const fetchSavedLayout = () => readJson("api/layout");
+
+/** What a reminder may hold: its icons, the days of the week, how long its text may be. */
+export const fetchReminderCatalog = () => readJson("api/reminder-catalog");
+
+/**
+ * Everything a page shows of the reminders: { revision, date, time, today, other_days,
+ * reminders, ask_again_in_seconds }. The server's reminders_api.py says what each one is.
+ */
+export const fetchReminders = () => readJson("api/reminders");

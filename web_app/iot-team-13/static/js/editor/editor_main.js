@@ -3,8 +3,8 @@
 //   editing_session.js   this page's part in "one editor at a time": asking to be the editor
 //                        in use, keeping the server's draft up to date, taking over (in
 //                        ../editing/, like everything the phone editor uses too)
-//   session_messages.js, dialog.js   what the session's messages say, and the dialog they
-//                        are shown in (../editing/)
+//   session_messages.js  what the session's messages say (../editing/). The dialog they
+//                        are shown in is every page's: ../common/dialog.js
 //   editor_state.js      the layout being edited, and the rules for changing it (../editing/)
 //   widget_palette.js    the list of widgets on the left
 //   drag_and_drop.js     dragging from the list and on the display
@@ -20,10 +20,11 @@ import { el } from "../common/dom.js";
 import { icon } from "../common/icons.js";
 import { fetchCatalog, fetchDemoData, fetchSavedLayout } from "../common/server_api.js";
 import { showToast } from "../common/toast.js";
+import { createRemindersFeed } from "../common/reminders_feed.js";
 import { createDisplayView } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { createWidget } from "../display/widgets/index.js";
-import { createDialog } from "../editing/dialog.js";
+import { createDialog } from "../common/dialog.js";
 import { createEditingSession } from "../editing/editing_session.js";
 import { createEditorState } from "../editing/editor_state.js";
 import { createLeaving } from "../editing/leaving.js";
@@ -47,7 +48,11 @@ async function startEditor() {
   // The display in the middle. Until this page is the editor in use, it shows the saved
   // layout as a picture, behind whatever the page has to ask first.
   const stage = document.getElementById("editor-stage");
-  const displayView = createDisplayView({ catalog, demoData });
+  // Today's reminders, so that the reminders widget looks in the editor as it will on the
+  // display. (The small pictures in the list of widgets show example items.)
+  const reminders = createRemindersFeed();
+  const displayView = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
+  reminders.subscribe(() => displayView.updateNow());
   stage.append(displayView.frame);
   keepDisplayFitted(displayView.frame, stage, { margin: ROOM_AROUND_DISPLAY, largestZoom: LARGEST_ZOOM });
   displayView.showScreen(saved.layout.screens[0]);
@@ -57,24 +62,25 @@ async function startEditor() {
     elementsBehind: [document.querySelector(".top-bar"), document.querySelector(".editor")],
   });
 
-  // The live channel also says whether a display is connected, so that the message after a
+  // The live channel also says whether the device is connected, so that the message after a
   // Save can say what will happen.
-  let displayIsOnline = false;
+  let deviceIsOnline = false;
   let isEditorBuilt = false;
 
   const session = createEditingSession({
     onNews(name, details) {
-      if (name === "hello") displayIsOnline = details.display_online;
-      if (name === "display") displayIsOnline = details.online;
+      if (name === "hello") deviceIsOnline = details.device_online;
+      if (name === "device") deviceIsOnline = details.online;
+      reminders.onNews(name, details);
     },
     onSituation(situation) {
       if (situation.name === "editing" && !isEditorBuilt) {
         isEditorBuilt = true;
         buildEditor({
-          catalog, demoData, displayView, dialog, session, goHome,
+          catalog, demoData, reminders, displayView, dialog, session, goHome,
           savedLayout: situation.saved.layout,
           draftLayout: situation.draft,
-          isDisplayOnline: () => displayIsOnline,
+          isDeviceOnline: () => deviceIsOnline,
         });
       }
       const message = messageFor(situation, { session, goHome, reload: () => window.location.reload() });
@@ -93,7 +99,7 @@ async function startEditor() {
 }
 
 /** Build the editor itself. Called once, when this page becomes the editor in use. */
-function buildEditor({ catalog, demoData, displayView, dialog, session, goHome, savedLayout, draftLayout, isDisplayOnline }) {
+function buildEditor({ catalog, demoData, reminders, displayView, dialog, session, goHome, savedLayout, draftLayout, isDeviceOnline }) {
   const state = createEditorState({ catalog, savedLayout, draftLayout });
 
   // Every change of the layout goes to the server's draft. The session sends it only if the
@@ -140,7 +146,10 @@ function buildEditor({ catalog, demoData, displayView, dialog, session, goHome, 
     state,
     displayView,
     createGhostPicture(widget) {
-      const drawn = createWidget(widget, { cellPixels: catalog.grid.cell_pixels, demoData });
+      // A widget that is dragged looks as it does on the display, real reminders included.
+      const drawn = createWidget(widget, {
+        cellPixels: catalog.grid.cell_pixels, demoData, todaysItems: reminders.todaysItems,
+      });
       drawn.element.style.left = "0";
       drawn.element.style.top = "0";
       return drawn.element;
@@ -160,7 +169,7 @@ function buildEditor({ catalog, demoData, displayView, dialog, session, goHome, 
   setUpWidgetSettingsForm(document.getElementById("settings-panel"), state);
   setUpBackgroundPicker(document.getElementById("background-picker"), state, catalog);
 
-  const saving = createSaving({ state, session, isDisplayOnline });
+  const saving = createSaving({ state, session, isDeviceOnline });
   setUpSaveBar(
     {
       saveButton: document.getElementById("save-button"),

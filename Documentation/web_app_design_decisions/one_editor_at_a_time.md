@@ -21,7 +21,7 @@ closed tab, a dead battery or a lost connection throws it away.
 We assume **good will and cooperation** between the two sides: they do not want conflicting
 things, and nobody means harm. Under that assumption there are two realistic cases.
 
-**Scenario 1: two people share a display.** One of them is editing, on a laptop or a phone.
+**Scenario 1: two people share a device.** One of them is editing, on a laptop or a phone.
 The other does not know, and opens the editor too.
 
 **Scenario 2: a forgotten editor.** The editor is open on one machine and was forgotten. The
@@ -42,12 +42,12 @@ That fits WhatsApp well, for two reasons that do not hold for us:
   wishes are involved.
 - **Nothing in a window can be lost.** A message is either sent or it is a few typed words.
 
-A display is different on both counts. **Several people can legitimately manage one display,**
+A device is different on both counts. **Several people can legitimately manage one device,**
 so the other editor may be another person in the middle of something. And **an editor can hold
 unsaved work**: a layout that someone has been arranging for ten minutes.
 
 So we kept the core of that idea, one window in use and a way to take over, and added what a
-shared display needs: the old editor is asked before its unsaved work is touched.
+shared device needs: the old editor is asked before its unsaved work is touched.
 
 ## The decision
 
@@ -172,7 +172,7 @@ editor up, and their unsaved work waits on the server until it is resumed or dis
 
 **Keeping the draft is the default when leaving.** With the draft on the server, leaving no
 longer has to mean "save or lose". Someone who leaves in the middle keeps their work for
-later, and the display goes on showing the saved layout. The question on leaving is also a
+later, and the device goes on showing the saved layout. The question on leaving is also a
 reminder for someone who forgot that something is unsaved. Closing the tab asks nothing: a
 browser gives a page no dialog of its own at that moment, and nothing is lost by it.
 
@@ -235,7 +235,7 @@ browser gives a page no dialog of its own at that moment, and nothing is lost by
 |---|---|
 | Let any number of editors work, refuse a Save that started from an older version, and ask the person which of the two layouts to keep | The person is asked to choose between two layouts they cannot compare. Unsaved work also stays inside each page, where it can be lost |
 | One editor at a time, with a lock that cannot be taken over | A forgotten tab would lock its owner out |
-| One draft that several editors change together, live | Far more to build and to get right, for a case that is rare with one display and a few users |
+| One draft that several editors change together, live | Far more to build and to get right, for a case that is rare with one device and a few users |
 | The browser's own "leave this page?" question when a tab is closed | Its wording cannot be changed, and it would say that changes may be lost, which is no longer true. It is also unreliable on phones |
 
 ## What this does not cover

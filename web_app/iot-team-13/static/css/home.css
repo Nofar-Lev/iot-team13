@@ -1,4 +1,4 @@
-/* The home page: the display's preview and state (real), and the sample sections.
+/* The home page: the display's preview and state and the reminders (real), and the sample section.
 
    It is one page for a desktop and for a phone. The rules for a small window and for a touch
    screen are at the end of this file. */
@@ -123,7 +123,7 @@
 
 /* --- The display card (real) ---------------------------------------------------------------- */
 
-.display-status {
+.device-status {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -131,12 +131,12 @@
   font-weight: 500;
 }
 
-.display-status--online { color: var(--good); }
-.display-status--offline { color: var(--ink-soft); }
-.display-status--no-server { color: var(--danger); }
+.device-status--online { color: var(--good); }
+.device-status--offline { color: var(--ink-soft); }
+.device-status--no-server { color: var(--danger); }
 
 /* The preview sits in a dark case, like the device on a table. */
-.display-card__preview {
+.device-card__preview {
   display: grid;
   place-items: center;
   margin-top: 16px;
@@ -145,11 +145,11 @@
   background: linear-gradient(145deg, #2c303a, #15171c);
 }
 
-.display-card__preview .display-frame {
+.device-card__preview .display-frame {
   border-radius: 6px;
 }
 
-.display-card__screens {
+.device-card__screens {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -158,12 +158,12 @@
   margin-top: 12px;
 }
 
-.display-card__dots {
+.device-card__dots {
   display: flex;
   gap: 7px;
 }
 
-.display-card__dot {
+.device-card__dot {
   width: 9px;
   height: 9px;
   padding: 0;
@@ -173,11 +173,11 @@
   cursor: pointer;
 }
 
-.display-card__dot--current {
+.device-card__dot--current {
   background: var(--accent);
 }
 
-.display-card__footer {
+.device-card__footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -186,32 +186,73 @@
   margin-top: 14px;
 }
 
-.display-card__saved {
+.device-card__saved {
   color: var(--ink-soft);
   font-size: 14px;
 }
 
-.display-card__footer .button {
+.device-card__footer .button {
   padding: 10px 20px;
   text-decoration: none;
 }
 
-/* --- Reminders (sample) --------------------------------------------------------------------- */
+/* --- Reminders (real) ----------------------------------------------------------------------- */
 
 .reminder-list {
   display: grid;
   gap: 2px;
-  margin: 12px 0 16px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.reminder {
-  --tick-colour: #ffffff;
+/* The line that says what the device does not have yet. It shows only when there is
+   something to say: amber while changes wait for a device that is away, grey while they are
+   on their way to one that is connected. */
+.reminders-device-line {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 4px;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--sample-soft);
+  color: var(--sample);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.reminders-device-line .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.reminders-device-line[data-kind="sending"] {
+  background: #efede8;
+  color: var(--ink-soft);
+}
+
+/* The Add button in the card's header, and the second one under a long list. */
+.reminders-add {
+  padding: 6px 13px;
+}
+
+.reminders-add-below {
+  margin-top: 14px;
+}
+
+.reminders-add .icon,
+.reminders-add-below .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* One line: today's item (picture, time, text, and "Missed" if its time has passed), or a
+   reminder of the other days (picture, text, and when it comes up). */
+.reminder {
+  display: flex;
+  align-items: center;
   border-bottom: 1px solid #f0eee9;
 }
 
@@ -219,37 +260,169 @@
   border-bottom: 0;
 }
 
+/* Everything on a line is inside one button, which opens the reminder to change it. */
+.reminder__open {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 9px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reminder__open:hover {
+  background: #faf9f7;
+}
+
+.reminder__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* A reminder that was just added or changed is lit up for a moment, so that the eye finds it. */
+.reminder--just-saved {
+  border-radius: 8px;
+  animation: reminder-just-saved 2.4s ease-out;
+}
+
+@keyframes reminder-just-saved {
+  from { background: var(--accent-soft); }
+  to { background: transparent; }
+}
+
+/* The mark of a reminder that the device does not have yet: a small picture before the X, in
+   the colour of the line above the lists that says the same in words. It shows while that
+   line shows. (With the device connected, a reminder is "not there yet" for an instant after
+   every save; the line is not said for that, and neither is the mark.) */
+.reminder__device-mark {
+  flex: none;
+  display: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: #c98a12;
+}
+
+[data-says-what-the-device-lacks] .reminder__device-mark {
+  display: grid;
+}
+
+.reminder .reminder__device-mark .icon {
+  width: 15px;
+  height: 15px;
+  color: inherit;
+}
+
+/* The small X at the end of a line. */
+.reminder__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #a9a59b;
+  cursor: pointer;
+}
+
+.reminder .reminder__x .icon {
+  width: 15px;
+  height: 15px;
+  color: inherit;
+}
+
+.reminder__x:hover {
+  background: #f3f2ee;
+  color: var(--ink);
+}
+
+.reminder__x:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .reminder .icon {
+  flex: none;
   width: 20px;
   height: 20px;
+  color: var(--accent);
 }
 
 .reminder__time {
+  flex: none;
   width: 46px;
-  color: var(--ink-soft);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
+/* The text takes the room that is left, and goes on to a second line if it must. A long word
+   is broken, so that no text can push the line wider than the card. */
 .reminder__text {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reminder__when {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 13.5px;
 }
 
 .reminder__state {
+  flex: none;
   padding: 2px 10px;
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 500;
 }
 
-.reminder--done .icon { color: var(--good); }
-.reminder--done .reminder__text { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: #c9c5bb; }
-.reminder--done .reminder__state { background: #e4f5ec; color: #17754a; }
-
 .reminder--missed .icon { color: #d07a12; }
+.reminder--missed .reminder__text { color: var(--ink-soft); }
 .reminder--missed .reminder__state { background: #fdebd2; color: #a35a05; }
 
-.reminder--waiting .icon { color: #a9a59b; }
-.reminder--waiting .reminder__state { background: #efede8; color: var(--ink-soft); }
+/* The line that folds the other days: an arrow, "On other days", and how many there are. */
+.reminders-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 2px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reminders-fold .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-soft);
+}
+
+.reminders-fold__count {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.reminder-list--other-days {
+  margin-top: 2px;
+}
 
 /* --- Typing or saying a reminder (sample) --------------------------------------------------- */
 
@@ -296,8 +469,21 @@
     border-radius: 18px;
   }
 
+  /* A reminder of the other days takes two lines: its text, and under it when it comes up,
+     so that a long "when" never squeezes the text out. */
+  .reminder-list--other-days .reminder__open {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .reminder-list--other-days .reminder__when {
+    /* Under the text, starting where it starts: past the picture's width and the gap after it. */
+    flex: 0 0 calc(100% - 31px);
+    margin-left: 31px;
+  }
+
   /* The Edit button gets a line of its own, as wide as the card. */
-  .display-card__footer .button {
+  .device-card__footer .button {
     flex: 1 0 100%;
     justify-content: center;
   }
@@ -338,5 +524,16 @@
   .home-page .icon-button {
     width: 44px;
     height: 44px;
+  }
+
+  .reminders-fold,
+  .reminder__open {
+    min-height: 44px;
+  }
+
+  .reminder__x {
+    width: 44px;
+    height: 44px;
+    margin-left: 0;
   }
 }

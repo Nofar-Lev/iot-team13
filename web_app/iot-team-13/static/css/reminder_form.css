@@ -1,0 +1,213 @@
+/* The form of a reminder, inside the page's dialog (js/home/reminders/reminder_form_fields.js
+   builds the fields). The dialog itself, its title and its buttons are in dialog.css. */
+
+/* The form is taller than the other dialogs, and a phone held sideways is low. So on the home
+   page the dimmed layer scrolls when the dialog does not fit, and the dialog keeps to the
+   middle when it does. (With "margin: auto" the top of a dialog that is too tall stays
+   reachable; centred any other way, it would be cut off.) */
+.home-page .dialog-backdrop {
+  display: flex;
+  overflow-y: auto;
+}
+
+.home-page .dialog {
+  margin: auto;
+}
+
+.reminder-form__field {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.reminder-form__label {
+  display: block;
+  margin-bottom: 5px;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* A box to type in or choose from: the text, the hour and the minutes, the date. */
+.reminder-form__input {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.reminder-form__input:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+}
+
+/* The time: two short lists with a colon between them, "17 : 00". */
+.reminder-form__time {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.reminder-form__input--number {
+  width: 78px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.reminder-form__time-colon {
+  font-weight: 600;
+}
+
+.reminder-form__input--date {
+  width: 190px;
+  margin-top: 9px;
+}
+
+/* The chosen date in words, under its box. */
+.reminder-form__date-words {
+  min-height: 1.3em;
+  margin-top: 5px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+/* A row of choices. Each is a label around a radio button or a tick box that is there for the
+   keyboard and for screen readers but is not drawn; what is drawn is the label. */
+.reminder-form__choice-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reminder-form__choices,
+.reminder-form__days,
+.reminder-form__icons {
+  display: flex;
+  gap: 6px;
+}
+
+.reminder-form__days {
+  margin-top: 9px;
+}
+
+.reminder-form__days,
+.reminder-form__icons {
+  flex-wrap: wrap;
+}
+
+.reminder-form__choice,
+.reminder-form__day,
+.reminder-form__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* "Once", "Every day", "Some days": three of equal width. */
+.reminder-form__choice {
+  flex: 1 1 0;
+  min-height: 42px;
+  padding: 6px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.reminder-form__day {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 13.5px;
+}
+
+.reminder-form__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--ink-soft);
+}
+
+.reminder-form__icon .icon {
+  width: 21px;
+  height: 21px;
+}
+
+/* The chosen ones. */
+.reminder-form__choice:has(:checked),
+.reminder-form__icon:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.reminder-form__day:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+}
+
+/* Where the keyboard is. */
+.reminder-form__choice:has(:focus-visible),
+.reminder-form__day:has(:focus-visible),
+.reminder-form__icon:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* What is wrong with a field, said under it. */
+.reminder-form__problem,
+.reminder-form__general-problem {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
+.reminder-form__field[data-field="text"].reminder-form__field--problem .reminder-form__input,
+.reminder-form__field[data-field="time"].reminder-form__field--problem .reminder-form__input {
+  border-color: var(--danger);
+}
+
+.reminder-form__general-problem {
+  margin-top: 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--danger-soft);
+}
+
+/* On a narrow screen the seven days share one row, each as wide as its share of it. */
+@media (max-width: 420px) {
+  .reminder-form__days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+
+  .reminder-form__day {
+    width: auto;
+    height: 44px;
+    border-radius: 20px;
+  }
+
+  /* The eight icons: two tidy rows of four, each as wide as its share of the row. */
+  .reminder-form__icons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .reminder-form__icon {
+    width: auto;
+  }
+}
