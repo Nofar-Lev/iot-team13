@@ -11,6 +11,7 @@
 
 import { el } from "../../common/dom.js";
 import { icon } from "../../common/icons.js";
+import { SENDING, deviceLine } from "./device_line.js";
 import { createReminderForm } from "./reminder_form.js";
 import { otherDaysRow, todaysRow } from "./reminder_rows.js";
 import { createRemoving } from "./removing.js";
@@ -22,11 +23,15 @@ import { whenSentence } from "./when_sentence.js";
  * catalog:  the reminder catalog (api/reminder-catalog).
  * dialog:   the page's dialog (common/dialog.js), where the form and the questions are shown.
  * feed:     the page's reminders (common/reminders_feed.js).
- * elements: the parts of the card that are already in the page: { card, summary, todaysList,
- *           fold, otherDaysList, addButton, addButtonBelow }.
+ * elements: the parts of the card that are already in the page: { card, summary, deviceLine,
+ *           todaysList, fold, otherDaysList, addButton, addButtonBelow }.
  */
+// "Sending 2 changes to the device" is said only if it is still true after this long.
+const SENDING_IS_SAID_AFTER_MS = 1500;
+
 export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
   const { card, summary, todaysList, fold, otherDaysList, addButton, addButtonBelow } = elements;
+  const deviceLineElement = elements.deviceLine;
 
   let shown = null;                    // the server's last answer, or null before the first
   let otherDaysAreUnfolded = false;
@@ -112,6 +117,47 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
     showFoldAndSecondButton();
   });
 
+  // --- What the device does not have yet ---------------------------------------------------------
+
+  let sendingShowsLater = null;   // the timer that shows "Sending..." if it is still true by then
+
+  function putDeviceLine(line) {
+    deviceLineElement.replaceChildren(icon(line.kind === SENDING ? "connected" : "not_connected"), el("span", "", line.words));
+    deviceLineElement.dataset.kind = line.kind;
+    deviceLineElement.hidden = false;
+  }
+
+  /**
+   * Changes that wait for a device that is away are said at once. "Sending" is true for a
+   * moment after every change while the device is connected: saying it at once would make a
+   * line flash on the card with each save. So it is said only if it is still true after a
+   * while, which means that the device is connected and is not taking the changes.
+   */
+  function showDeviceLine(device) {
+    const line = deviceLine(device);
+    const isShowingSending = !deviceLineElement.hidden && deviceLineElement.dataset.kind === SENDING;
+
+    if (line !== null && line.kind === SENDING) {
+      if (isShowingSending) putDeviceLine(line);                       // already said: keep the count right
+      else {
+        deviceLineElement.hidden = true;
+        if (sendingShowsLater === null) {
+          sendingShowsLater = setTimeout(() => {
+            sendingShowsLater = null;
+            const lineByNow = shown ? deviceLine(shown.device) : null;
+            if (lineByNow !== null && lineByNow.kind === SENDING) putDeviceLine(lineByNow);
+          }, SENDING_IS_SAID_AFTER_MS);
+        }
+      }
+      return;
+    }
+
+    clearTimeout(sendingShowsLater);
+    sendingShowsLater = null;
+    if (line === null) deviceLineElement.hidden = true;
+    else putDeviceLine(line);
+  }
+
   // --- Showing what the server has --------------------------------------------------------------
 
   function show(answer) {
@@ -127,6 +173,7 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
       reminder, whenSentence(reminder, catalog, answer.date), { onOpen: openReminder, onX: xOnOtherDays },
     )));
     showFoldAndSecondButton();
+    showDeviceLine(answer.device);
     addButton.disabled = false;
     addButtonBelow.disabled = false;
 

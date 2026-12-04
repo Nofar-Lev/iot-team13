@@ -206,6 +206,33 @@
   list-style: none;
 }
 
+/* The line that says what the device does not have yet. It shows only when there is
+   something to say: amber while changes wait for a device that is away, grey while they are
+   on their way to one that is connected. */
+.reminders-device-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--sample-soft);
+  color: var(--sample);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.reminders-device-line .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.reminders-device-line[data-kind="sending"] {
+  background: #efede8;
+  color: var(--ink-soft);
+}
+
 /* The Add button in the card's header, and the second one under a long list. */
 .reminders-add {
   padding: 6px 13px;

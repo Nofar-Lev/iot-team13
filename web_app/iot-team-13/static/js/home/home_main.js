@@ -47,6 +47,7 @@ async function startHomePage() {
     elements: {
       card: document.getElementById("reminders-card"),
       summary: document.getElementById("reminders-summary"),
+      deviceLine: document.getElementById("reminders-device-line"),
       todaysList: document.getElementById("reminders-today"),
       fold: document.getElementById("other-days-fold"),
       otherDaysList: document.getElementById("reminders-other-days"),

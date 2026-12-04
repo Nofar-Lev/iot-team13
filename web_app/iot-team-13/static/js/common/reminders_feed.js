@@ -11,6 +11,8 @@
 //     (until the next item's time passes, or the day ends), so an item turns to "missed" and
 //     the list starts fresh at midnight with nobody touching the page;
 //   - when the live channel says the reminders changed, or connects again after a break;
+//   - when the live channel says that the device connected or went away, or that the device
+//     said which reminders it has: the answer also says what the device lacks;
 //   - when the page comes back to the front: a phone puts a page to sleep, timers included;
 //   - when a part of the page asks it to, after making a change itself.
 
@@ -84,6 +86,9 @@ export function createRemindersFeed() {
       if (name === "hello") refresh();
       // A page's own changes are announced too. It has them already, and need not ask.
       if (name === "reminders" && (latest === null || details.revision !== latest.revision)) refresh();
+      // What the device lacks depends on whether it is connected, and on what it says it has.
+      if (name === "display") refresh();
+      if (name === "device_reminders" && (latest === null || details.has_up_to !== latest.device.has_up_to)) refresh();
     },
   };
 }

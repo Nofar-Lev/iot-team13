@@ -47,6 +47,8 @@
           <button class="button button--primary reminders-add" id="add-reminder-button" type="button">Add</button>
         </div>
         <p class="card__summary" id="reminders-summary"></p>
+        <!-- Shown only when the device does not have every reminder as it is now (device_line.js). -->
+        <p class="reminders-device-line" id="reminders-device-line" role="status" hidden></p>
         <ul class="reminder-list" id="reminders-today" aria-label="Today"></ul>
         <button class="reminders-fold" id="other-days-fold" type="button"
                 aria-controls="reminders-other-days" aria-expanded="false" hidden></button>
