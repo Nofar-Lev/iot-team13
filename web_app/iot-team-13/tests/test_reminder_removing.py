@@ -101,7 +101,8 @@ def test_the_x_on_a_passed_item_of_a_repeating_reminder_hides_it_without_asking(
     assert "Morning pills" in reminders_on_the_server(server)
     home.click(FOLD)
     assert "Morning pills" in texts(home, OTHER_DAYS)
-    expect(home.locator(".toast--showing")).to_have_count(0)          # it only cleared clutter: nothing to say
+    # No device is connected in this file, so the card says that the device will follow.
+    expect(home.locator(".toast")).to_have_text("Cleared from today. The device will follow when it reconnects.")
 
 
 def test_the_x_on_a_passed_one_time_item_clears_it_without_asking(home, server):
@@ -140,7 +141,7 @@ def test_only_today_takes_it_out_of_today_and_keeps_the_reminder(home, server):
     and_wait_for_the_card(home, lambda: home.click("#dialog [data-action=only_today]"))
 
     expect(home.locator(DIALOG)).to_be_hidden()
-    expect(home.locator(".toast")).to_have_text("Removed from today. It is back tomorrow.")
+    expect(home.locator(".toast")).to_have_text("Removed from today. The device will follow when it reconnects.")
     assert texts(home, TODAY) == ["Morning pills", "Call the clinic", "Lunch", "Water the plants"]
     assert "Evening pills" in reminders_on_the_server(server)
     home.click(FOLD)
@@ -152,7 +153,7 @@ def test_remove_completely_removes_the_reminder_from_both_lists(home, server):
     and_wait_for_the_card(home, lambda: home.click("#dialog [data-action=remove_completely]"))
 
     expect(home.locator(DIALOG)).to_be_hidden()
-    expect(home.locator(".toast")).to_have_text("Reminder removed.")
+    expect(home.locator(".toast")).to_have_text("Removed. The device still has it until it reconnects.")
     assert "Evening pills" not in texts(home, TODAY)
     assert "Evening pills" not in reminders_on_the_server(server)
     expect(home.locator(FOLD)).to_have_text("On other days(6)")
@@ -201,7 +202,7 @@ def test_delete_removes_the_reminder(home, server):
     x_of(home, OTHER_DAYS, "Call grandma").click()
     and_wait_for_the_card(home, lambda: home.click("#dialog [data-action=delete]"))
 
-    expect(home.locator(".toast")).to_have_text("Reminder removed.")
+    expect(home.locator(".toast")).to_have_text("Removed. The device still has it until it reconnects.")
     assert "Call grandma" not in texts(home, OTHER_DAYS)
     assert "Call grandma" not in reminders_on_the_server(server)
     expect(home.locator("#reminders-other-days")).to_be_visible()     # the list stays unfolded
@@ -237,7 +238,7 @@ def test_the_x_on_a_one_time_reminder_of_another_day_removes_it_at_once(home, se
     and_wait_for_the_card(home, lambda: x_of(home, OTHER_DAYS, "Dentist").click())
 
     expect(home.locator(DIALOG)).to_be_hidden()
-    expect(home.locator(".toast")).to_have_text("Reminder removed.")
+    expect(home.locator(".toast")).to_have_text("Removed. The device still has it until it reconnects.")
     assert "Dentist" not in texts(home, OTHER_DAYS)
     assert "Dentist" not in reminders_on_the_server(server)
 

@@ -175,7 +175,7 @@ def test_adding_a_daily_reminder_puts_it_in_both_lists(open_page, server):
     save(home)
 
     expect(home.locator("#dialog")).to_be_hidden()
-    expect(home.locator(".toast")).to_have_text("Reminder added.")
+    expect(home.locator(".toast")).to_have_text("Saved. The device will get it when it reconnects.")     # no device is connected here
     assert lines(home, TODAY) == ["21:00 Evening pills"]
     expect(home.locator(TODAY)).to_have_attribute("data-picture", "reminder_icon_pill")
     home.click(FOLD)
@@ -558,7 +558,7 @@ def test_changing_the_time_moves_todays_item_at_once(open_page, server):
     choose_time(home, "18:30")                       # from 13:00 to after the plants
     save(home)
 
-    expect(home.locator(".toast")).to_have_text("Reminder changed.")
+    expect(home.locator(".toast")).to_have_text("Saved. The device will get it when it reconnects.")
     assert lines(home, TODAY) == [
         "08:00 Morning pills Missed",
         "10:30 Call the clinic Missed",

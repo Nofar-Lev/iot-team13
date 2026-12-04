@@ -18,6 +18,8 @@ import { createRemoving } from "./removing.js";
 import { needsSecondAddButton } from "./second_add_button.js";
 import { todaysSummary } from "./todays_summary.js";
 import { whenSentence } from "./when_sentence.js";
+import { wordsAfter } from "./words_after_a_change.js";
+import { showToast } from "../../common/toast.js";
 
 /**
  * catalog:  the reminder catalog (api/reminder-catalog).
@@ -42,14 +44,26 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
   const form = createReminderForm({ dialog, catalog, onSaved: showTheSavedReminder });
 
   /**
+   * After a change this page made: show the new lists, and say for a moment what happened.
+   * The words depend on whether the device is connected (words_after_a_change.js), which the
+   * server says with the new lists, so they are chosen after those have arrived.
+   * what: which change it was, or null when there is nothing to say.
+   */
+  async function showTheNewStateAndSay(what) {
+    await feed.refresh();
+    const words = what !== null && shown !== null ? wordsAfter(what, shown.device.connected) : null;
+    if (words !== null) showToast(words, "success");
+  }
+
+  /**
    * After a reminder was added or changed: show the new lists, and make sure the reminder
    * can be seen in them. One that has an item today is in sight already. One that has none
    * (it is for another day, or it starts tomorrow) would be saved without anything on the
    * card seeming to change, so the other days are unfolded for it. Its line is lit up for a
    * moment either way, so that the eye finds it.
    */
-  async function showTheSavedReminder(reminderId) {
-    await feed.refresh();
+  async function showTheSavedReminder(reminderId, what) {
+    await showTheNewStateAndSay(what);
     if (reminderId === null || shown === null) return;
 
     const isInToday = shown.today.some((item) => item.reminder_id === reminderId);
@@ -74,7 +88,7 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
 
   // --- The small X ----------------------------------------------------------------------------
 
-  const removing = createRemoving({ dialog, catalog, onChanged: () => feed.refresh() });
+  const removing = createRemoving({ dialog, catalog, onChanged: showTheNewStateAndSay });
 
   function xOnTodaysItem(reminderId) {
     const item = shown.today.find((one) => one.reminder_id === reminderId);

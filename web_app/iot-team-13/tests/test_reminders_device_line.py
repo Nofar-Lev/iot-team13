@@ -354,3 +354,106 @@ def test_on_a_phone_the_mark_fits_the_line_and_the_x_stays_in_the_card(open_page
         assert mark["x"] + mark["width"] <= x["x"] + 1
         assert x["x"] + x["width"] <= card["x"] + card["width"]
     assert home.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+# --- The words at the moment of saving -------------------------------------------------------------------
+#
+# With the device connected the card says what was done. With the device away it says what
+# that means for the device.
+
+TOAST = ".toast--showing"
+
+
+def press_x(page, selector, text):
+    page.locator(selector, has_text=text).locator(".reminder__x").click()
+
+
+def change_text_with_the_form(page, selector, old_text, new_text):
+    page.locator(selector, has_text=old_text).locator(".reminder__open").click()
+    page.fill("#reminder-text", new_text)
+    page.click(SAVE)
+
+
+def test_with_the_device_connected_the_card_says_what_was_done(open_page, server):
+    home = open_home(open_page)
+    open_device(open_page, server)
+
+    add_with_the_form(home, "Evening pills", "21")
+    expect(home.locator(TOAST)).to_have_text("Reminder added.")
+
+    change_text_with_the_form(home, TODAY, "Evening pills", "Night pills")
+    expect(home.locator(TOAST)).to_have_text("Reminder changed.")
+
+    press_x(home, TODAY, "Night pills")
+    home.click("#dialog [data-action=only_today]")
+    expect(home.locator(TOAST)).to_have_text("Removed from today. It is back tomorrow.")
+
+    home.click(FOLD)
+    press_x(home, OTHER_DAYS, "Night pills")
+    home.click("#dialog [data-action=delete]")
+    expect(home.locator(TOAST)).to_have_text("Reminder removed.")
+
+
+def test_with_the_device_away_adding_and_changing_say_that_the_device_will_get_it(open_page, server):
+    home = open_home(open_page)                      # no device page is open
+    add_with_the_form(home, "Evening pills", "21")
+    expect(home.locator(TOAST)).to_have_text("Saved. The device will get it when it reconnects.")
+
+    home.wait_for_timeout(300)
+    change_text_with_the_form(home, TODAY, "Evening pills", "Night pills")
+    expect(home.locator(TODAY)).to_contain_text("Night pills")
+    expect(home.locator(TOAST)).to_have_text("Saved. The device will get it when it reconnects.")
+
+
+def test_with_the_device_away_removing_says_that_the_device_still_has_it(open_page, server):
+    server.add_reminder(evening_pills())
+    home = open_home(open_page)
+    device_page = open_device(open_page, server)     # the device takes the reminder,
+    expect(home.locator(LINE)).to_be_hidden()
+    device_page.close()                              # and goes away
+    eventually(lambda: device(server)["connected"] is False)
+
+    press_x(home, TODAY, "Evening pills")
+    home.click("#dialog [data-action=remove_completely]")
+    expect(home.locator(TOAST)).to_have_text("Removed. The device still has it until it reconnects.")
+    expect(home.locator(LINE)).to_have_text("1 change waiting for the device to reconnect")
+
+
+def test_with_the_device_away_taking_an_item_out_of_today_says_that_the_device_will_follow(open_page, server):
+    server.add_reminder(evening_pills())
+    home = open_home(open_page)
+    press_x(home, TODAY, "Evening pills")
+    home.click("#dialog [data-action=only_today]")
+    expect(home.locator(TOAST)).to_have_text("Removed from today. The device will follow when it reconnects.")
+
+
+def test_clearing_a_passed_item_says_nothing_with_the_device_connected_and_says_so_with_it_away(open_page, server):
+    from reminder_helpers import add_in_the_morning, morning_pills
+
+    add_in_the_morning(server, morning_pills(), {**morning_pills(), "text": "Breakfast", "time": "09:00"})
+    home = open_home(open_page)
+    device_page = open_device(open_page, server)
+    expect(home.locator(LINE)).to_be_hidden()
+
+    press_x(home, TODAY, "Morning pills")            # the device is connected
+    expect(home.locator(TODAY)).to_have_count(1)
+    home.wait_for_timeout(500)
+    expect(home.locator(TOAST)).to_have_count(0)     # it only cleared clutter: nothing to say
+
+    device_page.close()
+    eventually(lambda: device(server)["connected"] is False)
+    press_x(home, TODAY, "Breakfast")                # the device is away
+    expect(home.locator(TOAST)).to_have_text("Cleared from today. The device will follow when it reconnects.")
+
+
+def test_the_words_follow_the_device_as_the_server_sees_it_at_the_moment_of_saving(open_page, server):
+    # The page asks the server after every save, so the words are right even if the device
+    # connected or went away since the page last heard.
+    home = open_home(open_page)
+    add_with_the_form(home, "Evening pills", "21")
+    expect(home.locator(TOAST)).to_have_text("Saved. The device will get it when it reconnects.")
+
+    open_device(open_page, server)
+    expect(home.locator(LINE)).to_be_hidden()
+    add_with_the_form(home, "Tea", "16")
+    expect(home.locator(TOAST)).to_have_text("Reminder added.")

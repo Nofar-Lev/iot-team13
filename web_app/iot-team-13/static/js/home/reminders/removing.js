@@ -4,6 +4,7 @@
 
 import { showToast } from "../../common/toast.js";
 import { hideReminderToday, removeReminder } from "./reminder_requests.js";
+import { CLEARED, ONLY_TODAY, REMOVED } from "./words_after_a_change.js";
 import {
   ASK_ABOUT_OTHER_DAYS, ASK_ABOUT_TODAY, HIDE_TODAY, REMOVE_AT_ONCE,
   questionAboutOtherDays, questionAboutToday, whatTheXDoesOnOtherDays, whatTheXDoesToday,
@@ -14,8 +15,9 @@ const COULD_NOT_REMOVE = "It could not be removed. Check the connection and try 
 /**
  * dialog:    the page's dialog (common/dialog.js), where the questions are asked.
  * catalog:   the reminder catalog.
- * onChanged: called after something was hidden or removed (or turned out to be gone already),
- *            so that the card shows the new state.
+ * onChanged(what): called after something was hidden or removed (or turned out to be gone
+ *            already), with what it was (words_after_a_change.js), so that the card shows the
+ *            new state and says what happened. Called with null when it could not be done.
  * Returns { xOnTodaysItem(item, reminder, today), xOnOtherDays(reminder, today) }.
  */
 export function createRemoving({ dialog, catalog, onChanged }) {
@@ -23,8 +25,8 @@ export function createRemoving({ dialog, catalog, onChanged }) {
   // moment does nothing, so that one reminder is never hidden or removed twice.
   const onTheirWay = new Set();
 
-  /** Send one request, close the question if one is up, and show what became of it. */
-  async function carryOut(reminder, request, doneWords) {
+  /** Send one request, close the question if one is up, and tell the card what became of it. */
+  async function carryOut(reminder, request, what) {
     if (onTheirWay.has(reminder.id)) return;
     onTheirWay.add(reminder.id);
 
@@ -39,23 +41,21 @@ export function createRemoving({ dialog, catalog, onChanged }) {
     onTheirWay.delete(reminder.id);
     dialog.close();
     if (!worked) showToast(COULD_NOT_REMOVE, "problem");
-    else if (doneWords) showToast(doneWords, "success");
-    onChanged();
+    onChanged(worked ? what : null);
   }
 
-  const hideToday = (reminder, doneWords) => carryOut(reminder, () => hideReminderToday(reminder.id), doneWords);
-  const remove = (reminder) => carryOut(reminder, () => removeReminder(reminder.id), "Reminder removed.");
+  const hideToday = (reminder, what) => carryOut(reminder, () => hideReminderToday(reminder.id), what);
+  const remove = (reminder) => carryOut(reminder, () => removeReminder(reminder.id), REMOVED);
 
   return {
     /** today: today's date on the display's clock, for the sentence that says when it repeats. */
     xOnTodaysItem(item, reminder, today) {
       const whatToDo = whatTheXDoesToday(item, reminder);
-      // A passed item is only cleared away, so nothing is said about it either.
-      if (whatToDo === HIDE_TODAY) hideToday(reminder, null);
+      if (whatToDo === HIDE_TODAY) hideToday(reminder, CLEARED);
       if (whatToDo === REMOVE_AT_ONCE) remove(reminder);
       if (whatToDo === ASK_ABOUT_TODAY) {
         dialog.show(questionAboutToday(reminder, catalog, today, {
-          onOnlyToday: () => hideToday(reminder, "Removed from today. It is back tomorrow."),
+          onOnlyToday: () => hideToday(reminder, ONLY_TODAY),
           onRemoveCompletely: () => remove(reminder),
         }));
       }

@@ -170,6 +170,12 @@ that work when it starts.
 `requirements.txt` holds Flask and, on Windows only, `tzdata`: the list of the world's time
 zones, which Linux and macOS have built in. Without it the server does not start on Windows.
 
+**Not more than five tabs of the app in one browser.** A browser allows six connections at a
+time to one site, and every open tab of the app holds one for its live channel. With six tabs
+open, on this computer's own server, the tabs stop updating until one is closed or refreshed;
+with seven, a tab does not finish loading. Old tabs left open count. Online this does not
+happen: the server there speaks HTTP/2, which carries everything on one connection.
+
 **Starting over.** The saved layout is kept in `data/saved_layout.json`, unsaved work in
 `data/draft_layout.json` while there is any, and the reminders with the record of past days in
 the database `data/smart_screen.db` (none of them is in the repository). Stop the server and

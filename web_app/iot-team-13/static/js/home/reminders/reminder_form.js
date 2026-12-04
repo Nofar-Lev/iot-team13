@@ -10,14 +10,16 @@ import { el } from "../../common/dom.js";
 import { showToast } from "../../common/toast.js";
 import { buildFormFields } from "./reminder_form_fields.js";
 import { addReminder, changeReminder } from "./reminder_requests.js";
+import { ADDED, CHANGED } from "./words_after_a_change.js";
 
 const COULD_NOT_SAVE = "It could not be saved. Check the connection and try again.";
 
 /**
  * dialog:  the page's dialog (common/dialog.js).
  * catalog: the reminder catalog.
- * onSaved(reminderId): called when a reminder was added or changed, with its id, so that the
- *          card shows the new state and the reminder in it. Called with null when the
+ * onSaved(reminderId, what): called when a reminder was added or changed, with its id and
+ *          which of the two it was (words_after_a_change.js), so that the card shows the new
+ *          state, the reminder in it, and says what happened. Called with null when the
  *          reminder to change turned out to be gone.
  * Returns { openToAdd(today), openToChange(reminder, today) }.
  */
@@ -33,7 +35,7 @@ export function createReminderForm({ dialog, catalog, onSaved }) {
   body.append(fields.element, generalProblem);
 
   let send = null;          // sends the reminder that is in the fields; set when the form opens
-  let savedWords = "";
+  let whatSavingIs = ADDED;
   let isSaving = false;
 
   async function save() {
@@ -56,12 +58,11 @@ export function createReminderForm({ dialog, catalog, onSaved }) {
       generalProblem.hidden = false;
     } else if (answer.ok) {
       dialog.close();
-      showToast(savedWords, "success");
-      onSaved(answer.reminder.id);
+      onSaved(answer.reminder.id, whatSavingIs);
     } else if (answer.gone) {
       dialog.close();
       showToast("This reminder was removed in the meantime.", "problem");
-      onSaved(null);
+      onSaved(null, null);
     } else {
       fields.showProblems(answer.problems);
     }
@@ -98,13 +99,13 @@ export function createReminderForm({ dialog, catalog, onSaved }) {
     /** today: today's date on the display's clock, "2026-12-02". */
     openToAdd(today) {
       send = addReminder;
-      savedWords = "Reminder added.";
+      whatSavingIs = ADDED;
       open({ name: "add_reminder", title: "Add a reminder", saveLabel: "Add", reminder: null, today });
     },
 
     openToChange(reminder, today) {
       send = (changed) => changeReminder(reminder.id, changed);
-      savedWords = "Reminder changed.";
+      whatSavingIs = CHANGED;
       open({ name: "edit_reminder", title: "Edit reminder", saveLabel: "Save", reminder, today });
     },
   };
