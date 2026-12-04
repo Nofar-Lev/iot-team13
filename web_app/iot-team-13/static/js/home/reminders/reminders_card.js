@@ -125,6 +125,13 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
     deviceLineElement.replaceChildren(icon(line.kind === SENDING ? "connected" : "not_connected"), el("span", "", line.words));
     deviceLineElement.dataset.kind = line.kind;
     deviceLineElement.hidden = false;
+    // The marks on the lines go with the line: they show while it does (home.css).
+    card.dataset.saysWhatTheDeviceLacks = "true";
+  }
+
+  function takeDeviceLineAway() {
+    deviceLineElement.hidden = true;
+    delete card.dataset.saysWhatTheDeviceLacks;
   }
 
   /**
@@ -140,7 +147,7 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
     if (line !== null && line.kind === SENDING) {
       if (isShowingSending) putDeviceLine(line);                       // already said: keep the count right
       else {
-        deviceLineElement.hidden = true;
+        takeDeviceLineAway();
         if (sendingShowsLater === null) {
           sendingShowsLater = setTimeout(() => {
             sendingShowsLater = null;
@@ -154,7 +161,7 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
 
     clearTimeout(sendingShowsLater);
     sendingShowsLater = null;
-    if (line === null) deviceLineElement.hidden = true;
+    if (line === null) takeDeviceLineAway();
     else putDeviceLine(line);
   }
 
@@ -164,13 +171,17 @@ export function setUpRemindersCard({ catalog, dialog, feed, elements }) {
     shown = answer;
     summary.textContent = todaysSummary(answer.today, answer.reminders.length);
 
-    todaysList.replaceChildren(
-      ...answer.today.map((item) => todaysRow(item, { onOpen: openReminder, onX: xOnTodaysItem })),
-    );
+    // The reminders that the device does not have yet, as they are now: their lines are marked.
+    const waitingForDevice = new Set(answer.device.waiting_reminder_ids);
+
+    todaysList.replaceChildren(...answer.today.map((item) => todaysRow(item, {
+      onOpen: openReminder, onX: xOnTodaysItem, isWaitingForDevice: waitingForDevice.has(item.reminder_id),
+    })));
     todaysList.hidden = answer.today.length === 0;
 
     otherDaysList.replaceChildren(...answer.other_days.map((reminder) => otherDaysRow(
-      reminder, whenSentence(reminder, catalog, answer.date), { onOpen: openReminder, onX: xOnOtherDays },
+      reminder, whenSentence(reminder, catalog, answer.date),
+      { onOpen: openReminder, onX: xOnOtherDays, isWaitingForDevice: waitingForDevice.has(reminder.id) },
     )));
     showFoldAndSecondButton();
     showDeviceLine(answer.device);

@@ -297,6 +297,29 @@
   to { background: transparent; }
 }
 
+/* The mark of a reminder that the device does not have yet: a small picture before the X, in
+   the colour of the line above the lists that says the same in words. It shows while that
+   line shows. (With the device connected, a reminder is "not there yet" for an instant after
+   every save; the line is not said for that, and neither is the mark.) */
+.reminder__device-mark {
+  flex: none;
+  display: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: #c98a12;
+}
+
+[data-says-what-the-device-lacks] .reminder__device-mark {
+  display: grid;
+}
+
+.reminder .reminder__device-mark .icon {
+  width: 15px;
+  height: 15px;
+  color: inherit;
+}
+
 /* The small X at the end of a line. */
 .reminder__x {
   flex: none;

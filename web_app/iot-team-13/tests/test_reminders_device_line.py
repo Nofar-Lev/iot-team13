@@ -221,3 +221,136 @@ def test_on_a_phone_the_line_fits_the_card(open_page, server):
     card, box = home.locator("#reminders-card").bounding_box(), line.bounding_box()
     assert card["x"] <= box["x"] and box["x"] + box["width"] <= card["x"] + card["width"]
     assert home.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+
+# --- The mark on a reminder that the device does not have yet --------------------------------------------
+
+MARK = ".reminder__device-mark"
+TODAY = "#reminders-today .reminder"
+OTHER_DAYS = "#reminders-other-days .reminder"
+FOLD = "#other-days-fold"
+
+
+def marked(page, selector):
+    """The texts of the lines that carry the mark, and show it."""
+    return page.evaluate(
+        """selector => [...document.querySelectorAll(selector)]
+             .filter((line) => { const mark = line.querySelector('.reminder__device-mark'); return mark && mark.getClientRects().length > 0; })
+             .map((line) => line.querySelector('.reminder__text').textContent)""",
+        selector,
+    )
+
+
+def test_a_reminder_the_device_does_not_have_is_marked_in_both_lists(open_page, server):
+    server.add_reminder(evening_pills())
+    home = open_home(open_page)
+    device_page = open_device(open_page, server)
+    expect(home.locator(LINE)).to_be_hidden()
+    device_page.close()
+    eventually(lambda: device(server)["connected"] is False)
+
+    server.add_reminder(tea())                       # added while the device is away
+    expect(home.locator(LINE)).to_be_visible()
+    assert marked(home, TODAY) == ["Tea"]            # and not the one the device has
+    home.click(FOLD)
+    assert marked(home, OTHER_DAYS) == ["Tea"]
+
+
+def test_the_mark_says_what_it_means(open_page, server):
+    server.add_reminder(evening_pills())
+    home = open_home(open_page)
+    mark = home.locator(f"{TODAY} {MARK}")
+    expect(mark).to_be_visible()
+    expect(mark).to_have_attribute("aria-label", "The device does not have this yet")
+    expect(mark).to_have_attribute("title", "The device does not have this yet")
+    expect(mark).to_have_attribute("role", "img")
+    assert mark.locator("svg").bounding_box()["width"] >= 12
+
+
+def test_the_mark_sits_between_the_line_and_its_x_and_pressing_it_opens_nothing(open_page, server):
+    server.add_reminder(evening_pills())
+    home = open_home(open_page)
+    line = home.locator(TODAY)
+    opener, mark, x = (line.locator(part).bounding_box() for part in (".reminder__open", MARK, ".reminder__x"))
+    assert opener["x"] + opener["width"] <= mark["x"] + 1
+    assert mark["x"] + mark["width"] <= x["x"] + 1
+
+    line.locator(MARK).click()
+    expect(home.locator("#dialog")).to_be_hidden()
+
+
+def test_when_the_device_takes_the_reminders_the_marks_go_away_by_themselves(open_page, server):
+    server.add_reminder(evening_pills())
+    server.add_reminder(tea())
+    home = open_home(open_page)
+    assert marked(home, TODAY) == ["Tea", "Evening pills"]
+
+    open_device(open_page, server)
+    expect(home.locator(LINE)).to_be_hidden()
+    expect(home.locator(MARK)).to_have_count(0)
+
+
+def test_a_changed_reminder_is_marked_and_an_untouched_one_is_not(open_page, server):
+    evening = server.add_reminder(evening_pills())
+    server.add_reminder(tea())
+    home = open_home(open_page)
+    device_page = open_device(open_page, server)
+    expect(home.locator(MARK)).to_have_count(0)
+    device_page.close()
+    eventually(lambda: device(server)["connected"] is False)
+
+    request = urllib.request.Request(
+        f"{server.address}/api/reminders/{evening['id']}", data=json.dumps({**evening_pills(), "text": "Night pills"}).encode(),
+        headers={"Content-Type": "application/json"}, method="PUT",
+    )
+    urllib.request.urlopen(request, timeout=2)
+    expect(home.locator(TODAY, has_text="Night pills")).to_have_count(1)
+    assert marked(home, TODAY) == ["Night pills"]
+
+
+def test_with_the_device_connected_a_save_makes_no_mark_flash(open_page, server):
+    home = open_home(open_page)
+    open_device(open_page, server)
+
+    seen = home.evaluate_handle("""() => {
+      const seen = { shown: false };
+      const look = () => {
+        for (const mark of document.querySelectorAll('.reminder__device-mark')) {
+          if (mark.getClientRects().length > 0) seen.shown = true;
+        }
+      };
+      new MutationObserver(look).observe(document.getElementById('reminders-card'), { attributes: true, childList: true, subtree: true });
+      return seen;
+    }""")
+    add_with_the_form(home, "Evening pills", "21")
+    expect(home.locator(TODAY)).to_have_count(1)
+    eventually(lambda: device(server)["changes_waiting"] == 0)
+    home.wait_for_timeout(2200)
+    assert seen.evaluate("seen => seen.shown") is False
+    expect(home.locator(MARK)).to_have_count(0)
+
+
+def test_a_connected_device_that_does_not_take_the_changes_gets_its_marks_with_the_line(open_page, server):
+    def cannot_say_what_it_has(page):
+        page.route("**/api/device/reminders-received", lambda route: route.abort())
+
+    server.add_reminder(evening_pills())
+    home = open_home(open_page)
+    open_device(open_page, server, prepare=cannot_say_what_it_has)
+    expect(home.locator(LINE)).to_have_text("Sending 1 change to the device", timeout=4000)
+    assert marked(home, TODAY) == ["Evening pills"]
+
+
+def test_on_a_phone_the_mark_fits_the_line_and_the_x_stays_in_the_card(open_page, server):
+    server.add_reminder({**evening_pills(), "text": "Take the blue pill at ten"})        # the longest text there can be
+    server.add_reminder({**tea(), "repeat": {"kind": "weekly", "days": ["sun", "mon", "tue", "wed", "thu", "fri"]}})
+    home = open_home(open_page, upright(COMMON_PHONE), as_phone=True)
+    home.locator(FOLD).tap()
+
+    card = home.locator("#reminders-card").bounding_box()
+    for line in home.locator(f"{TODAY}, {OTHER_DAYS}").all():
+        mark, x = line.locator(MARK).bounding_box(), line.locator(".reminder__x").bounding_box()
+        assert mark is not None and mark["width"] > 0
+        assert mark["x"] + mark["width"] <= x["x"] + 1
+        assert x["x"] + x["width"] <= card["x"] + card["width"]
+    assert home.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
