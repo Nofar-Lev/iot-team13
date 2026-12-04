@@ -119,6 +119,12 @@ reminder that repeats, and one-time reminders for a later date).
   was due and what became of it. Nothing shows this record yet.
 - **The display's widget** shows today's items in five rows. On a day with more, the ones
   still to come get the rows.
+- **The card says what the device does not have yet.** The device keeps its own copy of the
+  reminders, to ring with no internet. While it is away, a line counts what is waiting for it
+  ("2 changes waiting for the device to reconnect"), each reminder it lacks carries a small
+  mark, and saving says what that means ("Removed. The device still has it until it
+  reconnects."). It all clears by itself when the device is back. The device page plays the
+  device here too: close it, change something, and open it again.
 
 To see it, open the home page in one window and `/device` in another (the reminders widget is
 on the display's second screen), and add a reminder.
@@ -241,6 +247,15 @@ to go back to no reminders.
   is one document and stays a file.
 - **A day is closed when it has ended** (`server/day_closing.py`): the first time anyone asks
   about reminders after midnight, before that request is answered, the day is written down.
+- **The device says what it has** (`server/device_sync.py`). Every reminder carries the time
+  it was last modified; the list of reminders goes out with the time up to which it is
+  complete; and the device says that time back when it has taken the list in. What the device
+  lacks is then every reminder modified after it. A removed reminder is only marked as
+  deleted until the device has heard of it, so that it still has a time to be found by.
+- **Two kinds of time** (`server/local_time.py`, `server/server_time.py`). A reminder's time,
+  and "today", are the device's time: one setting, `device_time_zone`. Anything technical
+  (last modified, what the device has) is the server's time, which never repeats and never
+  goes back, and which the device repeats without using its own clock.
 - **A page has one copy of the reminders** (`static/js/common/reminders_feed.js`), which all
   of its parts read: on the home page, the card and the picture of the display. It asks the
   server when the live channel says something changed, and when the server's answer stops
@@ -285,11 +300,12 @@ channel:
 | Address | What it does |
 |---|---|
 | `GET /api/reminder-catalog` | What a reminder may hold: the icons, the days of the week, the longest text |
-| `GET /api/reminders` | Everything a page shows: today's date and time on the device's clock, today's items, the reminders of other days, every reminder, and how long this answer stays true by itself |
+| `GET /api/reminders` | Everything a page shows: today's date and time on the device's clock, today's items, the reminders of other days, every reminder, and how long this answer stays true by itself. Also `complete_up_to`, the time up to which the list is complete, and `device`: whether the device is connected, up to when it has the reminders, and which of them it lacks |
 | `POST /api/reminders` | Add a reminder |
 | `PUT /api/reminders/<id>` | Change a reminder |
 | `DELETE /api/reminders/<id>` | Remove a reminder for good |
 | `POST /api/reminders/<id>/hide-today` | Take its item out of today's list. The reminder stays |
+| `POST /api/device/reminders-received` | The device says up to when it has the reminders: the `complete_up_to` that came with the list it took in. The pages hear of it on the live channel |
 
 The addresses an editor calls. Each request carries the editor's id, and one that the rules do
 not allow is answered with status 409 and a `reason`:
@@ -323,8 +339,8 @@ not allow is answered with status 409 and a `reason`:
 | `static/js/editing/` | What the two editors share: the rules of editing a layout, the form of a widget's settings, the small pictures of widgets, and one editor at a time (the editing session, the sender that keeps the draft up to date, the messages, Save and Discard, and leaving with unsaved changes) |
 | `static/js/editor/` | The desktop editor: the widget list, dragging, screens, backgrounds, the Save and Discard buttons |
 | `static/js/editor_phone/` | The phone editor, one file per part. `phone_editor_main.js` lists them all: the start screen and full screen, the preview and what a touch on it means (tap, swipe, press and hold), carrying a widget, moving between screens, the panel and its screens |
-| `static/js/device/` | The device page: connection icon, switching screens, full screen |
-| `static/js/home/` | The home page: the device card and the sample section. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, and the requests to the server |
+| `static/js/device/` | The device page: connection icon, switching screens, full screen, and saying which reminders it has |
+| `static/js/home/` | The home page: the device card and the sample section. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, the line that says what the device lacks, the words after a change, and the requests to the server |
 | `static/backgrounds/` | The six background pictures, 480x320 |
 | `static/fonts/` | The display's font, Outfit, with its licence (SIL Open Font License) |
 | `tools/make_backgrounds.py` | The script that drew the backgrounds (needs Pillow and numpy). A new version of a picture gets a new file name; see "Pictures are kept by browsers" above |

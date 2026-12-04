@@ -1,6 +1,6 @@
 """The screenshots of Documentation/web_app_design_decisions/reminders.md: the reminders card
-of the home page, the form, the small X and its questions, and the reminders widget of the
-display.
+of the home page, the form, the small X and its questions, the reminders widget of the
+display, and what the card says when the device does not have every reminder yet.
 
 The studio's day is a Tuesday, at 10:30 (studio.py). The reminders below make that day look
 like an ordinary one: two items have passed, three are still to come, and a few reminders are
@@ -175,6 +175,43 @@ def the_display_on_a_full_day(studio, device) -> None:
     studio.shot(device, "display_a_full_day")
 
 
+def the_device_goes_away(studio, device, laptop) -> None:
+    """Close the page that plays the device, and wait until the home page knows."""
+    device.close()
+    laptop.wait_for_selector("#device-status[data-state=offline]", timeout=10_000)
+
+
+def changes_wait_for_the_device(studio, laptop, phone) -> None:
+    """With the device away, a reminder is added and then one is removed. The card says what
+    that means for the device, counts what is waiting for it, and marks the new reminder."""
+    laptop.click(FOLD)                               # the other days folded shut again: today is what matters here
+    phone.click(FOLD)
+
+    # Added while the device is away: the words at the moment of saving, the line, the mark.
+    laptop.click(ADD)
+    laptop.fill("#reminder-text", "Afternoon tea")
+    choose_time(laptop, "16:00")
+    laptop.click(".reminder-form__choice:has-text('Every day')")
+    laptop.click(".reminder-form__icon:has(input[value=meal])")
+    laptop.click("#dialog [data-action=save]")
+    laptop.wait_for_selector("#reminders-device-line:not([hidden])")
+    laptop.wait_for_selector(".toast--showing")
+    studio.shot(laptop, "laptop_a_reminder_saved_while_the_device_is_away")
+
+    # The phone was only looking on: it shows the same line and the same mark.
+    phone.wait_for_selector("#reminders-device-line:not([hidden])")
+    bring_the_card_to_the_top(phone)
+    studio.shot(phone, "phone_changes_waiting_for_the_device")
+
+    # Removed while the device is away: the device still has it, and the card says so.
+    laptop.wait_for_selector(".toast--showing", state="detached", timeout=8_000)
+    x_of(laptop, TODAYS_LINES, "Lunch").click()
+    laptop.click("#dialog [data-action=remove_completely]")
+    laptop.wait_for_selector("#reminders-device-line:has-text('2 changes')")
+    laptop.wait_for_selector(".toast--showing")
+    studio.shot(laptop, "laptop_a_reminder_removed_while_the_device_is_away")
+
+
 def take(studio) -> None:
     """Play every scene, in order."""
     device = the_display_on_an_empty_day(studio)
@@ -189,3 +226,5 @@ def take(studio) -> None:
     changing(studio, laptop)
     the_questions_of_the_x(studio, laptop, phone)
     the_display_on_a_full_day(studio, device)
+    the_device_goes_away(studio, device, laptop)
+    changes_wait_for_the_device(studio, laptop, phone)

@@ -1,7 +1,8 @@
 # Design decisions: reminders
 
 **Status: built in the web app, on a laptop and on a phone: adding reminders, seeing them,
-changing them and removing them, and showing today's items on the device. Nothing rings yet.**
+changing them and removing them, showing today's items on the device, and knowing whether the
+device has every reminder as it is now. Nothing rings yet.**
 
 The Smart Screen reminds people of things: the morning pills, a call to the clinic, watering
 the plants. This document is about the first piece of that: how the admin manages reminders in
@@ -216,6 +217,79 @@ For the ESP32 this piece settles what it will ask the server for: today's items,
 time, text, icon and what became of it, and the news that they changed. The rule for the five
 rows is written apart from any page, so that the device can follow the same one.
 
+## Knowing what the device has
+
+The device has to ring on time even with no internet. So it cannot ask the server at the
+moment a reminder is due: it keeps its own copy of the reminders and rings from that copy.
+
+A copy can be out of date. If the device is not connected when a reminder is added, it does
+not have it and will not ring it. Worse, if a reminder is **removed** while the device is not
+connected, the device still has it and will still ring, and on the page nothing is left to
+look at. The web app therefore knows, and says, what the device does not have yet.
+
+| A reminder saved while the device is away | One removed while it is away | On a phone |
+|---|---|---|
+| <img src="screenshots/reminders/laptop_a_reminder_saved_while_the_device_is_away.jpg" width="400" alt="The card after a reminder was saved with the device offline: '1 change waiting for the device to reconnect', a mark on the new reminder, and 'Saved. The device will get it when it reconnects.'"> | <img src="screenshots/reminders/laptop_a_reminder_removed_while_the_device_is_away.jpg" width="400" alt="The card after a reminder was removed with the device offline: '2 changes waiting', and 'Removed. The device still has it until it reconnects.'"> | <img src="screenshots/reminders/phone_changes_waiting_for_the_device.jpg" width="210" alt="The same line and the same mark on a phone"> |
+
+**What the admin sees.**
+
+- **A line on the card, only when something is waiting:** "2 changes waiting for the device to
+  reconnect". It counts removals too, which is the reason it exists: a removed reminder has
+  no line of its own to carry a mark. When the device has everything, there is no line.
+- **A small mark on each reminder that the device does not have as it is now.** Only on those;
+  a tick on every other line would be clutter.
+- **A word at the moment of saving.** With the device away, "Reminder added" becomes "Saved.
+  The device will get it when it reconnects", and "Reminder removed" becomes "Removed. The
+  device still has it until it reconnects".
+- **All of it goes away by itself** when the device comes back and takes the reminders.
+
+**How the app knows: the device says what it has.** The server cannot see inside the device.
+
+- Every reminder carries the time it was **last modified**.
+- With the list of reminders, the server says up to when the list is complete.
+- When the device has taken the list in, it says that time back, and the server keeps it.
+- What the device does not have yet is every reminder that was modified after that time.
+
+**Why the device has to say it.** "The server sent the list" is not "the device has it": the
+connection can drop in the middle, and the real device has to store the list before it
+counts. Only the device knows that it did. Until it says so, the app says "Sending 1 change
+to the device" and never claims that the change arrived.
+
+**Why a time on every reminder, and not a counter of changes.** A counter would do for this.
+A time does the same job, can be read by a person, and is what merging will need on the day a
+reminder can also be added on the device itself: each side then has to tell which of them
+changed a reminder last.
+
+**Removing marks a reminder as deleted; it is not erased at once.** An erased reminder would
+have nothing left to carry a "last modified", and the device could not be told that it is
+gone. Marked as deleted, a removal is a change like any other and follows the same rule. No
+page ever sees a deleted reminder, and it is erased for good once the device has heard of it.
+
+**Two kinds of time, which do not mix.**
+
+- **A reminder's time is the device's time.** "08:00" means eight o'clock where the device is.
+- **Anything technical is the server's time:** "last modified", what the device has, logs. The
+  device does not use its own clock for these: it repeats the time the server gave it. So no
+  clock has to agree with another.
+
+**The small things.**
+
+- **A change is a reminder that differs.** Change one reminder three times while the device is
+  away, and one change is waiting.
+- **"Sending" is said only if it lasts.** With a device that works, a change is on its way for
+  a tenth of a second after every save. Saying so would make a line flash on the card each
+  time. It is said only if it is still true after a second and a half, which means that the
+  device is connected and is not taking the changes.
+- **The words are chosen at the moment of saving.** The page asks the server whether the device
+  is connected right then; it does not go by what it heard earlier.
+- **A device that never connected is a device that is away.** The app assumes that the device
+  exists and belongs to whoever uses it.
+- **The page that plays the device says what it has too,** at the same address the ESP32 will
+  use, so all of this is tested before there is an ESP32.
+
+How the device and the server carry this conversation, and why not through MQTT, is in
+[how the device talks to the server](talking_to_the_device.md).
+
 ## Where reminders are kept: a database
 
 The reminders and the record of past days are kept in a database, SQLite. The layout of the
@@ -259,10 +333,10 @@ kind of data is kept in the shape it has: a document as a file, rows in a databa
 
 | Table | One row is |
 |---|---|
-| `reminders` | A reminder: its text, time, icon, and when it repeats |
+| `reminders` | A reminder: its text, time, icon, and when it repeats; when it was last modified; and whether it was removed and is waiting for the device to hear of it |
 | `hidden_items` | A reminder whose item was taken out of one day's list with the X |
 | `past_items` | One item of a day that has ended, with what became of it |
-| `facts` | Single values: the revision number of the reminders, the last day written down |
+| `facts` | Single values: the revision number of the reminders, the last day written down, and up to when the device has the reminders |
 
 A change is saved whole or not at all: adding a reminder and raising the revision number, or
 writing all of a day's items, happen together. Nothing is held in memory between two requests,
@@ -299,6 +373,16 @@ so the file is the one truth.
 | A text is too wide for a line | On the home page it goes on to a second line. On the display a text of ordinary letters always fits; one of unusually wide letters is cut with "…" |
 | A text is typed that looks like code for a page | It is shown as the text that was typed, on every page |
 | The device loses its connection | It keeps what it shows, and catches up when the connection is back |
+| A reminder is added while the device is away | The card says so when it is saved, counts it as waiting, and marks it. When the device is back and takes it, the line and the mark go away by themselves |
+| A reminder is removed while the device is away | The card says that the device still has it, and counts it as waiting |
+| A reminder is added and removed again while the device is away | Nothing is waiting because of it: the device never had it. It is erased at once |
+| The same reminder is changed several times while the device is away | One change is waiting |
+| The device connects, and loses the connection before it says what it has | The changes still count as waiting. Nothing is assumed |
+| The device is connected and does not take a change | After a second and a half the card says "Sending 1 change to the device", and stays that way |
+| The device was reset and has nothing | It says so, takes the list, and says what it has |
+| The device claims to have reminders up to a time that has not come yet | It is believed up to now, not beyond |
+| Two changes are saved in the same instant, or the server's clock is set back | Every change still gets a later time than the one before it |
+| The server learns that the device is gone only after up to two seconds | A change made in those two seconds is "being sent", then "waiting for the device to reconnect". It is never shown as arrived |
 | The database file is damaged | It is set aside under another name, not deleted, and a new one is begun, so that the server starts |
 | A new version of the app is uploaded from a laptop | The laptop's own database is never sent. The reminders that are online stay |
 
@@ -314,6 +398,8 @@ so the file is the one truth.
 - **Every page has one copy of the reminders,** which all of its parts read: on the home page,
   the card and the picture of the display. The page asks the server once, and its parts can
   never disagree.
+- **What the device has is one stored time.** The line, the count and the marks are all worked
+  out from it and from each reminder's "last modified", at the moment a page asks.
 - **The form and the questions use the dialog that the display editor already had.** It is
   written once, for every page.
 
@@ -330,6 +416,9 @@ so the file is the one truth.
   repeat, changing, every row of the X's table, what the form refuses, the fold. Then with a
   laptop and a phone open at once, each following the other, and with the server stopped and
   started in the middle.
+- **What the device has,** with a home page and the page that plays the device: adding and
+  removing while the device page is closed, opening it and watching the line and the marks
+  go, a device that cannot say what it has, a laptop and a phone agreeing.
 - **The tests themselves were checked:** for each rule, the code was broken on purpose in one
   place, to see that a test notices. Where none did, a test was added.
 
@@ -350,6 +439,11 @@ so the file is the one truth.
 | Keeping reminders in files | Fine at this size, but the record of past days only grows, and we will want to count in it |
 | A cloud document database | Its strength is pages and devices talking to it directly. Our server already stands in between, and our data is tables |
 | The layout in the database too | It is one nested document that is always read and saved whole. Tables would add work and answer no question |
+| Assuming that the device has whatever the server sent | The connection can drop in the middle, and a device has to store a list before it has it. The app would claim more than it knows |
+| A counter of changes, not a time on every reminder | Enough for today, but it cannot say which side changed a reminder last, which merging will need |
+| Erasing a removed reminder at once | Nothing would be left to tell the device that it is gone, and the device would go on ringing it |
+| A mark on every reminder, a tick or a cross | Most reminders are on the device most of the time. A mark only where something is missing is seen; a tick on every line is not |
+| Saying "Sending" with every save | With a device that works it would flash for a tenth of a second each time, and teach people to ignore the line |
 | Pages asking the server every few seconds | The live connection already exists, and with it a change shows at once and an idle page asks nothing |
 
 ## What this does not cover
@@ -358,6 +452,9 @@ so the file is the one truth.
   to be decided in the team.
 - **Done and snooze,** as things that can happen to today's item when it rings. The record of
   past days is ready for them.
+- **Changes made on the device itself,** such as a reminder added there. Both sides can then
+  change the list while they are apart, and the two lists have to be merged. The time on
+  every reminder and the mark on a removed one are the ground for it.
 - **An "Undo"** after a removal. It would also be the way back after "Only today" was pressed
   by mistake; for now a one-time reminder for today stands in.
 - **Saying or typing a reminder in plain language.** It will end in the same form, filled in,
