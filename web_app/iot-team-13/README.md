@@ -5,7 +5,7 @@ The web app that manages the smart screen, and the server code behind it.
 The working pieces are the **home page**, the **display editor** and the **reminders**. In
 the editor the user decides what the device shows by putting widgets onto a picture of its
 screen, and the device redraws when they save. On the home page the user adds reminders, sees
-them, changes them and removes them, and the display shows today's. The app works in a desktop
+them, changes them and removes them, and the device shows today's. The app works in a desktop
 browser and on a phone. There is no hardware yet, so a web page plays the part of the device.
 
 The editor can be open in several places, and only one of them is in use at a time. Unsaved
@@ -20,10 +20,10 @@ that path. Opening the bare address, `http://localhost:<port>`, forwards to the 
 
 | Page | Address | What it is |
 |---|---|---|
-| Home | `/` | A picture of what the display shows now, whether the display is connected, an Edit button, and the reminders: today's, and those of other days. The box for typing or saying a reminder is marked **Sample**: it is not built yet. One page for a desktop and a phone; it adapts to the window |
+| Home | `/` | A picture of what the display shows now, whether the device is connected, an Edit button, and the reminders: today's, and those of other days. The box for typing or saying a reminder is marked **Sample**: it is not built yet. One page for a desktop and a phone; it adapts to the window |
 | Editor, on a desktop | `/editor` | The display on a 6x4 grid, between a list of widgets and a settings panel. Drag widgets from the list, move them, change their settings, choose a background per screen, add and remove screens, then Save |
 | Editor, on a phone | `/editor` | The same editing, in a design of its own for a phone held sideways, in full screen: the display's preview and one panel. See "The editor on a phone" below |
-| Device | `/device` | A stand-in for the real display, for a phone held sideways. It redraws by itself when a layout is saved or the reminders change, and a small icon shows whether it is connected. The arrow keys, or a swipe, move between its screens. It was made to show the idea before there is hardware, and is not part of the final system |
+| Device | `/device` | A stand-in for the real device, for a phone held sideways. It redraws by itself when a layout is saved or the reminders change, and a small icon shows whether it is connected. The arrow keys, or a swipe, move between its screens. It was made to show the idea before there is hardware, and is not part of the final system |
 
 What is real and what is not:
 
@@ -112,8 +112,8 @@ reminder that repeats, and one-time reminders for a later date).
   every morning, it shows nothing for this morning and starts tomorrow.
 - **Every open page follows.** A reminder added on a phone is on the laptop's page and on the
   device page at once.
-- **The day is the display's day.** "Today" and midnight are told in the display's time zone
-  (`display_time_zone` in `server/config.py`), whatever clock the server's machine or the
+- **The day is the device's day.** "Today" and midnight are told in the device's time zone
+  (`device_time_zone` in `server/config.py`), whatever clock the server's machine or the
   browser keeps. An item turns to "Missed", and the list starts fresh at midnight, by itself.
 - **Past days are remembered.** When a day has ended, the server writes down every item that
   was due and what became of it. Nothing shows this record yet.
@@ -224,13 +224,13 @@ to go back to no reminders.
   not let the user break these rules, and the server checks anyway, because the saved layout
   is what the device will trust.
 - **The live channel** (`/api/events`) is one connection that a page keeps open. The server
-  pushes news down it: "a layout was saved", "the display went online or offline", "the
+  pushes news down it: "a layout was saved", "the device went online or offline", "the
   reminders changed". Nothing polls. To the server, an editor is its live channel: it is given its id when the channel
   opens, and is gone when it closes. That is how the server knows whether the other editor is
   still there, and why a reloaded editor counts as a new one.
 - **A reminder is a rule, and today's items are worked out from the rules**
   (`server/todays_items.py`). That file reads no clock and no file: the day, the moment and
-  the reminders are handed to it. The clock is the display's (`server/local_time.py`), set by
+  the reminders are handed to it. The clock is the device's (`server/local_time.py`), set by
   one setting, and the tests hand in a clock of their own.
 - **The server checks every reminder** (`server/reminder_validation.py`) and answers with the
   problems by field. The form shows the server's answer next to its fields, so there is one
@@ -285,7 +285,7 @@ channel:
 | Address | What it does |
 |---|---|
 | `GET /api/reminder-catalog` | What a reminder may hold: the icons, the days of the week, the longest text |
-| `GET /api/reminders` | Everything a page shows: today's date and time on the display's clock, today's items, the reminders of other days, every reminder, and how long this answer stays true by itself |
+| `GET /api/reminders` | Everything a page shows: today's date and time on the device's clock, today's items, the reminders of other days, every reminder, and how long this answer stays true by itself |
 | `POST /api/reminders` | Add a reminder |
 | `PUT /api/reminders/<id>` | Change a reminder |
 | `DELETE /api/reminders/<id>` | Remove a reminder for good |
@@ -324,7 +324,7 @@ not allow is answered with status 409 and a `reason`:
 | `static/js/editor/` | The desktop editor: the widget list, dragging, screens, backgrounds, the Save and Discard buttons |
 | `static/js/editor_phone/` | The phone editor, one file per part. `phone_editor_main.js` lists them all: the start screen and full screen, the preview and what a touch on it means (tap, swipe, press and hold), carrying a widget, moving between screens, the panel and its screens |
 | `static/js/device/` | The device page: connection icon, switching screens, full screen |
-| `static/js/home/` | The home page: the display card and the sample section. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, and the requests to the server |
+| `static/js/home/` | The home page: the device card and the sample section. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, and the requests to the server |
 | `static/backgrounds/` | The six background pictures, 480x320 |
 | `static/fonts/` | The display's font, Outfit, with its licence (SIL Open Font License) |
 | `tools/make_backgrounds.py` | The script that drew the backgrounds (needs Pillow and numpy). A new version of a picture gets a new file name; see "Pictures are kept by browsers" above |
@@ -345,7 +345,7 @@ That runs three kinds of test, and takes about seven minutes with all of them:
 - **The server's tests.** Always run. They include the check that no address in a page, a
   script or a style starts with a slash. The rules of one editor at a time are tried with a clock
   that the tests move, so nothing waits for the 20-second timer. The reminders are tried the
-  same way: the tests set the display's clock, so midnight comes when they say.
+  same way: the tests set the device's clock, so midnight comes when they say.
 - **The pages' logic tests** (`js_tests/`). They need Node.js and are skipped without it.
   They can also be run alone, from this folder: `node --test`. (With nothing after it, Node
   finds the test files by itself. Given the folder's name, some versions of Node fail.)
@@ -381,7 +381,7 @@ with reminders on it), and saves the pictures into the folder of the document th
 It needs Playwright, like the browser tests, and takes about two minutes.
 
 Run it again when something in the pictures changes its look, and look at the new pictures
-before keeping them. Every page, and the server's display clock, is told that it is the same
+before keeping them. Every page, and the server's device clock, is told that it is the same
 moment, 10:30 on Tuesday 10 March 2026, so a retaken picture only differs where the app does.
 
 The pictures are grouped in sets, one per document. `py tools/take_screenshots.py --list`

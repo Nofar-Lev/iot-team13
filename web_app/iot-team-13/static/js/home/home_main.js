@@ -1,6 +1,7 @@
 // The home page: what the finished app's first page will look like.
 //
-// Real:    the picture of the display, its connection state, the Edit button, and the reminders.
+// Real:    the picture of the display, whether the device is connected, the Edit button, and
+//          the reminders.
 // Sample:  the box for typing or saying a reminder.
 
 import { fetchCatalog, fetchDemoData, fetchReminderCatalog } from "../common/server_api.js";
@@ -9,7 +10,7 @@ import { openLiveChannel } from "../common/live_channel.js";
 import { createRemindersFeed } from "../common/reminders_feed.js";
 import { showToast } from "../common/toast.js";
 import { icon } from "../common/icons.js";
-import { setUpDisplayCard } from "./display_card.js";
+import { setUpDeviceCard } from "./device_card.js";
 import { setUpRemindersCard } from "./reminders/reminders_card.js";
 import { setUpSampleSections } from "./sample_sections.js";
 
@@ -22,13 +23,13 @@ async function startHomePage() {
   // today's items in its reminders widget.
   const reminders = createRemindersFeed();
 
-  const displayCard = setUpDisplayCard({
+  const deviceCard = setUpDeviceCard({
     catalog,
     demoData,
     reminders,
     preview: document.getElementById("display-preview"),
     screensBar: document.getElementById("display-screens"),
-    status: document.getElementById("display-status"),
+    status: document.getElementById("device-status"),
     savedText: document.getElementById("display-saved"),
   });
   document.getElementById("edit-button").prepend(icon("pencil"));
@@ -57,15 +58,15 @@ async function startHomePage() {
   });
 
   // One live channel for the page. Its news goes to whoever it concerns: a saved layout and
-  // the display's connection to the display card, a change of the reminders to the page's
+  // the device's connection to the device card, a change of the reminders to the page's
   // reminders. So what is done on another page, or on a phone, shows here at once.
   openLiveChannel({
     role: "home",
     onNews(name, details) {
-      displayCard.onNews(name, details);
+      deviceCard.onNews(name, details);
       reminders.onNews(name, details);
     },
-    onConnectionChange: displayCard.onConnectionChange,
+    onConnectionChange: deviceCard.onConnectionChange,
   });
 
   setUpSampleSections();

@@ -62,15 +62,15 @@ async function startEditor() {
     elementsBehind: [document.querySelector(".top-bar"), document.querySelector(".editor")],
   });
 
-  // The live channel also says whether a display is connected, so that the message after a
+  // The live channel also says whether the device is connected, so that the message after a
   // Save can say what will happen.
-  let displayIsOnline = false;
+  let deviceIsOnline = false;
   let isEditorBuilt = false;
 
   const session = createEditingSession({
     onNews(name, details) {
-      if (name === "hello") displayIsOnline = details.display_online;
-      if (name === "display") displayIsOnline = details.online;
+      if (name === "hello") deviceIsOnline = details.device_online;
+      if (name === "device") deviceIsOnline = details.online;
       reminders.onNews(name, details);
     },
     onSituation(situation) {
@@ -80,7 +80,7 @@ async function startEditor() {
           catalog, demoData, reminders, displayView, dialog, session, goHome,
           savedLayout: situation.saved.layout,
           draftLayout: situation.draft,
-          isDisplayOnline: () => displayIsOnline,
+          isDeviceOnline: () => deviceIsOnline,
         });
       }
       const message = messageFor(situation, { session, goHome, reload: () => window.location.reload() });
@@ -99,7 +99,7 @@ async function startEditor() {
 }
 
 /** Build the editor itself. Called once, when this page becomes the editor in use. */
-function buildEditor({ catalog, demoData, reminders, displayView, dialog, session, goHome, savedLayout, draftLayout, isDisplayOnline }) {
+function buildEditor({ catalog, demoData, reminders, displayView, dialog, session, goHome, savedLayout, draftLayout, isDeviceOnline }) {
   const state = createEditorState({ catalog, savedLayout, draftLayout });
 
   // Every change of the layout goes to the server's draft. The session sends it only if the
@@ -169,7 +169,7 @@ function buildEditor({ catalog, demoData, reminders, displayView, dialog, sessio
   setUpWidgetSettingsForm(document.getElementById("settings-panel"), state);
   setUpBackgroundPicker(document.getElementById("background-picker"), state, catalog);
 
-  const saving = createSaving({ state, session, isDisplayOnline });
+  const saving = createSaving({ state, session, isDeviceOnline });
   setUpSaveBar(
     {
       saveButton: document.getElementById("save-button"),

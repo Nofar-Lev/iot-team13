@@ -21,14 +21,14 @@ REPOSITORY_DIR = WEB_APP_DIR.parent.parent
 sys.path.insert(0, str(WEB_APP_DIR / "tests"))
 from browser_fixtures import ANDROID_PHONE_LABEL, COMMON_PHONE, RunningServer, sideways, upright  # noqa: E402
 
-# Every page is told that it is this moment, always. The display's clock and date then look
+# Every page is told that it is this moment, always. The device's clock and date then look
 # the same in every picture and every time the pictures are taken again, so a retaken picture
 # only differs where the app does. Timers and countdowns still run as usual.
-# The server is told the same moment for its display clock, which decides what "today" is for
+# The server is told the same moment for its device clock, which decides what "today" is for
 # the reminders. It is a Tuesday. A set that needs another moment on the server moves its
-# clock with studio.server.set_display_time().
+# clock with studio.server.set_device_time().
 THE_TIME_IN_EVERY_PICTURE = "2026-03-10T10:30:00"
-THE_SERVERS_DISPLAY_TIME = THE_TIME_IN_EVERY_PICTURE.replace("T", " ")
+THE_SERVERS_DEVICE_TIME = THE_TIME_IN_EVERY_PICTURE.replace("T", " ")
 
 # A laptop's window, and how sharp its pictures are. Larger numbers make larger files.
 LAPTOP_WINDOW = {"width": 1280, "height": 720}
@@ -59,7 +59,7 @@ class Studio:
 
         self._data_folder = tempfile.TemporaryDirectory(prefix="smart-screen-screenshots-")
         self.server = RunningServer(
-            Path(self._data_folder.name) / "saved_layout.json", display_time=THE_SERVERS_DISPLAY_TIME,
+            Path(self._data_folder.name) / "saved_layout.json", device_time=THE_SERVERS_DEVICE_TIME,
         )
         self.server.start()
         self._playwright = sync_playwright().start()

@@ -1,6 +1,6 @@
 """The device page tells the server up to when it has the reminders, in a real browser.
 
-The server's display clock is set by the test: Wednesday, 2 December 2026, at 12:15.
+The server's device clock is set by the test: Wednesday, 2 December 2026, at 12:15.
 """
 import json
 import urllib.request
@@ -12,7 +12,7 @@ pytest.importorskip("playwright.sync_api")
 from browser_fixtures import eventually  # noqa: E402
 from reminder_helpers import evening_pills, tea  # noqa: E402
 
-pytestmark = pytest.mark.display_time("2026-12-02 12:15")
+pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
 DEVICE_WINDOW = {"width": 800, "height": 360}
 LAPTOP = {"width": 1280, "height": 720}

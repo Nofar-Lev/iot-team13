@@ -12,7 +12,7 @@ from playwright.sync_api import expect  # noqa: E402
 from browser_fixtures import COMMON_PHONE, sideways  # noqa: E402
 from reminder_helpers import add_the_reminders_of_the_mockups, evening_pills, lines_of, tea  # noqa: E402
 
-pytestmark = pytest.mark.display_time("2026-12-02 12:15")
+pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
 LAPTOP = {"width": 1280, "height": 720}
 DEVICE_WINDOW = {"width": 800, "height": 360}
@@ -115,7 +115,7 @@ def test_an_item_turns_to_missed_on_the_device_when_its_time_has_passed(open_pag
     device = open_device(open_page)
     assert statuses(device)[2] == "waiting"          # lunch, at 13:00
 
-    server.set_display_time("2026-12-02 13:01")
+    server.set_device_time("2026-12-02 13:01")
     device.evaluate("document.dispatchEvent(new Event('visibilitychange'))")      # the page is looked at again
     expect(device.locator(f"{WIDGET} .reminders__count")).to_have_text("2 to come")
     assert statuses(device) == ["missed", "missed", "missed", "waiting", "waiting"]

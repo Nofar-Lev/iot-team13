@@ -96,7 +96,7 @@ export function createReminderForm({ dialog, catalog, onSaved }) {
   }
 
   return {
-    /** today: today's date on the display's clock, "2026-12-02". */
+    /** today: today's date on the device's clock, "2026-12-02". */
     openToAdd(today) {
       send = addReminder;
       whatSavingIs = ADDED;

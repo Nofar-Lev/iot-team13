@@ -6,7 +6,7 @@ from server.local_time import device_clock, in_device_time, real_clock, stamp_in
 
 
 def test_the_device_lives_on_israel_time():
-    assert ServerConfig().display_time_zone == "Asia/Jerusalem"
+    assert ServerConfig().device_time_zone == "Asia/Jerusalem"
 
 
 def test_the_real_clock_gives_the_moment_in_world_time():

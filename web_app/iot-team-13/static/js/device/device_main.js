@@ -1,4 +1,4 @@
-// The device page: plays the part of the real display.
+// The device page: plays the part of the real device.
 //
 // It draws the saved layout, listens on the live channel, and redraws by itself when a new
 // layout is saved or the reminders change. If the server becomes unreachable it keeps showing

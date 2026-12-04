@@ -62,7 +62,7 @@ function newWorld(answers = {}) {
     await aMoment();
   };
   /** The channel connects, the server gives this editor its id, and the editor enters. */
-  world.connect = () => world.hear("hello", { revision: 4, saved_at: SAVED.saved_at, display_online: true, editor: "editor-1" });
+  world.connect = () => world.hear("hello", { revision: 4, saved_at: SAVED.saved_at, device_online: true, editor: "editor-1" });
   world.channelIsLost = async () => {
     world.channel.onConnectionChange(false);
     await aMoment();
@@ -99,10 +99,10 @@ test("the editor enters with the id the server gave it, and the page is told it 
 
 test("the news that every page gets is passed on to the editor page, and the rest is not", async () => {
   const world = await worldWithEditorInUse();
-  await world.hear("display", { online: false });
+  await world.hear("device", { online: false });
   await world.hear("layout", { revision: 5, saved_at: "later" });
   await world.hear("take_over_withdrawn");
-  assert.deepEqual(world.news, ["hello", "display", "layout"]);
+  assert.deepEqual(world.news, ["hello", "device", "layout"]);
 });
 
 for (const situation of ["draft_left_behind", "another_editor_has_unsaved_changes"]) {

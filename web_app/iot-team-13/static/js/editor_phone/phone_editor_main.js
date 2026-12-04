@@ -98,9 +98,9 @@ async function startPhoneEditor() {
   // display. (The small pictures in the lists of widgets show example items.)
   const reminders = createRemindersFeed();
 
-  // The live channel also says whether a display is connected, so that the message after a
+  // The live channel also says whether the device is connected, so that the message after a
   // Save can say what will happen.
-  let displayIsOnline = false;
+  let deviceIsOnline = false;
   let isEditorBuilt = false;
 
   /** This page is the editor in use: build the editing screen, and then show the button. */
@@ -110,7 +110,7 @@ async function startPhoneEditor() {
         catalog, demoData, reminders, session, dialog, goHome,
         savedLayout: saved.layout,
         draftLayout: draft,
-        isDisplayOnline: () => displayIsOnline,
+        isDeviceOnline: () => deviceIsOnline,
       });
       await Promise.race([backgroundsHaveArrived, wait(LONGEST_WAIT_FOR_PICTURES_MS)]);
       sayWhetherTheEditorIsReady(true);
@@ -123,8 +123,8 @@ async function startPhoneEditor() {
 
   const session = createEditingSession({
     onNews(name, details) {
-      if (name === "hello") displayIsOnline = details.display_online;
-      if (name === "display") displayIsOnline = details.online;
+      if (name === "hello") deviceIsOnline = details.device_online;
+      if (name === "device") deviceIsOnline = details.online;
       reminders.onNews(name, details);
     },
     onSituation(situation) {
@@ -148,7 +148,7 @@ async function startPhoneEditor() {
 }
 
 /** Build the editing screen. Called once, when this page becomes the editor in use. */
-function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, savedLayout, draftLayout, isDisplayOnline }) {
+function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, savedLayout, draftLayout, isDeviceOnline }) {
   const state = createEditorState({ catalog, savedLayout, draftLayout });
 
   // Every change of the layout goes to the server's draft. The session sends it only if the
@@ -194,7 +194,7 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
 
   // --- Saving, discarding, and leaving ------------------------------------------------------------
 
-  const saving = createSaving({ state, session, isDisplayOnline });
+  const saving = createSaving({ state, session, isDeviceOnline });
   // Home was pressed. With unsaved changes, the user chooses what happens to them first.
   const leave = createLeaving({ state, saving, dialog, goHome });
 

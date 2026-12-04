@@ -1,7 +1,7 @@
 """A change of the reminders made on one page shows on the others at once, with nobody
 refreshing anything. Two pages are open in these tests: a laptop's and a phone's.
 
-The server's display clock is set by the test: Wednesday, 2 December 2026, at 12:15.
+The server's device clock is set by the test: Wednesday, 2 December 2026, at 12:15.
 """
 import json
 import urllib.request
@@ -14,7 +14,7 @@ from playwright.sync_api import expect  # noqa: E402
 from browser_fixtures import COMMON_PHONE, upright  # noqa: E402
 from reminder_helpers import add_in_the_morning, add_the_reminders_of_the_mockups, evening_pills, morning_pills  # noqa: E402
 
-pytestmark = pytest.mark.display_time("2026-12-02 12:15")
+pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
 LAPTOP = {"width": 1280, "height": 720}
 
@@ -30,7 +30,7 @@ def open_home(open_page, viewport=LAPTOP, as_phone=False):
     home.wait_for_selector("body[data-ready]")
     home.wait_for_selector("#reminders-card[data-state=shown]")
     # The page is told about changes over its live channel, which it opens once it has loaded.
-    expect(home.locator("#display-status")).not_to_have_attribute("data-state", "no-server")
+    expect(home.locator("#device-status")).not_to_have_attribute("data-state", "no-server")
     return home
 
 
@@ -228,14 +228,14 @@ def test_a_page_catches_up_by_itself_when_the_server_is_back(laptop, server):
     expect(laptop.locator(TODAY)).to_have_count(2)
 
     server.stop()
-    expect(laptop.locator("#display-status")).to_have_attribute("data-state", "no-server", timeout=15000)
+    expect(laptop.locator("#device-status")).to_have_attribute("data-state", "no-server", timeout=15000)
     assert texts(laptop) == ["Lunch", "Evening pills"]               # what was shown stays
 
     # While the page could not hear, time went on and something changed.
-    server.set_display_time("2026-12-02 13:30")
+    server.set_device_time("2026-12-02 13:30")
     server.start()
     remove_on_the_server(server, "Evening pills")
 
-    expect(laptop.locator("#display-status")).not_to_have_attribute("data-state", "no-server", timeout=15000)
+    expect(laptop.locator("#device-status")).not_to_have_attribute("data-state", "no-server", timeout=15000)
     expect(laptop.locator(TODAY)).to_have_count(1)
     expect(laptop.locator(TODAY)).to_have_attribute("data-status", "missed")     # lunch at 13:00 has passed

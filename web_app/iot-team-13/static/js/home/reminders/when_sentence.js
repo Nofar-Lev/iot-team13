@@ -56,7 +56,7 @@ export function dateInFullWords(date, catalog) {
 /**
  * reminder: as the server keeps it: { text, time, repeat, icon }.
  * catalog:  the reminder catalog (api/reminder-catalog), for the names of the days.
- * today:    today's date on the display's clock, as the server gives it: "2026-12-02".
+ * today:    today's date on the device's clock, as the server gives it: "2026-12-02".
  */
 export function whenSentence(reminder, catalog, today) {
   const { repeat, time } = reminder;

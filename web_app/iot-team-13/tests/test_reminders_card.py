@@ -1,6 +1,6 @@
 """The reminders card of the home page, in a real browser, as a laptop and as a phone.
 
-The server's display clock is set by the test: Wednesday, 2 December 2026, at 12:15, the
+The server's device clock is set by the test: Wednesday, 2 December 2026, at 12:15, the
 moment the mock-ups show.
 """
 import pytest
@@ -14,7 +14,7 @@ from reminder_helpers import (  # noqa: E402
     take_out_the_bins, water_the_plants,
 )
 
-pytestmark = pytest.mark.display_time("2026-12-02 12:15")
+pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
 LAPTOP = {"width": 1280, "height": 720}
 SMALLEST_FINGER_TARGET = 44
@@ -228,7 +228,7 @@ def test_an_item_turns_to_missed_by_itself_when_its_time_has_passed(open_page, s
     lunch = home.locator(TODAY).nth(2)
     expect(lunch).to_have_attribute("data-status", "waiting")
 
-    server.set_display_time("2026-12-02 13:01:00")           # lunch was at 13:00
+    server.set_device_time("2026-12-02 13:01:00")           # lunch was at 13:00
     home.clock.fast_forward("46:00")                         # 12:15 to 13:01
     expect(lunch).to_have_attribute("data-status", "missed")
     expect(lunch).to_contain_text("Missed")
@@ -237,11 +237,11 @@ def test_an_item_turns_to_missed_by_itself_when_its_time_has_passed(open_page, s
 
 def test_at_midnight_the_list_starts_fresh_by_itself(open_page, server):
     add_the_reminders_of_the_mockups(server)
-    server.set_display_time("2026-12-02 22:00")
+    server.set_device_time("2026-12-02 22:00")
     home = open_home(open_page, prepare=with_a_clock_the_test_moves)
     expect(home.locator("#reminders-summary")).to_have_text("Today: nothing more to come")
 
-    server.set_display_time("2026-12-03 00:00:05")
+    server.set_device_time("2026-12-03 00:00:05")
     home.clock.fast_forward("02:00:10")
     expect(home.locator("#reminders-card")).to_have_attribute("data-date", "2026-12-03")
     assert lines(home, TODAY) == [
@@ -259,7 +259,7 @@ def test_the_other_days_stay_unfolded_when_the_card_refreshes_itself(open_page, 
     home = open_home(open_page, prepare=with_a_clock_the_test_moves)
     home.click(FOLD)
 
-    server.set_display_time("2026-12-02 13:01:00")
+    server.set_device_time("2026-12-02 13:01:00")
     home.clock.fast_forward("46:00")
     expect(home.locator(TODAY).nth(2)).to_have_attribute("data-status", "missed")
     expect(home.locator("#reminders-other-days")).to_be_visible()
@@ -268,7 +268,7 @@ def test_the_other_days_stay_unfolded_when_the_card_refreshes_itself(open_page, 
 def test_a_page_that_comes_back_to_the_front_asks_at_once(open_page, server):
     add_the_reminders_of_the_mockups(server)
     home = open_home(open_page)
-    server.set_display_time("2026-12-02 13:01:00")
+    server.set_device_time("2026-12-02 13:01:00")
     # What a phone's browser tells a page when it is looked at again.
     home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(home.locator(TODAY).nth(2)).to_have_attribute("data-status", "missed")

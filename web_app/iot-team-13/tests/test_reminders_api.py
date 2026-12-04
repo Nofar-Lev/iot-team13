@@ -233,8 +233,8 @@ def test_the_times_the_server_keeps_with_a_reminder_are_not_handed_to_a_page(cli
     assert response.status_code == 400
 
 
-def test_the_clock_that_counts_is_the_displays_and_not_the_machines(config):
-    # 23:30 on the display's clock. Whatever the hour is on the machine the tests run on,
+def test_the_clock_that_counts_is_the_devices_and_not_the_machines(config):
+    # 23:30 on the device's clock. Whatever the hour is on the machine the tests run on,
     # 23:00 today has passed and 23:45 has not.
     client = create_app(config, clock=ClockTheTestSets("2026-12-02 23:30")).test_client()
     assert client.post("/api/reminders", json={**call_the_clinic(), "time": "23:00"}).status_code == 400

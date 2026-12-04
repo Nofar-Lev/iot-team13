@@ -1,7 +1,7 @@
 """The line on the reminders card that says what the device does not have yet, in a real
 browser. The device page plays the device.
 
-The server's display clock is set by the test: Wednesday, 2 December 2026, at 12:15.
+The server's device clock is set by the test: Wednesday, 2 December 2026, at 12:15.
 """
 import json
 import urllib.request
@@ -14,7 +14,7 @@ from playwright.sync_api import expect  # noqa: E402
 from browser_fixtures import COMMON_PHONE, eventually, upright  # noqa: E402
 from reminder_helpers import evening_pills, tea  # noqa: E402
 
-pytestmark = pytest.mark.display_time("2026-12-02 12:15")
+pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
 LAPTOP = {"width": 1280, "height": 720}
 DEVICE_WINDOW = {"width": 800, "height": 360}

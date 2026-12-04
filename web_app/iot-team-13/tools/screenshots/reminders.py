@@ -95,10 +95,10 @@ def the_display_on_an_empty_day(studio):
 
 
 def the_reminders_are_added(studio) -> None:
-    studio.server.set_display_time(EARLY_THAT_MORNING)
+    studio.server.set_device_time(EARLY_THAT_MORNING)
     for reminder in THE_REMINDERS:
         studio.server.add_reminder(reminder)
-    studio.server.set_display_time(THE_STUDIOS_MOMENT)
+    studio.server.set_device_time(THE_STUDIOS_MOMENT)
 
 
 def the_display_shows_today(studio, device) -> None:

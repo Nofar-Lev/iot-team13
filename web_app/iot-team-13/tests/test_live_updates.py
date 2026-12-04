@@ -21,20 +21,20 @@ def test_a_listener_with_no_news_waits_and_then_gives_up():
         listener.next_news(wait_seconds=NO_WAIT)
 
 
-def test_the_display_is_offline_until_a_device_listens():
+def test_the_device_is_offline_until_a_device_page_listens():
     live_updates = LiveUpdates()
-    assert not live_updates.display_is_online()
+    assert not live_updates.device_is_online()
     live_updates.add_listener("home")
-    assert not live_updates.display_is_online()
+    assert not live_updates.device_is_online()
     live_updates.add_listener("device")
-    assert live_updates.display_is_online()
+    assert live_updates.device_is_online()
 
 
-def test_the_others_are_told_when_the_display_comes_online():
+def test_the_others_are_told_when_the_device_comes_online():
     live_updates = LiveUpdates()
     home = live_updates.add_listener("home")
     device = live_updates.add_listener("device")
-    assert waiting_news(home) == [("display", {"online": True})]
+    assert waiting_news(home) == [("device", {"online": True})]
     assert waiting_news(device) == []   # the device does not need to be told about itself
 
 
@@ -46,12 +46,12 @@ def test_everyone_is_told_when_the_last_device_leaves():
     waiting_news(home)
 
     live_updates.remove_listener(first_device)
-    assert live_updates.display_is_online()
+    assert live_updates.device_is_online()
     assert waiting_news(home) == []   # one device is still there
 
     live_updates.remove_listener(second_device)
-    assert not live_updates.display_is_online()
-    assert waiting_news(home) == [("display", {"online": False})]
+    assert not live_updates.device_is_online()
+    assert waiting_news(home) == [("device", {"online": False})]
 
 
 def test_a_removed_listener_hears_nothing_more():
@@ -69,7 +69,7 @@ def test_removing_a_listener_twice_is_harmless():
     waiting_news(home)
     live_updates.remove_listener(device)
     live_updates.remove_listener(device)
-    assert waiting_news(home) == [("display", {"online": False})]
+    assert waiting_news(home) == [("device", {"online": False})]
 
 
 def test_a_page_that_stopped_reading_does_not_block_the_others():

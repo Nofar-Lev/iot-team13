@@ -87,7 +87,7 @@ export function createRemindersFeed() {
       // A page's own changes are announced too. It has them already, and need not ask.
       if (name === "reminders" && (latest === null || details.revision !== latest.revision)) refresh();
       // What the device lacks depends on whether it is connected, and on what it says it has.
-      if (name === "display") refresh();
+      if (name === "device") refresh();
       if (name === "device_reminders" && (latest === null || details.has_up_to !== latest.device.has_up_to)) refresh();
     },
   };

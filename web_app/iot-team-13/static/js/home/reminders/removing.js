@@ -48,7 +48,7 @@ export function createRemoving({ dialog, catalog, onChanged }) {
   const remove = (reminder) => carryOut(reminder, () => removeReminder(reminder.id), REMOVED);
 
   return {
-    /** today: today's date on the display's clock, for the sentence that says when it repeats. */
+    /** today: today's date on the device's clock, for the sentence that says when it repeats. */
     xOnTodaysItem(item, reminder, today) {
       const whatToDo = whatTheXDoesToday(item, reminder);
       if (whatToDo === HIDE_TODAY) hideToday(reminder, CLEARED);

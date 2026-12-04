@@ -1,6 +1,6 @@
 """The small X on a line of the reminders card, in a real browser, as a laptop and as a phone.
 
-The server's display clock is set by the test: Wednesday, 2 December 2026, at 12:15. With the
+The server's device clock is set by the test: Wednesday, 2 December 2026, at 12:15. With the
 reminders of the mock-ups, today's list is then:
 
     08:00  Morning pills      missed    repeats every day
@@ -20,7 +20,7 @@ from playwright.sync_api import expect  # noqa: E402
 from browser_fixtures import COMMON_PHONE, upright  # noqa: E402
 from reminder_helpers import add_the_reminders_of_the_mockups, call_the_clinic  # noqa: E402
 
-pytestmark = pytest.mark.display_time("2026-12-02 12:15")
+pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
 LAPTOP = {"width": 1280, "height": 720}
 SMALLEST_FINGER_TARGET = 44
@@ -114,7 +114,7 @@ def test_the_x_on_a_passed_one_time_item_clears_it_without_asking(home, server):
 
 def test_tomorrow_a_hidden_item_is_back(home, server):
     and_wait_for_the_card(home, lambda: x_of(home, TODAY, "Morning pills").click())
-    server.set_display_time("2026-12-03 07:00")
+    server.set_device_time("2026-12-03 07:00")
     home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")       # the page is looked at again
     expect(home.locator("#reminders-card")).to_have_attribute("data-date", "2026-12-03")
     assert texts(home, TODAY)[0] == "Morning pills"

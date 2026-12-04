@@ -10,7 +10,7 @@
 What a page shows, from GET /api/reminders:
 
     revision              one higher after every change
-    date, time            the day and the minute it is now, on the display's clock
+    date, time            the day and the minute it is now, on the device's clock
     today                 today's items, earliest first, each "waiting" or "missed"
     other_days            the reminders that are due on other days, the soonest first
     reminders             every reminder, as it was written (for the form that changes one)
@@ -83,7 +83,7 @@ def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, day_clo
     def what_the_device_has():
         waiting = device_sync.waiting()
         return {
-            "connected": live_updates.display_is_online(),
+            "connected": live_updates.device_is_online(),
             "has_up_to": device_sync.device_has_up_to(),
             "changes_waiting": waiting["how_many"],
             "waiting_reminder_ids": waiting["reminder_ids"],

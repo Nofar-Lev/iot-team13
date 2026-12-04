@@ -123,7 +123,7 @@
 
 /* --- The display card (real) ---------------------------------------------------------------- */
 
-.display-status {
+.device-status {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -131,12 +131,12 @@
   font-weight: 500;
 }
 
-.display-status--online { color: var(--good); }
-.display-status--offline { color: var(--ink-soft); }
-.display-status--no-server { color: var(--danger); }
+.device-status--online { color: var(--good); }
+.device-status--offline { color: var(--ink-soft); }
+.device-status--no-server { color: var(--danger); }
 
 /* The preview sits in a dark case, like the device on a table. */
-.display-card__preview {
+.device-card__preview {
   display: grid;
   place-items: center;
   margin-top: 16px;
@@ -145,11 +145,11 @@
   background: linear-gradient(145deg, #2c303a, #15171c);
 }
 
-.display-card__preview .display-frame {
+.device-card__preview .display-frame {
   border-radius: 6px;
 }
 
-.display-card__screens {
+.device-card__screens {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -158,12 +158,12 @@
   margin-top: 12px;
 }
 
-.display-card__dots {
+.device-card__dots {
   display: flex;
   gap: 7px;
 }
 
-.display-card__dot {
+.device-card__dot {
   width: 9px;
   height: 9px;
   padding: 0;
@@ -173,11 +173,11 @@
   cursor: pointer;
 }
 
-.display-card__dot--current {
+.device-card__dot--current {
   background: var(--accent);
 }
 
-.display-card__footer {
+.device-card__footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -186,12 +186,12 @@
   margin-top: 14px;
 }
 
-.display-card__saved {
+.device-card__saved {
   color: var(--ink-soft);
   font-size: 14px;
 }
 
-.display-card__footer .button {
+.device-card__footer .button {
   padding: 10px 20px;
   text-decoration: none;
 }
@@ -483,7 +483,7 @@
   }
 
   /* The Edit button gets a line of its own, as wide as the card. */
-  .display-card__footer .button {
+  .device-card__footer .button {
     flex: 1 0 100%;
     justify-content: center;
   }

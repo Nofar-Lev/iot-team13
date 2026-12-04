@@ -81,11 +81,11 @@ def add_the_reminders_of_the_mockups(server):
     """Give a running test server the reminders that the mock-ups show, and leave its display
     clock at 12:15 on the pretend Wednesday. They are added "in the morning", while the
     one-time call to the clinic at 10:30 is still ahead; added at 12:15 it would be refused."""
-    server.set_display_time("2026-12-02 07:00")
+    server.set_device_time("2026-12-02 07:00")
     for reminder in (morning_pills(), call_the_clinic(), lunch(), water_the_plants(), take_out_the_bins(),
                      evening_pills(), dentist(), call_grandma()):
         server.add_reminder(reminder)
-    server.set_display_time("2026-12-02 12:15")
+    server.set_device_time("2026-12-02 12:15")
 
 
 def tea():                # every day at 16:00: still ahead at the pretend moment, 12:15
@@ -94,12 +94,12 @@ def tea():                # every day at 16:00: still ahead at the pretend momen
 
 def add_in_the_morning(server, *reminders):
     """Give a running test server reminders as if they had been set at seven on the pretend
-    Wednesday, and leave its display clock at 12:15. A reminder has no item for a time of day
+    Wednesday, and leave its device clock at 12:15. A reminder has no item for a time of day
     that came before it was set, so a test that wants today's 08:00 item to be there (and
     missed) has to have set the reminder before 08:00."""
-    server.set_display_time("2026-12-02 07:00")
+    server.set_device_time("2026-12-02 07:00")
     added = [server.add_reminder(reminder) for reminder in reminders]
-    server.set_display_time("2026-12-02 12:15")
+    server.set_device_time("2026-12-02 12:15")
     return added
 
 

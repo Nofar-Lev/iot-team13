@@ -41,9 +41,9 @@ class ServerConfig:
     # over, in seconds. No answer in that time counts as approval.
     take_over_seconds: float = 20.0
 
-    # The time zone the display lives in. "Today", midnight, and whether a reminder's time has
+    # The time zone the device is in. "Today", midnight, and whether a reminder's time has
     # passed are all told on this clock (local_time.py), whatever clock the server's machine keeps.
-    display_time_zone: str = "Asia/Jerusalem"
+    device_time_zone: str = "Asia/Jerusalem"
 
     @property
     def database_path(self) -> Path:

@@ -6,10 +6,10 @@ never ends, and each piece of news is a few lines of text followed by an empty l
 The news the server sends:
 
     hello      once, when the page connects: the layout's revision, when it was saved, and
-               whether the display is online. An editor is also given its id here, which it
+               whether the device is online. An editor is also given its id here, which it
                sends with everything it asks of the server (editing_api.py)
     layout     a new layout was saved: its revision and when it was saved
-    display    the display went online or offline
+    device     the device went online or offline
     reminders  a reminder was added, changed, hidden or removed: the new revision of the
                reminders (reminders_api.py announces it)
     device_reminders  the device said up to when it has the reminders (device_sync_api.py)
@@ -69,7 +69,7 @@ def create_events_api(
                 hello = {
                     "revision": saved.revision,
                     "saved_at": saved.saved_at,
-                    "display_online": live_updates.display_is_online(),
+                    "device_online": live_updates.device_is_online(),
                 }
                 if role == EDITOR:
                     hello["editor"] = listener.id

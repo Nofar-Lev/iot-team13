@@ -1,6 +1,6 @@
 """Adding a reminder and changing one, in a real browser, as a laptop and as a phone.
 
-The server's display clock is set by the test: Wednesday, 2 December 2026, at 12:15.
+The server's device clock is set by the test: Wednesday, 2 December 2026, at 12:15.
 """
 import pytest
 
@@ -12,7 +12,7 @@ from reminder_helpers import (  # noqa: E402
     add_the_reminders_of_the_mockups, call_the_clinic, evening_pills, lines_of, morning_pills,
 )
 
-pytestmark = pytest.mark.display_time("2026-12-02 12:15")
+pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
 LAPTOP = {"width": 1280, "height": 720}
 SMALLEST_FINGER_TARGET = 44
@@ -105,7 +105,7 @@ def test_add_opens_the_form_as_a_new_reminder_starts(open_page, server):
     expect(home.locator("#reminder-hour")).to_have_value("")
     expect(home.locator("#reminder-minute")).to_have_value("")
     expect(home.locator("input[name=reminder-repeat][value=once]")).to_be_checked()
-    expect(home.locator("#reminder-date")).to_have_value("2026-12-02")           # today, on the display's clock
+    expect(home.locator("#reminder-date")).to_have_value("2026-12-02")           # today, on the device's clock
     expect(home.locator(".reminder-form__date-words")).to_have_text("Wednesday, 2 December 2026")
     expect(home.locator("input[name=reminder-icon][value=bell]")).to_be_checked()
     expect(home.locator(".reminder-form__days")).to_be_hidden()
@@ -581,7 +581,7 @@ def test_a_time_changed_to_one_that_has_passed_today_leaves_today_and_starts_tom
     expect(home.locator("#reminders-other-days")).to_be_visible()       # unfolded by itself
     assert "Lunch Every day at 12:00" in lines(home, OTHER_DAYS)
 
-    server.set_display_time("2026-12-03 12:30")
+    server.set_device_time("2026-12-03 12:30")
     home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")       # the page is looked at again
     expect(home.locator(TODAY, has_text="Lunch")).to_contain_text("Missed")
 
@@ -598,7 +598,7 @@ def test_a_reminder_added_for_an_hour_that_has_passed_today_starts_tomorrow(open
     expect(home.locator(TODAY)).to_have_count(0)     # and no "Missed" for this morning
     expect(home.locator(FOLD)).to_have_text("On other days(1)")
 
-    server.set_display_time("2026-12-03 06:00")
+    server.set_device_time("2026-12-03 06:00")
     home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(home.locator("#reminders-card")).to_have_attribute("data-date", "2026-12-03")
     assert lines(home, TODAY) == ["07:00 Morning pills"]

@@ -56,7 +56,7 @@ def pytest_configure(config):
     )
     config.addinivalue_line(
         "markers",
-        "display_time(moment): the moment on the display's clock of the test's server, as '2026-12-02 12:15'",
+        "device_time(moment): the moment on the device's clock of the test's server, as '2026-12-02 12:15'",
     )
 
 

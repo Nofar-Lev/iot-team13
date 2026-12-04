@@ -174,7 +174,7 @@ export function buildFormFields(catalog) {
   /**
    * reminder: the reminder to change, or null for a new one. A new one starts with the usual
    *           icon, "Once" with today's date, and no time yet.
-   * today:    today's date on the display's clock, "2026-12-02".
+   * today:    today's date on the device's clock, "2026-12-02".
    */
   function fill(reminder, today) {
     const repeat = reminder?.repeat ?? { kind: "once", date: today };

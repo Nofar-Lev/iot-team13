@@ -61,7 +61,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         database,
         is_good=lambda reminder: not problems_of_reminder(reminder, reminder_catalog),
         clock=clock,
-        device_time_zone=config.display_time_zone,
+        device_time_zone=config.device_time_zone,
     )
     day_closing = DayClosing(reminders, PastDaysStore(database))
     device_sync = DeviceSync(database)
@@ -81,7 +81,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         create_editing_api(editors),
         create_reminders_api(
             reminders, reminder_catalog, day_closing, device_sync, live_updates,
-            clock=device_clock(clock, config.display_time_zone),
+            clock=device_clock(clock, config.device_time_zone),
         ),
         create_device_sync_api(device_sync, live_updates),
         create_events_api(store, live_updates, editors, config.heartbeat_seconds),
