@@ -116,3 +116,16 @@ def test_a_listener_is_only_connected_as_what_it_is():
     home = live_updates.add_listener("home")
     assert not live_updates.is_connected(home.id, "editor")
     assert not live_updates.is_connected("made-up-id", "editor")
+
+
+def test_heartbeats_that_keep_coming_put_the_device_online():
+    live_updates = LiveUpdates()
+    home = live_updates.add_listener("home")
+    live_updates.set_device_heartbeats(keep_coming=True)
+    assert live_updates.device_is_online()
+    live_updates.set_device_heartbeats(keep_coming=True)   # said again: not news
+    assert waiting_news(home) == [("device", {"online": True})]
+
+    live_updates.set_device_heartbeats(keep_coming=False)
+    assert not live_updates.device_is_online()
+    assert waiting_news(home) == [("device", {"online": False})]

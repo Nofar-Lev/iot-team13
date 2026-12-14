@@ -58,7 +58,7 @@ class RunningServer:
     """The real server, as a separate program that a test can stop and start again."""
 
     def __init__(self, saved_layout_path: Path, take_over_seconds: float = None, app_path: str = None,
-                 device_time: str = None):
+                 device_time: str = None, device_heartbeat_seconds: float = None):
         self.saved_layout_path = saved_layout_path
         # The moment it is on the device's clock, for example "2026-12-02 12:15", kept in a
         # file that the server reads. None leaves the server on the real clock.
@@ -72,6 +72,8 @@ class RunningServer:
         self.draft_layout_path = saved_layout_path.with_name("draft_layout.json")
         # None leaves the server's own time for answering a take-over as it is.
         self._take_over_seconds = take_over_seconds
+        # None leaves the interval of the device's heartbeat as it is.
+        self._device_heartbeat_seconds = device_heartbeat_seconds
         self.port = self._free_port()
         # The bare address of the server, and the address of the app, which lives under a path.
         # The tests open pages at self.address + "/editor" and the like.
@@ -92,7 +94,9 @@ class RunningServer:
              str(self.port), str(self.saved_layout_path),
              *(["--take-over-seconds", str(self._take_over_seconds)] if self._take_over_seconds is not None else []),
              *(["--app-path", self._app_path] if self._app_path is not None else []),
-             *(["--device-time-file", str(self._device_time_file)] if self._has_a_set_clock else [])],
+             *(["--device-time-file", str(self._device_time_file)] if self._has_a_set_clock else []),
+             *(["--device-heartbeat-seconds", str(self._device_heartbeat_seconds)]
+               if self._device_heartbeat_seconds is not None else [])],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         deadline = time.monotonic() + 15
@@ -156,13 +160,17 @@ def server(tmp_path, request):
     """The real server. A test marked with @pytest.mark.take_over_seconds(2) gets a server
     that gives an editor two seconds, not twenty, to answer a take-over. A test marked with
     @pytest.mark.device_time("2026-12-02 12:15") gets a server whose device clock says that
-    moment, and stays there until the test moves it with server.set_device_time()."""
+    moment, and stays there until the test moves it with server.set_device_time(). A test
+    marked with @pytest.mark.device_heartbeat_seconds(0.2) gets a server that asks the device
+    for a heartbeat that often, and so notices a silent device sooner."""
     take_over = request.node.get_closest_marker("take_over_seconds")
     device_time = request.node.get_closest_marker("device_time")
+    device_heartbeat = request.node.get_closest_marker("device_heartbeat_seconds")
     running = RunningServer(
         tmp_path / "saved_layout.json",
         take_over_seconds=take_over.args[0] if take_over else None,
         device_time=device_time.args[0] if device_time else None,
+        device_heartbeat_seconds=device_heartbeat.args[0] if device_heartbeat else None,
     )
     running.start()
     yield running

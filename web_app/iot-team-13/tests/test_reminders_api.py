@@ -94,8 +94,8 @@ def test_the_page_gets_today_the_other_days_and_every_reminder(client, clock):
     clock.set("2026-12-02 12:15")
 
     assert today(client) == [
-        ("08:00", "Morning pills", "missed"),
-        ("10:30", "Call the clinic", "missed"),
+        ("08:00", "Morning pills", "unknown"),
+        ("10:30", "Call the clinic", "unknown"),
         ("17:00", "Water the plants", "waiting"),
         ("21:00", "Evening pills", "waiting"),
     ]
@@ -114,9 +114,9 @@ def test_an_item_of_today_leads_to_its_reminder(client, add_in_the_morning):
 def test_the_page_is_told_when_to_ask_again(client, clock):
     add(client, water_the_plants())                          # 17:00
     clock.set("2026-12-02 16:59:30")
-    assert shown(client)["ask_again_in_seconds"] == 91       # at 17:01:00 it turns to "missed"
+    assert shown(client)["ask_again_in_seconds"] == 91       # at 17:01:00 it turns to "unknown"
     clock.set("2026-12-02 17:01:01")
-    assert today(client) == [("17:00", "Water the plants", "missed")]
+    assert today(client) == [("17:00", "Water the plants", "unknown")]
 
 
 # --- Adding -------------------------------------------------------------------------------------
@@ -178,7 +178,7 @@ def test_a_repeating_reminder_whose_hour_has_passed_today_is_accepted_and_starts
     assert other_days(client) == ["Morning pills"]
 
     clock.set("2026-12-03 09:00")
-    assert today(client) == [("08:00", "Morning pills", "missed")]
+    assert today(client) == [("08:00", "Morning pills", "unknown")]
 
 
 def test_a_reminder_set_for_later_today_has_its_item_today(client):
@@ -191,7 +191,7 @@ def test_a_reminder_set_in_the_very_minute_it_is_for_still_counts_for_today(clie
     add(client, evening_pills())
     assert today(client) == [("21:00", "Evening pills", "waiting")]
     clock.set("2026-12-02 21:01:00")
-    assert today(client) == [("21:00", "Evening pills", "missed")]
+    assert today(client) == [("21:00", "Evening pills", "unknown")]
 
 
 def test_a_reminder_set_a_minute_after_its_time_has_nothing_for_today(client, clock):
@@ -204,7 +204,7 @@ def test_a_weekly_reminder_set_after_its_time_on_one_of_its_days_starts_on_the_n
     add(client, {**water_the_plants(), "time": "09:00"})     # Sun, Wed, Thu, Sat; set on Wednesday at 12:15
     assert today(client) == []
     clock.set("2026-12-03 10:00")                            # Thursday
-    assert today(client) == [("09:00", "Water the plants", "missed")]
+    assert today(client) == [("09:00", "Water the plants", "unknown")]
 
 
 def test_nothing_that_was_never_due_is_written_down_about_the_day_a_reminder_was_set(config, client, clock):
@@ -213,8 +213,8 @@ def test_nothing_that_was_never_due_is_written_down_about_the_day_a_reminder_was
     clock.set("2026-12-04 09:00")
     shown(client)
     assert recorded(config) == {
-        "2026-12-02": [("21:00", "Evening pills", "missed", False)],
-        "2026-12-03": [("08:00", "Morning pills", "missed", False), ("21:00", "Evening pills", "missed", False)],
+        "2026-12-02": [("21:00", "Evening pills", "unknown", False)],
+        "2026-12-03": [("08:00", "Morning pills", "unknown", False), ("21:00", "Evening pills", "unknown", False)],
     }
 
 
@@ -254,14 +254,14 @@ def test_changing_a_reminder_replaces_it_and_keeps_its_id(client):
 def test_a_time_changed_to_one_that_has_passed_today_starts_tomorrow(client, clock):
     added = add(client, evening_pills())                     # 21:00
     clock.set("2026-12-02 22:00")
-    assert today(client) == [("21:00", "Evening pills", "missed")]
+    assert today(client) == [("21:00", "Evening pills", "unknown")]
 
     # At ten in the evening it is moved to seven in the morning.
     assert client.put(f"/api/reminders/{added['id']}", json={**evening_pills(), "time": "07:00"}).status_code == 200
-    assert today(client) == []                               # no "missed 07:00": this morning it was not for 07:00
+    assert today(client) == []                               # no "unknown 07:00": this morning it was not for 07:00
 
     clock.set("2026-12-03 08:00")
-    assert today(client) == [("07:00", "Evening pills", "missed")]
+    assert today(client) == [("07:00", "Evening pills", "unknown")]
 
 
 def test_a_changed_repeat_starts_from_now_too(client, add_in_the_morning):
@@ -274,10 +274,10 @@ def test_a_changed_repeat_starts_from_now_too(client, add_in_the_morning):
 
 def test_changing_only_the_text_or_the_icon_leaves_todays_item_where_it_is(client, add_in_the_morning):
     morning = add_in_the_morning(morning_pills())
-    assert today(client) == [("08:00", "Morning pills", "missed")]
+    assert today(client) == [("08:00", "Morning pills", "unknown")]
 
     client.put(f"/api/reminders/{morning['id']}", json={**morning_pills(), "text": "Vitamins", "icon": "heart"})
-    assert today(client) == [("08:00", "Vitamins", "missed")]
+    assert today(client) == [("08:00", "Vitamins", "unknown")]
 
 
 def test_a_change_that_breaks_the_rules_is_refused_and_the_reminder_stays_as_it_was(client):
@@ -303,7 +303,7 @@ def test_the_text_and_icon_of_a_one_time_reminder_can_be_changed_after_its_time_
 
     response = client.put(f"/api/reminders/{clinic['id']}", json={**call_the_clinic(), "text": "Call the dentist", "icon": "calendar"})
     assert response.status_code == 200
-    assert today(client) == [("10:30", "Call the dentist", "missed")]
+    assert today(client) == [("10:30", "Call the dentist", "unknown")]
 
 
 def test_a_passed_one_time_reminder_cannot_be_moved_to_another_moment_that_has_passed(client, clock):
@@ -391,7 +391,7 @@ def test_at_midnight_today_starts_fresh(client, clock, add_in_the_morning):
     add(client, {**call_the_clinic(), "time": "18:00"})      # one time, this Wednesday
 
     clock.set("2026-12-02 23:59:59")
-    assert today(client) == [("08:00", "Morning pills", "missed"), ("18:00", "Call the clinic", "missed")]
+    assert today(client) == [("08:00", "Morning pills", "unknown"), ("18:00", "Call the clinic", "unknown")]
 
     clock.set("2026-12-03 00:00:00")
     answer = shown(client)
@@ -403,7 +403,7 @@ def test_at_midnight_today_starts_fresh(client, clock, add_in_the_morning):
 def test_a_one_time_reminder_stays_all_of_its_day_even_after_its_time(client, clock):
     add(client, {**call_the_clinic(), "time": "18:00"})
     clock.set("2026-12-02 23:00")
-    assert today(client) == [("18:00", "Call the clinic", "missed")]
+    assert today(client) == [("18:00", "Call the clinic", "unknown")]
     assert other_days(client) == []
 
 
@@ -549,9 +549,9 @@ def test_after_midnight_the_day_is_written_down_with_what_became_of_each_item(co
     clock.set("2026-12-03 00:00:01")
     shown(client)
     assert recorded(config) == {"2026-12-02": [
-        ("08:00", "Morning pills", "missed", False),
-        ("10:30", "Call the clinic", "missed", False),
-        ("21:00", "Evening pills", "missed", False),
+        ("08:00", "Morning pills", "unknown", False),
+        ("10:30", "Call the clinic", "unknown", False),
+        ("21:00", "Evening pills", "unknown", False),
     ]}
     assert past_days(config).recorded_until().isoformat() == "2026-12-02"
 
@@ -560,7 +560,7 @@ def test_a_one_time_reminder_is_written_down_before_it_is_dropped(config, client
     add(client, {**call_the_clinic(), "time": "18:00"})
     clock.set("2026-12-03 09:00")
     assert shown(client)["reminders"] == []                              # it is gone from the reminders
-    assert recorded(config) == {"2026-12-02": [("18:00", "Call the clinic", "missed", False)]}
+    assert recorded(config) == {"2026-12-02": [("18:00", "Call the clinic", "unknown", False)]}
 
 
 def test_an_item_hidden_with_the_x_is_written_down_and_marked_as_hidden(config, client, clock, add_in_the_morning):
@@ -569,8 +569,8 @@ def test_an_item_hidden_with_the_x_is_written_down_and_marked_as_hidden(config, 
     clock.set("2026-12-03 09:00")
     shown(client)
     assert recorded(config) == {"2026-12-02": [
-        ("08:00", "Morning pills", "missed", True),
-        ("21:00", "Evening pills", "missed", False),
+        ("08:00", "Morning pills", "unknown", True),
+        ("21:00", "Evening pills", "unknown", False),
     ]}
 
 
@@ -588,9 +588,9 @@ def test_days_in_which_nobody_asked_are_all_written_down(config, client, clock, 
     clock.set("2026-12-05 10:00")                    # Saturday: nobody asked on Thursday or Friday
     shown(client)
     assert recorded(config) == {
-        "2026-12-02": [("08:00", "Morning pills", "missed", False)],
-        "2026-12-03": [("08:00", "Morning pills", "missed", False), ("19:00", "Take out the bins", "missed", False)],
-        "2026-12-04": [("08:00", "Morning pills", "missed", False)],
+        "2026-12-02": [("08:00", "Morning pills", "unknown", False)],
+        "2026-12-03": [("08:00", "Morning pills", "unknown", False), ("19:00", "Take out the bins", "unknown", False)],
+        "2026-12-04": [("08:00", "Morning pills", "unknown", False)],
     }
 
 
@@ -599,21 +599,21 @@ def test_a_change_made_the_next_day_does_not_alter_what_was_written_about_yester
     clock.set("2026-12-03 09:00")
     # The first thing the server hears on Thursday is the change itself.
     client.put(f"/api/reminders/{added['id']}", json={**morning_pills(), "text": "Vitamins", "time": "09:30"})
-    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "unknown", False)]}
 
 
 def test_a_reminder_added_the_next_day_is_not_in_yesterdays_record(config, client, clock, add_in_the_morning):
     add_in_the_morning(morning_pills())
     clock.set("2026-12-03 09:00")
     add(client, evening_pills())
-    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "unknown", False)]}
 
 
 def test_a_reminder_removed_the_next_day_is_still_in_yesterdays_record(config, client, clock, add_in_the_morning):
     added = add_in_the_morning(morning_pills())
     clock.set("2026-12-03 07:00")
     client.delete(f"/api/reminders/{added['id']}")
-    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "unknown", False)]}
 
 
 def test_a_reminder_removed_after_its_time_today_keeps_todays_item_for_the_record(config, client, clock, add_in_the_morning):
@@ -624,8 +624,8 @@ def test_a_reminder_removed_after_its_time_today_keeps_todays_item_for_the_recor
     clock.set("2026-12-03 09:00")
     shown(client)
     assert recorded(config) == {"2026-12-02": [
-        ("08:00", "Morning pills", "missed", False),
-        ("21:00", "Evening pills", "missed", False),
+        ("08:00", "Morning pills", "unknown", False),
+        ("21:00", "Evening pills", "unknown", False),
     ]}
 
 
@@ -642,7 +642,7 @@ def test_a_reminder_removed_before_its_time_today_leaves_nothing_for_the_record(
     client.delete(f"/api/reminders/{evening['id']}")         # at 12:15: its 21:00 never came
     clock.set("2026-12-03 09:00")
     shown(client)
-    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", False)]}
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "unknown", False)]}
 
 
 def test_a_hidden_item_whose_reminder_is_then_removed_is_recorded_as_hidden(config, client, clock, add_in_the_morning):
@@ -651,7 +651,7 @@ def test_a_hidden_item_whose_reminder_is_then_removed_is_recorded_as_hidden(conf
     client.delete(f"/api/reminders/{morning['id']}")
     clock.set("2026-12-03 09:00")
     shown(client)
-    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "missed", True)]}
+    assert recorded(config) == {"2026-12-02": [("08:00", "Morning pills", "unknown", True)]}
 
 
 def test_the_record_goes_on_after_a_restart_of_the_server(config, clock, client, add_in_the_morning):

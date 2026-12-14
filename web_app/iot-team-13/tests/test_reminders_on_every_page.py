@@ -238,4 +238,4 @@ def test_a_page_catches_up_by_itself_when_the_server_is_back(laptop, server):
 
     expect(laptop.locator("#device-status")).not_to_have_attribute("data-state", "no-server", timeout=15000)
     expect(laptop.locator(TODAY)).to_have_count(1)
-    expect(laptop.locator(TODAY)).to_have_attribute("data-status", "missed")     # lunch at 13:00 has passed
+    expect(laptop.locator(TODAY)).to_have_attribute("data-status", "unknown")     # lunch at 13:00 has passed

@@ -5,6 +5,7 @@ it again the way a person would.
 
     python3 tests/serve_with_temporary_data.py PORT PATH_OF_SAVED_LAYOUT
             [--take-over-seconds SECONDS] [--app-path PATH] [--device-time-file PATH]
+            [--device-heartbeat-seconds SECONDS]
 
 The draft and the reminders are kept next to the saved layout, so they are in the test's
 folder too.
@@ -15,6 +16,9 @@ than its usual one ("" for the top of the address), for the tests that check tha
 work wherever the app is served. --device-time-file names a file that holds the moment it is
 where the device is, for example "2026-12-02 12:15"; the server reads it every time it needs
 the time, so a test moves the clock by writing the file. Without it the clock is real.
+--device-heartbeat-seconds shortens the interval of the device's heartbeat, and with it the
+time after which a silent device is shown as offline (two intervals and a half, as in the
+real settings), for the tests that wait for that.
 """
 import argparse
 import sys
@@ -37,6 +41,7 @@ def main() -> None:
     parser.add_argument("--take-over-seconds", type=float)
     parser.add_argument("--app-path")
     parser.add_argument("--device-time-file", type=Path)
+    parser.add_argument("--device-heartbeat-seconds", type=float)
     asked = parser.parse_args()
 
     config = replace(ServerConfig(), host="127.0.0.1", port=asked.port, saved_layout_path=asked.saved_layout_path)
@@ -44,6 +49,12 @@ def main() -> None:
         config = replace(config, take_over_seconds=asked.take_over_seconds)
     if asked.app_path is not None:
         config = replace(config, app_path=asked.app_path)
+    if asked.device_heartbeat_seconds is not None:
+        real = ServerConfig()
+        config = replace(
+            config, device_heartbeat_seconds=asked.device_heartbeat_seconds,
+            device_gone_after_seconds=asked.device_heartbeat_seconds * real.device_gone_after_seconds / real.device_heartbeat_seconds,
+        )
 
     clock = None   # the real one
     if asked.device_time_file is not None:
