@@ -22,6 +22,8 @@ from .server_time import newest_stamp
 
 # Up to when the device has the reminders. Not set: the device has never said.
 DEVICE_HAS_UP_TO = "device_has_reminders_up_to"
+# The revision of the layout the device has. Not set: the device has never said.
+DEVICE_HAS_LAYOUT_REVISION = "device_has_layout_revision"
 
 
 class DeviceSync:
@@ -50,6 +52,30 @@ class DeviceSync:
             # has nothing left to do.
             connection.execute("DELETE FROM reminders WHERE deleted = 1 AND last_modified <= ?", (up_to,))
             return up_to
+
+    def device_repeats_what_it_has(self, up_to: str) -> Optional[str]:
+        """The device says up to when it has the reminders, as it does in every heartbeat.
+        Most of the time that is what the server knew already: then nothing is written, and
+        the answer is None. If it is news, it is kept, and the answer is the time kept."""
+        with self._database.reading() as connection:
+            already_known = read_fact(connection, DEVICE_HAS_UP_TO)
+            would_be_kept = min(up_to, newest_stamp(connection))
+        if would_be_kept == already_known:
+            return None
+        return self.device_says_it_has(up_to)
+
+    def device_has_layout_revision(self) -> Optional[int]:
+        """The revision of the layout the device has. None if it has never said."""
+        with self._database.reading() as connection:
+            revision = read_fact(connection, DEVICE_HAS_LAYOUT_REVISION)
+        return None if revision is None else int(revision)
+
+    def device_says_it_has_layout(self, revision: int) -> None:
+        """The device has the layout of this revision. Written only when it is news."""
+        if revision == self.device_has_layout_revision():
+            return
+        with self._database.changing() as connection:
+            write_fact(connection, DEVICE_HAS_LAYOUT_REVISION, str(revision))
 
     def waiting(self) -> dict:
         """What the device does not have yet:

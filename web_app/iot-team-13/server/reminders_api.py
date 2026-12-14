@@ -11,7 +11,8 @@ What a page shows, from GET /api/reminders:
 
     revision              one higher after every change
     date, time            the day and the minute it is now, on the device's clock
-    today                 today's items, earliest first, each "waiting" or "missed"
+    today                 today's items, earliest first, each with what became of it
+                          ("status": todays_items.py lists them; "snoozed" also says "until")
     other_days            the reminders that are due on other days, the soonest first
     reminders             every reminder, as it was written (for the form that changes one)
     complete_up_to        up to when this list is complete, in the server's time. The device
@@ -40,6 +41,7 @@ from flask import Blueprint, jsonify, request
 
 from .day_closing import DayClosing
 from .device_sync import DeviceSync
+from .item_reports_store import ItemReportsStore
 from .live_updates import LiveUpdates
 from .reminder_catalog import ReminderCatalog
 from .reminder_store import ReminderStore, as_the_admin_wrote_it
@@ -48,7 +50,8 @@ from .todays_items import is_due_on, reminders_of_other_days, seconds_until_some
 
 
 def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, day_closing: DayClosing,
-                         device_sync: DeviceSync, live_updates: LiveUpdates, clock: Callable[[], datetime]) -> Blueprint:
+                         device_sync: DeviceSync, live_updates: LiveUpdates, reports: ItemReportsStore,
+                         clock: Callable[[], datetime]) -> Blueprint:
     """clock: the date and the time of day it is now where the device is."""
     reminders_api = Blueprint("reminders_api", __name__)
 
@@ -97,7 +100,7 @@ def create_reminders_api(store: ReminderStore, catalog: ReminderCatalog, day_clo
     def read_reminders():
         now = clock()
         reminders = store.all()
-        items = todays_items(reminders, now, store.hidden_ids(now.date()))
+        items = todays_items(reminders, now, store.hidden_ids(now.date()), reports.of_day(now.date()))
         return jsonify({
             "revision": store.revision(),
             "date": now.date().isoformat(),

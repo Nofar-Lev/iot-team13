@@ -41,6 +41,18 @@ class ServerConfig:
     # over, in seconds. No answer in that time counts as approval.
     take_over_seconds: float = 20.0
 
+    # How often the device sends its heartbeat, in seconds. The device does not have this
+    # number built in: every answer to a heartbeat says when to send the next one
+    # (device_api.py), so changing it here is enough.
+    device_heartbeat_seconds: float = 2.0
+
+    # How long after its last heartbeat the device is shown as offline, in seconds. It is a
+    # number of its own, not a count of intervals: a device that manages a heartbeat only
+    # every 3 seconds must not look gone while it is working. With the interval above it
+    # forgives two heartbeats that were lost on the way. A shorter time shows an unplugged
+    # device sooner, and blinks "offline" when one heartbeat is slow.
+    device_gone_after_seconds: float = 5.0
+
     # The time zone the device is in. "Today", midnight, and whether a reminder's time has
     # passed are all told on this clock (local_time.py), whatever clock the server's machine keeps.
     device_time_zone: str = "Asia/Jerusalem"

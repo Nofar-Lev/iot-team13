@@ -12,10 +12,13 @@ from .day_closing import DayClosing
 from .draft_store import DraftStore
 from .editing_api import create_editing_api
 from .events_api import create_events_api
+from .item_reports_store import ItemReportsStore
 from .layout_api import create_layout_api
 from .layout_store import LayoutStore
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
+from .device_api import create_device_api
+from .device_heartbeats import DeviceHeartbeats
 from .device_sync import DeviceSync
 from .device_sync_api import create_device_sync_api
 from .local_time import Clock, device_clock, real_clock
@@ -26,6 +29,7 @@ from .reminder_catalog import ReminderCatalog
 from .reminder_store import ReminderStore
 from .reminder_validation import problems_of_reminder
 from .reminders_api import create_reminders_api
+from .timers import RealTimers
 from .widget_catalog import WidgetCatalog
 
 # A layout is a few kilobytes. Anything much larger is not a layout.
@@ -63,10 +67,12 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         clock=clock,
         device_time_zone=config.device_time_zone,
     )
-    day_closing = DayClosing(reminders, PastDaysStore(database))
+    item_reports = ItemReportsStore(database)
+    day_closing = DayClosing(reminders, PastDaysStore(database), item_reports)
     device_sync = DeviceSync(database)
 
     live_updates = LiveUpdates()
+    device_heartbeats = DeviceHeartbeats(live_updates, RealTimers(), config.device_gone_after_seconds)
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
 
     # Everything the app serves is under one path (config.app_path). The parts below know
@@ -80,10 +86,15 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         create_layout_api(store),
         create_editing_api(editors),
         create_reminders_api(
-            reminders, reminder_catalog, day_closing, device_sync, live_updates,
+            reminders, reminder_catalog, day_closing, device_sync, live_updates, item_reports,
             clock=device_clock(clock, config.device_time_zone),
         ),
         create_device_sync_api(device_sync, live_updates),
+        create_device_api(
+            store, catalog, reminders, day_closing, device_sync, device_heartbeats, live_updates,
+            item_reports, clock=clock, device_time_zone=config.device_time_zone,
+            heartbeat_seconds=config.device_heartbeat_seconds,
+        ),
         create_events_api(store, live_updates, editors, config.heartbeat_seconds),
     ):
         app.register_blueprint(part, url_prefix=app_path or None)
