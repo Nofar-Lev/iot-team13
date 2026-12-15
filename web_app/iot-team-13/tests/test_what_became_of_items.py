@@ -153,7 +153,12 @@ def test_a_reminder_still_to_come_keeps_the_ordinary_mark(open_page, server):
     mark = evening.locator(".reminder__device-mark")
     expect(mark).to_be_visible()
     expect(mark).to_have_attribute("title", "The device does not have this yet")   # there is still time
-    assert colour_of(mark) != colour_of(home.locator(TODAY).first.locator(TOO_LATE_MARK))
+    # Grey, so that the dark red one is told apart at a glance: its three parts are close to
+    # each other, and the red one's are far apart.
+    red, green, blue = colour_of(mark)
+    assert max(red, green, blue) - min(red, green, blue) < 40, (red, green, blue)
+    too_late = colour_of(home.locator(TODAY).first.locator(TOO_LATE_MARK))
+    assert max(too_late) - min(too_late) > 90, too_late
 
 
 def test_once_the_device_has_the_reminder_it_is_the_device_that_says_what_became_of_it(open_page, server):
