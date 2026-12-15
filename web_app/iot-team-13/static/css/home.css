@@ -307,7 +307,7 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  color: #c98a12;
+  color: #8a90a2;   /* grey: it is only waiting. The dark red one below is the one that asks to be noticed */
 }
 
 [data-says-what-the-device-lacks] .reminder__device-mark {
