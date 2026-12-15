@@ -157,6 +157,20 @@ def test_the_pace_of_the_heartbeat_is_the_servers(document):
     assert f'"ask_again_in_seconds": {every}' in document
 
 
+def test_the_document_of_reasons_gives_the_same_pace():
+    """Documentation/web_app_design_decisions/talking_to_the_device.md says why the device
+    talks to the server the way it does, and names the same numbers."""
+    reasons = (REPOSITORY / "Documentation" / "web_app_design_decisions" / "talking_to_the_device.md").read_text(encoding="utf-8")
+    settings = ServerConfig()
+    every = seconds_as_a_number(settings.device_heartbeat_seconds)
+    gone_after = seconds_as_a_number(settings.device_gone_after_seconds)
+    assert f"a heartbeat every {every} seconds" in reasons
+    assert f"within {every} seconds" in reasons and f"within {2 * every} seconds" in reasons
+    assert f"offline after\n{gone_after} seconds" in reasons or f"offline after {gone_after} seconds" in reasons
+    assert f"Why {every} seconds, and offline after {gone_after}" in reasons
+    assert "MQTT" in reasons and "server_api_for_the_device.md" in reasons
+
+
 def test_what_can_be_reported_and_its_limits_are_the_servers(document):
     table = [line for line in document.splitlines() if re.match(r'\| `"[a-z]+"` \| ', line)]
     assert [re.match(r'\| `"([a-z]+)"`', line).group(1) for line in table] == ["rang", "snoozed", "done", "missed"]

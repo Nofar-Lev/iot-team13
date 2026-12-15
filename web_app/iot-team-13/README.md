@@ -6,7 +6,9 @@ The working pieces are the **home page**, the **display editor** and the **remin
 the editor the user decides what the device shows by putting widgets onto a picture of its
 screen, and the device redraws when they save. On the home page the user adds reminders, sees
 them, changes them and removes them, and the device shows today's. The app works in a desktop
-browser and on a phone. There is no hardware yet, so a web page plays the part of the device.
+browser and on a phone. The server also has the addresses that the real device, the ESP32,
+calls. The device's own program is not written yet, so a web page plays the part of the
+device.
 
 The editor can be open in several places, and only one of them is in use at a time. Unsaved
 work is kept on the server as a draft, so a closed tab or a lost connection does not lose it.
@@ -35,7 +37,9 @@ What is real and what is not:
   settings are real: the city, the stock symbol and the units that the user picks are saved
   and shown. The same file holds example reminders, which only the small pictures of the
   reminders widget in the editors' lists of widgets show.
-- **Not built:** nothing rings yet, and a reminder cannot be answered (Done, snooze).
+- **The device's side:** a reminder rings on the device, and Done is pressed there. The web
+  app does not ring: it shows what the device reports (see "Reminders" below). The server's
+  side of that is built; the ESP32's program is not written yet.
 
 ### The editor on a phone
 
@@ -91,8 +95,10 @@ The reasons for what follows, with screenshots, are in
 
 A **reminder** is the rule the user writes: a text, a time, when it repeats (once on a date,
 every day, or on chosen days of the week), and an icon. **Today's item** is one time a rule
-comes due, with what became of it. Until something rings, an item is still to come, or its
-time has passed and it counts as missed.
+comes due, with what became of it. Only the device knows that, and it reports it. An item
+says nothing while its time has not come; **Unknown**, in grey, when its time has passed and
+the device has not said what happened; and **Ringing**, **Snoozed until 10:45**, **Done** or
+**Missed** when the device reported so. The server never decides "missed" by the clock.
 
 The home page's card has two parts: **Today**, and, folded shut, **On other days** (every
 reminder that repeats, and one-time reminders for a later date).
@@ -101,7 +107,7 @@ reminder that repeats, and one-time reminders for a later date).
 |---|---|
 | Add a reminder | **Add**, in the card's header. A long list has a second button under it |
 | Change a reminder | Press its line, in either part |
-| Clear a passed item from today | Its X. Nothing is asked |
+| Clear from today an item that is over (done, missed, or unknown) | Its X. Nothing is asked |
 | Remove a one-time reminder | Its X. Nothing is asked |
 | Remove a reminder that repeats | Its X. In Today it asks: **Only today**, or **Remove completely**. Under On other days it asks: **Delete** |
 | Leave the form without saving | **Cancel**, or the Escape key. A click beside the form does nothing |
@@ -114,20 +120,47 @@ reminder that repeats, and one-time reminders for a later date).
   device page at once.
 - **The day is the device's day.** "Today" and midnight are told in the device's time zone
   (`device_time_zone` in `server/config.py`), whatever clock the server's machine or the
-  browser keeps. An item turns to "Missed", and the list starts fresh at midnight, by itself.
+  browser keeps. An item's time passes, and the list starts fresh at midnight, by itself.
 - **Past days are remembered.** When a day has ended, the server writes down every item that
-  was due and what became of it. Nothing shows this record yet.
+  was due and how it ended: done, missed, or unknown. A report that arrives later, from a
+  device that had no internet, corrects the record. Nothing shows this record yet.
 - **The display's widget** shows today's items in five rows. On a day with more, the ones
   still to come get the rows.
 - **The card says what the device does not have yet.** The device keeps its own copy of the
   reminders, to ring with no internet. While it is away, a line counts what is waiting for it
   ("2 changes waiting for the device to reconnect"), each reminder it lacks carries a small
-  mark, and saving says what that means ("Removed. The device still has it until it
-  reconnects."). It all clears by itself when the device is back. The device page plays the
-  device here too: close it, change something, and open it again.
+  grey mark, and saving says what that means ("Removed. The device still has it until it
+  reconnects."). A reminder whose time passed before the device ever got it carries the same
+  mark in dark red: it is too late to tell the device. It all clears by itself when the
+  device is back. The device page plays the device here too: close it, change something, and
+  open it again.
+- **The device page reports as well.** It plays a device that nobody touches: it does not
+  ring and has no Done. So of a reminder whose time has passed it reports "missed". With it
+  open, a past item says "Missed"; with no device at all, the item's line shows the dark red
+  mark, or "Unknown" if a device once had it.
 
 To see it, open the home page in one window and `/device` in another (the reminders widget is
 on the display's second screen), and add a reminder.
+
+### The real device
+
+The ESP32 does not open pages. It calls a few addresses of its own, under `api/device/`:
+a **heartbeat** every 2 seconds ("I am here, and this is what I have"), whose answer says the
+time and whether the layout or the reminders changed; the layout; the reminders; and its
+**reports** of what became of each reminder. While heartbeats keep coming the home page says
+"Device online"; after 5 seconds without one, "Device offline".
+
+Everything the device's programmers need is in `Documentation/server_api_for_the_device.md`:
+every address, what is sent, what comes back, and what each field means. A test compares
+every example in that document with what the server really answers. The reasons are in
+`Documentation/web_app_design_decisions/talking_to_the_device.md`.
+
+To try it without a board, send one heartbeat by hand while the home page is open; it says
+"Device online" for 5 seconds:
+
+```
+curl -X POST http://localhost:<port>/iot-team-13/api/device/heartbeat
+```
 
 ## Run it
 
@@ -231,9 +264,17 @@ to go back to no reminders.
   is what the device will trust.
 - **The live channel** (`/api/events`) is one connection that a page keeps open. The server
   pushes news down it: "a layout was saved", "the device went online or offline", "the
-  reminders changed". Nothing polls. To the server, an editor is its live channel: it is given its id when the channel
+  reminders changed". No page polls. (The real device does: see the next point.) To the server, an editor is its live channel: it is given its id when the channel
   opens, and is gone when it closes. That is how the server knows whether the other editor is
   still there, and why a reloaded editor counts as a new one.
+- **The real device only asks** (`server/device_api.py`). It sends a heartbeat every 2
+  seconds, and fetches what the answer shows to be new. No connection to it stays open, and
+  the server never calls it. The heartbeat is also how the server knows that the device is
+  there (`server/device_heartbeats.py`): silence for 5 seconds means it is gone. Both numbers
+  are settings (`server/config.py`), and the device learns the pace from every answer.
+- **What became of an item is what the device reported last** (`server/item_reports_store.py`,
+  `server/todays_items.py`). Every report is kept as it came. With no report, an item whose
+  time has passed is "unknown": the server does not guess.
 - **A reminder is a rule, and today's items are worked out from the rules**
   (`server/todays_items.py`). That file reads no clock and no file: the day, the moment and
   the reminders are handed to it. The clock is the device's (`server/local_time.py`), set by
@@ -242,14 +283,15 @@ to go back to no reminders.
   problems by field. The form shows the server's answer next to its fields, so there is one
   set of rules.
 - **The reminders and the record of past days are in a database, SQLite**
-  (`server/database.py`): one file, next to the saved layout, with four tables. A change is
+  (`server/database.py`): one file, next to the saved layout, with five tables. A change is
   saved whole or not at all, and nothing is held in memory between two requests. The layout
   is one document and stays a file.
 - **A day is closed when it has ended** (`server/day_closing.py`): the first time anyone asks
   about reminders after midnight, before that request is answered, the day is written down.
 - **The device says what it has** (`server/device_sync.py`). Every reminder carries the time
   it was last modified; the list of reminders goes out with the time up to which it is
-  complete; and the device says that time back when it has taken the list in. What the device
+  complete; and the device says that time back, in its next heartbeat, when it has taken the
+  list in. What the device
   lacks is then every reminder modified after it. A removed reminder is only marked as
   deleted until the device has heard of it, so that it still has a time to be found by.
 - **Two kinds of time** (`server/local_time.py`, `server/server_time.py`). A reminder's time,
@@ -305,7 +347,17 @@ channel:
 | `PUT /api/reminders/<id>` | Change a reminder |
 | `DELETE /api/reminders/<id>` | Remove a reminder for good |
 | `POST /api/reminders/<id>/hide-today` | Take its item out of today's list. The reminder stays |
-| `POST /api/device/reminders-received` | The device says up to when it has the reminders: the `complete_up_to` that came with the list it took in. The pages hear of it on the live channel |
+
+The addresses the real device calls. `Documentation/server_api_for_the_device.md` describes
+them in full:
+
+| Address | What it does |
+|---|---|
+| `POST /api/device/heartbeat` | "I am here, and this is what I have." The answer: the time on the device's clock, the layout's revision, up to when the reminders are complete, and how long to wait before the next heartbeat |
+| `GET /api/device/layout` | The saved layout, with the address of each screen's background picture |
+| `GET /api/device/reminders` | Every reminder, as a rule, and what was cleared from today. The device works out what is due |
+| `POST /api/device/reports` | What became of items: it rang, it was snoozed, Done was pressed, nobody answered. The answer names the reports it received and the ones it refused |
+| `POST /api/device/reminders-received` | The older way of saying up to when the device has the reminders, which the device page still uses. The real device says it in its heartbeat |
 
 The addresses an editor calls. Each request carries the editor's id, and one that the rules do
 not allow is answered with status 409 and a `reason`:
@@ -339,7 +391,7 @@ not allow is answered with status 409 and a `reason`:
 | `static/js/editing/` | What the two editors share: the rules of editing a layout, the form of a widget's settings, the small pictures of widgets, and one editor at a time (the editing session, the sender that keeps the draft up to date, the messages, Save and Discard, and leaving with unsaved changes) |
 | `static/js/editor/` | The desktop editor: the widget list, dragging, screens, backgrounds, the Save and Discard buttons |
 | `static/js/editor_phone/` | The phone editor, one file per part. `phone_editor_main.js` lists them all: the start screen and full screen, the preview and what a touch on it means (tap, swipe, press and hold), carrying a widget, moving between screens, the panel and its screens |
-| `static/js/device/` | The device page: connection icon, switching screens, full screen, and saying which reminders it has |
+| `static/js/device/` | The device page: connection icon, switching screens, full screen, saying which reminders it has, and reporting what was missed |
 | `static/js/home/` | The home page: the device card and the sample section. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, the line that says what the device lacks, the words after a change, and the requests to the server |
 | `static/backgrounds/` | The six background pictures, 480x320 |
 | `static/fonts/` | The display's font, Outfit, with its licence (SIL Open Font License) |
@@ -356,12 +408,16 @@ py -m pip install pytest
 py -m pytest
 ```
 
-That runs three kinds of test, and takes about seven minutes with all of them:
+That runs three kinds of test, and takes about eleven minutes with all of them:
 
 - **The server's tests.** Always run. They include the check that no address in a page, a
   script or a style starts with a slash. The rules of one editor at a time are tried with a clock
   that the tests move, so nothing waits for the 20-second timer. The reminders are tried the
-  same way: the tests set the device's clock, so midnight comes when they say.
+  same way: the tests set the device's clock, so midnight comes when they say. A **pretend
+  device** (`tests/pretend_device.py`), a small program that is not a browser, plays the real
+  device against the running server: it takes the layout and the reminders, says what it has,
+  reports, loses the server and comes back. And the document for the device's programmers is
+  checked against the server, example by example.
 - **The pages' logic tests** (`js_tests/`). They need Node.js and are skipped without it.
   They can also be run alone, from this folder: `node --test`. (With nothing after it, Node
   finds the test files by itself. Given the folder's name, some versions of Node fail.)
@@ -393,8 +449,9 @@ py tools/take_screenshots.py
 It starts the server by itself, on this computer only and with data of its own, opens the
 pages in a browser without a window as a laptop and as a phone, plays the situations the
 pictures need (a second editor opening, a take-over timer running out, a lost server, a day
-with reminders on it), and saves the pictures into the folder of the document they belong to.
-It needs Playwright, like the browser tests, and takes about two minutes.
+with reminders on it, a device that is away and comes back), and saves the pictures into the
+folder of the document they belong to. It needs Playwright, like the browser tests, and takes
+about three minutes.
 
 Run it again when something in the pictures changes its look, and look at the new pictures
 before keeping them. Every page, and the server's device clock, is told that it is the same

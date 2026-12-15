@@ -28,6 +28,18 @@ from .reminders import ADD, TODAYS_LINES, bring_the_card_to_the_top, choose_time
 
 PICTURES_FOLDER = "docs/device-sync-mockups"
 
+# The name each picture is saved under. A set that plays the same story for another document
+# (reminders_and_the_device.py) hands in names of its own, and leaves out the pictures it
+# does not need.
+PICTURE_NAMES = {
+    "laptop, just saved": "laptop-2-saved-while-the-device-is-offline",
+    "phone, just saved": "phone-2-saved-while-the-device-is-offline",
+    "laptop, changes waiting": "laptop-1-changes-waiting",
+    "phone, changes waiting": "phone-1-changes-waiting",
+    "laptop, the device is back": "laptop-3-the-device-has-everything",
+    "phone, the device is back": "phone-3-the-device-has-everything",
+}
+
 TODAY = "2026-03-10"
 EARLY_THAT_MORNING = "2026-03-10 07:00"
 WHILE_THE_DEVICE_IS_AWAY = "2026-03-10 09:50"
@@ -53,6 +65,12 @@ DEVICE_LINE = "#reminders-device-line"
 TOAST = ".toast--showing"
 
 
+def shot(studio, names: dict, page, which: str, **how) -> None:
+    """Take the picture called `which`, unless this set does not want it."""
+    if which in names:
+        studio.shot(page, names[which], **how)
+
+
 def the_morning(studio) -> tuple[PretendDevice, dict[str, str]]:
     """The reminders are added, the device takes them, and one of them is done. Then the
     device loses its connection. Returns the device, and each reminder's id by its text."""
@@ -72,7 +90,7 @@ def the_morning(studio) -> tuple[PretendDevice, dict[str, str]]:
     return device, ids
 
 
-def saved_while_the_device_is_away(studio, laptop, phone) -> None:
+def saved_while_the_device_is_away(studio, names, laptop, phone) -> None:
     """A reminder is added on the laptop: the words at the moment of saving say what that
     means for the device. Then it is opened and saved on the phone, which says the same."""
     laptop.wait_for_selector(DEVICE_OFFLINE, timeout=15_000)
@@ -84,29 +102,29 @@ def saved_while_the_device_is_away(studio, laptop, phone) -> None:
     laptop.click("#dialog [data-action=save]")
     laptop.wait_for_selector(f"{DEVICE_LINE}:has-text('2 changes')")
     laptop.wait_for_selector(TOAST)
-    studio.shot(laptop, "laptop-2-saved-while-the-device-is-offline", whole_page=True)
+    shot(studio, names, laptop, "laptop, just saved", whole_page=True)
 
     phone.wait_for_selector(f"{TODAYS_LINES}:has-text('Afternoon tea')")
     bring_the_card_to_the_top(phone)
     phone.locator(TODAYS_LINES, has_text="Afternoon tea").locator(".reminder__open").click()
     phone.click("#dialog [data-action=save]")
     phone.wait_for_selector(TOAST)
-    studio.shot(phone, "phone-2-saved-while-the-device-is-offline")
+    shot(studio, names, phone, "phone, just saved")
 
 
-def changes_are_waiting(studio, laptop, phone) -> None:
+def changes_are_waiting(studio, names, laptop, phone) -> None:
     """The card while the device is away: the line counts what is waiting, the reminder that
     can still reach the device in time has a grey mark, and the one whose time passed before
     the device got it has a dark red one. Nobody knows what became of what was due meanwhile."""
     for page in (laptop, phone):
         page.wait_for_selector(TOAST, state="detached", timeout=10_000)
         page.wait_for_selector(f"{DEVICE_LINE}:has-text('2 changes')")
-    studio.shot(laptop, "laptop-1-changes-waiting", whole_page=True)
+    shot(studio, names, laptop, "laptop, changes waiting", whole_page=True)
     bring_the_card_to_the_top(phone)
-    studio.shot(phone, "phone-1-changes-waiting")
+    shot(studio, names, phone, "phone, changes waiting")
 
 
-def the_device_is_back(studio, device, ids, laptop, phone) -> None:
+def the_device_is_back(studio, names, device, ids, laptop, phone) -> None:
     """The device has a connection again. It takes everything, and reports what happened
     while it was away: the marks and the line go, and every item says what became of it."""
     device.note(ids["Call the clinic"], "missed", f"{TODAY}T09:35:00")
@@ -123,15 +141,19 @@ def the_device_is_back(studio, device, ids, laptop, phone) -> None:
         for page in (laptop, phone):
             page.wait_for_selector(f"{TODAYS_LINES}:has-text('Vitamins') .reminder__state:has-text('Missed')")
             page.wait_for_selector(f"{TODAYS_LINES}:has-text('A short walk') .reminder__state:has-text('Ringing')")
-        studio.shot(laptop, "laptop-3-the-device-has-everything", whole_page=True)
+        shot(studio, names, laptop, "laptop, the device is back", whole_page=True)
         bring_the_card_to_the_top(phone)
-        studio.shot(phone, "phone-3-the-device-has-everything")
+        shot(studio, names, phone, "phone, the device is back")
+
+
+def play(studio, names: dict) -> None:
+    """Play every scene, in order, saving the pictures that `names` asks for."""
+    device, ids = the_morning(studio)
+    laptop, phone = open_home(studio, "laptop"), open_home(studio, "phone")
+    saved_while_the_device_is_away(studio, names, laptop, phone)
+    changes_are_waiting(studio, names, laptop, phone)
+    the_device_is_back(studio, names, device, ids, laptop, phone)
 
 
 def take(studio) -> None:
-    """Play every scene, in order."""
-    device, ids = the_morning(studio)
-    laptop, phone = open_home(studio, "laptop"), open_home(studio, "phone")
-    saved_while_the_device_is_away(studio, laptop, phone)
-    changes_are_waiting(studio, laptop, phone)
-    the_device_is_back(studio, device, ids, laptop, phone)
+    play(studio, PICTURE_NAMES)

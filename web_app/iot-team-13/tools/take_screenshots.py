@@ -31,13 +31,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from screenshots import one_editor_at_a_time, reminders, what_the_device_has  # noqa: E402
+from screenshots import (  # noqa: E402
+    one_editor_at_a_time, reminders, reminders_and_the_device, reminders_mockups, what_the_device_has,
+)
 from screenshots.studio import Studio  # noqa: E402
 
 # Every set of screenshots, by the name it is asked for.
 SETS = {
     "one_editor_at_a_time": one_editor_at_a_time,
     "reminders": reminders,
+    "reminders_and_the_device": reminders_and_the_device,
+    "reminders_mockups": reminders_mockups,
     "what_the_device_has": what_the_device_has,
 }
 
