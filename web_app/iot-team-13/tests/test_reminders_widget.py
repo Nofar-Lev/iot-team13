@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect  # noqa: E402
 
-from browser_fixtures import COMMON_PHONE, sideways  # noqa: E402
+from browser_fixtures import COMMON_PHONE, eventually, sideways  # noqa: E402
 from reminder_helpers import add_the_reminders_of_the_mockups, evening_pills, lines_of, tea  # noqa: E402
 
 pytestmark = pytest.mark.device_time("2026-12-02 12:15")
@@ -50,16 +50,18 @@ def test_the_device_shows_todays_real_items_with_what_became_of_them(open_page, 
     device = open_device(open_page)
 
     assert rows(device) == THE_MOCKUPS_TODAY
-    assert statuses(device) == ["unknown", "unknown", "waiting", "waiting", "waiting"]
+    # The page plays a device that nobody touches: what has passed, it reports as missed.
+    eventually(lambda: statuses(device) == ["missed", "missed", "waiting", "waiting", "waiting"])
     expect(device.locator(f"{WIDGET} .reminders__title")).to_have_text("Today")
     expect(device.locator(f"{WIDGET} .reminders__count")).to_have_text("3 to come")
 
 
-def test_a_row_shows_the_unknown_mark_or_the_picture_of_its_reminder(open_page, server):
+def test_a_row_shows_the_mark_of_what_became_of_it_or_the_picture_of_its_reminder(open_page, server):
     add_the_reminders_of_the_mockups(server)
     device = open_device(open_page)
+    eventually(lambda: statuses(device)[:2] == ["missed", "missed"])
     pictures = device.locator(ROWS).evaluate_all("rows => rows.map(row => row.dataset.picture)")
-    assert pictures == ["reminder_unknown", "reminder_unknown", "reminder_icon_meal", "reminder_icon_water", "reminder_icon_pill"]
+    assert pictures == ["reminder_missed", "reminder_missed", "reminder_icon_meal", "reminder_icon_water", "reminder_icon_pill"]
     for drawing in device.locator(f"{ROWS} .icon svg").all():
         assert drawing.bounding_box()["width"] > 5
 
@@ -110,7 +112,7 @@ def test_the_widget_does_not_wait_for_the_clocks_next_tick(open_page, server):
     assert rows(device) == ["21:00 Evening pills"]
 
 
-def test_an_item_turns_to_unknown_on_the_device_when_its_time_has_passed(open_page, server):
+def test_an_item_turns_to_missed_on_the_device_page_when_its_time_has_passed(open_page, server):
     add_the_reminders_of_the_mockups(server)
     device = open_device(open_page)
     assert statuses(device)[2] == "waiting"          # lunch, at 13:00
@@ -118,7 +120,7 @@ def test_an_item_turns_to_unknown_on_the_device_when_its_time_has_passed(open_pa
     server.set_device_time("2026-12-02 13:01")
     device.evaluate("document.dispatchEvent(new Event('visibilitychange'))")      # the page is looked at again
     expect(device.locator(f"{WIDGET} .reminders__count")).to_have_text("2 to come")
-    assert statuses(device) == ["unknown", "unknown", "unknown", "waiting", "waiting"]
+    eventually(lambda: statuses(device) == ["missed", "missed", "missed", "waiting", "waiting"])
 
 
 def test_on_a_day_with_more_items_than_rows_the_ones_to_come_are_shown(open_page, server):

@@ -560,8 +560,8 @@ def test_changing_the_time_moves_todays_item_at_once(open_page, server):
 
     expect(home.locator(".toast")).to_have_text("Saved. The device will get it when it reconnects.")
     assert lines(home, TODAY) == [
-        "08:00 Morning pills Unknown",
-        "10:30 Call the clinic Unknown",
+        "08:00 Morning pills",
+        "10:30 Call the clinic",
         "17:00 Water the plants",
         "18:30 Lunch",
         "21:00 Evening pills",
@@ -583,7 +583,7 @@ def test_a_time_changed_to_one_that_has_passed_today_leaves_today_and_starts_tom
 
     server.set_device_time("2026-12-03 12:30")
     home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")       # the page is looked at again
-    expect(home.locator(TODAY, has_text="Lunch")).to_contain_text("Unknown")
+    expect(home.locator(TODAY, has_text="Lunch")).to_have_attribute("data-status", "unknown")
 
 
 def test_a_reminder_added_for_an_hour_that_has_passed_today_starts_tomorrow(open_page, server):
@@ -651,7 +651,7 @@ def test_the_text_of_a_one_time_reminder_whose_time_passed_can_be_corrected(open
     save(home)
 
     expect(home.locator("#dialog")).to_be_hidden()
-    assert "10:30 Call the dentist Unknown" in lines(home, TODAY)
+    assert "10:30 Call the dentist" in lines(home, TODAY)
 
 
 def test_a_one_time_reminder_whose_time_passed_cannot_be_moved_to_another_passed_time(open_page, server):

@@ -581,3 +581,26 @@ def test_an_item_that_rang_before_its_reminder_was_removed_is_kept_for_the_recor
     clock.set("2026-12-03 00:00:05")
     client.get("/api/reminders")
     assert recorded_days(config) == {"2026-12-02": [("Evening pills", "unknown")]}
+
+
+# ---- A device that forgets to say that it sends JSON ---------------------------------------------------
+
+def test_a_heartbeat_without_the_content_type_header_is_read_all_the_same(client):
+    add(client, evening_pills())
+    up_to = client.get("/api/device/reminders").get_json()["complete_up_to"]
+    answer = client.post("/api/device/heartbeat", data='{"has": {"reminders_up_to": "%s"}}' % up_to)   # no header
+    assert answer.status_code == 200
+    assert what_the_pages_see_of_the_device(client)["has_up_to"] == up_to
+
+
+def test_reports_without_the_content_type_header_are_read_all_the_same(client, pills):
+    said = '{"reports": [{"id": "a1", "reminder_id": "%s", "date": "2026-12-02", "what": "done", "at": "2026-12-02T08:00:30"}]}' % pills["id"]
+    answer = client.post("/api/device/reports", data=said, content_type="text/plain")
+    assert answer.status_code == 200 and answer.get_json() == {"received": ["a1"], "refused": []}
+    assert today(client) == [("08:00", "Morning pills", "done")]
+
+
+def test_something_that_is_not_json_is_still_refused_whatever_it_calls_itself(client):
+    for content_type in (None, "text/plain", "application/json"):
+        assert client.post("/api/device/heartbeat", data="has=1", content_type=content_type).status_code == 400
+        assert client.post("/api/device/reports", data="has=1", content_type=content_type).status_code == 400
