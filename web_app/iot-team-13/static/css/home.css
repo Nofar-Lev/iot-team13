@@ -248,7 +248,7 @@
   height: 16px;
 }
 
-/* One line: today's item (picture, time, text, and "Missed" if its time has passed), or a
+/* One line: today's item (picture, time, text, and what became of it), or a
    reminder of the other days (picture, text, and when it comes up). */
 .reminder {
   display: flex;
@@ -387,9 +387,24 @@
   font-weight: 500;
 }
 
+/* What became of an item, in the colour of how much it wants attention: grey when nobody
+   knows, green when it is done, amber when it was missed, blue while it is still going on. */
+.reminder--unknown .icon { color: #8a90a2; }
+.reminder--unknown .reminder__text { color: var(--ink-soft); }
+.reminder--unknown .reminder__state { background: #eceef2; color: #5a6072; }
+
+.reminder--done .icon { color: #2f9a5f; }
+.reminder--done .reminder__text { color: var(--ink-soft); }
+.reminder--done .reminder__state { background: #dcf3e5; color: #1f6f43; }
+
 .reminder--missed .icon { color: #d07a12; }
 .reminder--missed .reminder__text { color: var(--ink-soft); }
 .reminder--missed .reminder__state { background: #fdebd2; color: #a35a05; }
+
+.reminder--ringing .icon,
+.reminder--snoozed .icon { color: #2f6fd0; }
+.reminder--ringing .reminder__state,
+.reminder--snoozed .reminder__state { background: #dfeafb; color: #1f4f9c; }
 
 /* The line that folds the other days: an arrow, "On other days", and how many there are. */
 .reminders-fold {

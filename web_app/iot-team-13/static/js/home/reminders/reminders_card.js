@@ -3,7 +3,7 @@
 // the form for that reminder; the small X on a line hides or removes it.
 //
 // The card shows what the server has, as the page's feed has it (common/reminders_feed.js).
-// The feed keeps itself up to date: an item turns to "Missed" and the list starts fresh at
+// The feed keeps itself up to date: an item turns to "Unknown" and the list starts fresh at
 // midnight with nobody touching the page, and a reminder that is added on a phone appears on
 // a laptop's page at once. Nothing is ever "in progress" here that could be lost: every
 // change is saved the moment it is made. A form or a question that is open stays open while

@@ -8,7 +8,7 @@
 // The feed asks the server:
 //   - when it is made;
 //   - when the server's answer stops being true by itself: the server says how long that is
-//     (until the next item's time passes, or the day ends), so an item turns to "missed" and
+//     (until the next item's time passes, or the day ends), so an item turns to "unknown" and
 //     the list starts fresh at midnight with nobody touching the page;
 //   - when the live channel says the reminders changed, or connects again after a break;
 //   - when the live channel says that the device connected or went away, or that the device

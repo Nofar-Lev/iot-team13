@@ -6,6 +6,7 @@
 
 import { el } from "../../common/dom.js";
 import { icon } from "../../common/icons.js";
+import { pictureOfItem, statusWords } from "../../common/item_status.js";
 
 /** The name, in icons.js, of the picture a reminder was given. */
 export const pictureOfReminder = (iconId) => `reminder_icon_${iconId}`;
@@ -47,20 +48,21 @@ function row({ reminderId, text, pictureName, parts, onOpen, onX, isWaitingForDe
 }
 
 /**
- * One of today's items: its picture, its time, its text, and "Missed" if its time has passed.
- * A missed item shows the "missed" mark where its own picture would be.
+ * One of today's items: its picture, its time, its text, and what became of it ("Done",
+ * "Unknown", "Snoozed until 17:10"; common/item_status.js). An item that is not simply still
+ * to come shows the mark of what became of it where its own picture would be.
  * onOpen(reminderId), onX(reminderId): called when the line, or its X, is pressed.
  * isWaitingForDevice: the device does not have this reminder yet, as it is now.
  */
 export function todaysRow(item, { onOpen, onX, isWaitingForDevice }) {
-  const missed = item.status === "missed";
   const parts = [el("span", "reminder__time", item.time), el("span", "reminder__text", item.text)];
-  if (missed) parts.push(el("span", "reminder__state", "Missed"));
+  const words = statusWords(item);
+  if (words) parts.push(el("span", "reminder__state", words));
 
   const line = row({
     reminderId: item.reminder_id,
     text: item.text,
-    pictureName: missed ? "reminder_missed" : pictureOfReminder(item.icon),
+    pictureName: pictureOfItem(item),
     parts,
     onOpen,
     onX,

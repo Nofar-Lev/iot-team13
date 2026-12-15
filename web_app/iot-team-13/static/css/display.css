@@ -339,3 +339,9 @@
 .reminders__row--done .icon { color: #9af5bd; }
 .reminders__row--missed .icon,
 .reminders__row--missed .reminders__time { color: #ffc27a; opacity: 1; }
+/* Nobody knows what became of it: grey. */
+.reminders__row--unknown .reminders__time,
+.reminders__row--unknown .reminders__text,
+.reminders__row--unknown .icon { opacity: 0.55; }
+.reminders__row--ringing .icon,
+.reminders__row--snoozed .icon { color: #9cc4ff; }

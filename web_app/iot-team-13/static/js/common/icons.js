@@ -48,6 +48,21 @@ const ICONS = {
     shapes: `<circle cx="12" cy="12" r="9" ${LINE}/><path d="M12 7.5v5.5" ${LINE}/><circle cx="12" cy="16.5" r="1.2" fill="currentColor"/>`,
   },
   reminder_waiting: { box: 24, shapes: `<circle cx="12" cy="12" r="9" ${LINE}/>` },
+  // Nobody knows what became of it: a question mark.
+  reminder_unknown: {
+    box: 24,
+    shapes: `<circle cx="12" cy="12" r="9" ${LINE}/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9" ${LINE}/><circle cx="12" cy="16.9" r="1.2" fill="currentColor"/>`,
+  },
+  // It is ringing now: a bell with a wave on each side.
+  reminder_ringing: {
+    box: 24,
+    shapes: `<path d="M8 16.5V11a4 4 0 0 1 8 0v5.5l1.5 1.5h-11zM10.5 20.5h3" ${LINE}/><path d="M4.5 8.5a8 8 0 0 0 0 5M19.5 8.5a8 8 0 0 1 0 5" ${LINE}/>`,
+  },
+  // It will ring again: a clock.
+  reminder_snoozed: {
+    box: 24,
+    shapes: `<circle cx="12" cy="12" r="9" ${LINE}/><path d="M12 7v5.2l3.2 2" ${LINE}/>`,
+  },
 
   // --- The pictures a reminder can have. One for every icon of data/reminder_catalog.json,
   //     named "reminder_icon_" and the icon's id there. ---
