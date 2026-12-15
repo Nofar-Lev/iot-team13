@@ -246,6 +246,7 @@ lacks" works the same whichever way the messages are carried.
 | The same report arrives twice | It counts once |
 | Midnight, with no connection | The device works out the new day from the reminders it has. Nothing has to be fetched |
 | The network closes unusual ports | Nothing changes: everything travels as ordinary web traffic |
+| The phone's hotspot blocks the server's name (it answers `0.0.0.0` for it) | No request can leave the device, and it reports that no connection could be opened. The device keeps what it has and goes on. The cure is on the network's side: another hotspot, or the filter switched off |
 
 ## How we know a device can use it
 
@@ -265,8 +266,16 @@ side. What was done:
   reminder whose time has passed it reports "missed", since it has no Done to press. It
   reports at the real device's address, and the server cannot tell it from a real device.
 
-**What has not been done:** running any of it on the real board. The first heartbeat from the
-board is the first real test.
+**On the real board:** the first heartbeat was sent from the board over a phone hotspot and
+answered by the online server, and the web app said "Device online". After it, the board ran
+the heartbeat loop. The rest (the clock, the reminders, the reports, the layout) has not run
+on the board yet.
+
+That first try also found something no test on a laptop could: the request failed until the
+hotspot was changed, because the first phone's network answered `0.0.0.0` for the server's
+name. A phone or its mobile company can filter names this way. The server and the program
+were both right. So the device prints where the network says the server is before its first
+request, and the network to be used at a presentation is tried beforehand.
 
 ## What this does not cover
 

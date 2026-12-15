@@ -8,17 +8,7 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const MINUTES_IN_A_DAY = 24 * 60;
 const twoDigits = (number) => String(number).padStart(2, "0");
-
-/**
- * The time a clock widget shows.
- * "Set by hand" is stored as offset_minutes: how far the clock is from the automatic time.
- */
-export function timeShownByClock(now, clockSettings) {
-  if (clockSettings.time_mode !== "manual") return now;
-  return new Date(now.getTime() + clockSettings.offset_minutes * 60_000);
-}
 
 /** The pieces of a clock face: { time: "9:05", seconds: "07" or null, period: "AM" or null }. */
 export function clockFace(moment, clockSettings) {
@@ -40,22 +30,4 @@ export function dateText(moment, style) {
   const day = moment.getDate();
   if (style === "long") return { weekday, dayAndMonth: `${day} ${month}` };
   return { line: `${weekday.slice(0, 3)} ${day} ${month.slice(0, 3)}` };
-}
-
-/** "14:30", chosen by the user at this moment -> the offset_minutes to store. */
-export function offsetForChosenTime(now, chosenTime) {
-  const [chosenHours, chosenMinutes] = chosenTime.split(":").map(Number);
-  const chosen = chosenHours * 60 + chosenMinutes;
-  const actual = now.getHours() * 60 + now.getMinutes();
-  // The shortest way round the clock: between 12 hours back and 12 hours ahead.
-  let offset = (chosen - actual) % MINUTES_IN_A_DAY;
-  if (offset > MINUTES_IN_A_DAY / 2) offset -= MINUTES_IN_A_DAY;
-  if (offset <= -MINUTES_IN_A_DAY / 2) offset += MINUTES_IN_A_DAY;
-  return offset;
-}
-
-/** The other way round: the "HH:MM" that a clock with this offset shows at this moment. */
-export function chosenTimeForOffset(now, offsetMinutes) {
-  const shown = new Date(now.getTime() + offsetMinutes * 60_000);
-  return `${twoDigits(shown.getHours())}:${twoDigits(shown.getMinutes())}`;
 }

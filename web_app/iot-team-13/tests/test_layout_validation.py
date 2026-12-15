@@ -16,7 +16,7 @@ def small_clock(column, row):
         "size": "2x1",
         "col": column,
         "row": row,
-        "settings": {"format": "24h", "show_seconds": False, "time_mode": "automatic", "offset_minutes": 0},
+        "settings": {"format": "24h", "show_seconds": False},
     }
 
 
@@ -221,16 +221,41 @@ def test_an_unknown_setting_is_a_problem(one_clock_layout, catalog):
         ("format", None),
         ("show_seconds", "yes"),    # a toggle must be true or false
         ("show_seconds", 1),
-        ("offset_minutes", 1441),   # a number above its largest value
-        ("offset_minutes", -1441),
-        ("offset_minutes", 2.5),
-        ("offset_minutes", "30"),
-        ("offset_minutes", True),
     ],
 )
 def test_a_setting_value_must_be_allowed(one_clock_layout, catalog, key, bad_value):
     first_widget(one_clock_layout)["settings"][key] = bad_value
     assert_one_problem_mentioning(validate_layout(one_clock_layout, catalog), key, "not allowed")
+
+
+@pytest.fixture
+def catalog_with_a_number(catalog):
+    """No widget of the real catalog has a setting that is a number at the moment. The rules
+    for one are kept, and tried here on a catalog whose clock has a made-up one."""
+    import copy
+    from server.widget_catalog import WidgetCatalog
+    raw = copy.deepcopy(catalog.raw)
+    clock = next(entry for entry in raw["widgets"] if entry["type"] == "clock")
+    clock["settings"].append({"key": "brightness", "label": "Brightness", "kind": "number", "default": 50, "min": 0, "max": 100})
+    return WidgetCatalog(raw=raw)
+
+
+def test_a_number_inside_its_limits_is_allowed(one_clock_layout, catalog_with_a_number):
+    for value in (0, 50, 100):
+        first_widget(one_clock_layout)["settings"]["brightness"] = value
+        assert validate_layout(one_clock_layout, catalog_with_a_number) == []
+
+
+@pytest.mark.parametrize("bad_value", [101, -1, 2.5, "30", True, None])
+def test_a_number_must_be_a_whole_number_inside_its_limits(one_clock_layout, catalog_with_a_number, bad_value):
+    first_widget(one_clock_layout)["settings"]["brightness"] = bad_value
+    assert_one_problem_mentioning(validate_layout(one_clock_layout, catalog_with_a_number), "brightness", "not allowed")
+
+
+def test_the_clock_has_no_setting_for_the_time_itself(one_clock_layout, catalog):
+    # It always shows the real time. A layout that tries to set another is refused.
+    first_widget(one_clock_layout)["settings"]["time_mode"] = "manual"
+    assert_one_problem_mentioning(validate_layout(one_clock_layout, catalog), "unknown field", "time_mode")
 
 
 @pytest.mark.parametrize("city", ["", "   ", "x" * 25, None, 5])

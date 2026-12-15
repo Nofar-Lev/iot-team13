@@ -37,7 +37,7 @@ THE_LAYOUT = {
         "background": "calm-sea",
         "widgets": [
             {"type": "clock", "size": "4x2", "col": 1, "row": 0,
-             "settings": {"format": "24h", "show_seconds": False, "time_mode": "automatic", "offset_minutes": 0}},
+             "settings": {"format": "24h", "show_seconds": False}},
             {"type": "reminders", "size": "4x2", "col": 0, "row": 2, "settings": {}},
         ],
     }],

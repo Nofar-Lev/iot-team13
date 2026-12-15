@@ -17,12 +17,7 @@
       "settings": [
         { "key": "format", "label": "Hours", "kind": "choice", "default": "24h",
           "choices": [ { "value": "24h", "label": "24 hours" }, { "value": "12h", "label": "12 hours" } ] },
-        { "key": "show_seconds", "label": "Show seconds", "kind": "toggle", "default": false },
-        { "key": "time_mode", "label": "Time", "kind": "choice", "default": "automatic",
-          "choices": [ { "value": "automatic", "label": "Automatic" }, { "value": "manual", "label": "Set by hand" } ] },
-        { "key": "offset_minutes", "label": "Set the time", "kind": "number", "default": 0,
-          "min": -1440, "max": 1440, "editor": "time_picker",
-          "visible_when": { "time_mode": "manual" } }
+        { "key": "show_seconds", "label": "Show seconds", "kind": "toggle", "default": false }
       ]
     },
     {

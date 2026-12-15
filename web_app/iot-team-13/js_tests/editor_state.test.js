@@ -46,9 +46,7 @@ test("editing never changes the layout that was passed in", () => {
 
 test("a new widget's settings are the catalog's defaults", () => {
   const clock = catalog.widgets.find((entry) => entry.type === "clock");
-  assert.deepEqual(defaultSettings(clock), {
-    format: "24h", show_seconds: false, time_mode: "automatic", offset_minutes: 0,
-  });
+  assert.deepEqual(defaultSettings(clock), { format: "24h", show_seconds: false });
 });
 
 // --- Widgets ---------------------------------------------------------------------------------

@@ -258,6 +258,11 @@ to go back to no reminders.
 - **The server chooses the editor** (`server/which_editor.py`). Both are at `/editor`. A
   browser on a phone says so in the label it sends with every request, and gets the phone
   editor; everything else, tablets included, gets the desktop editor.
+- **A layout that was saved earlier is brought up to today's catalog when it is read**
+  (`server/layout_updating.py`): a setting that was taken out of the catalog since is dropped
+  from its widgets, and one that was added gets its default. Without that, the rules would
+  refuse the whole layout, and the user's own layout would be replaced by the one the app
+  starts with.
 - **The server checks every layout before saving it** (`server/layout_validation.py`): inside
   the grid, no overlaps, only known widgets, sizes, backgrounds and settings. The editors do
   not let the user break these rules, and the server checks anyway, because the saved layout

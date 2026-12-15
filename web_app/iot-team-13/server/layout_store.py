@@ -15,6 +15,13 @@ from typing import Any, Callable, Optional
 
 # Given a layout, returns the list of what is wrong with it (empty when it is good).
 LayoutValidator = Callable[[Any], list]
+# Given a layout that was kept on disk, returns it brought up to today's widget catalog
+# (layout_updating.py).
+LayoutUpdater = Callable[[Any], Any]
+
+
+def as_it_is(layout: Any) -> Any:
+    return layout
 
 
 @dataclass(frozen=True)
@@ -28,9 +35,11 @@ class SavedLayout:
 
 
 class LayoutStore:
-    def __init__(self, saved_layout_path: Path, default_layout_path: Path, validator: LayoutValidator):
+    def __init__(self, saved_layout_path: Path, default_layout_path: Path, validator: LayoutValidator,
+                 updater: LayoutUpdater = as_it_is):
         self._saved_layout_path = saved_layout_path
         self._lock = threading.Lock()
+        self._updater = updater
         self._current = self._load(default_layout_path, validator)
 
     def current(self) -> SavedLayout:
@@ -60,7 +69,8 @@ class LayoutStore:
         """The layout saved earlier, or None if there is none or it can no longer be used.
 
         A saved file stops being usable when it is damaged, or when the widget catalog changed
-        since it was saved and the layout no longer follows the rules.
+        since it was saved in a way that updating cannot mend (a kind of widget that no longer
+        exists). A setting that the catalog dropped or added since is mended, not refused.
         """
         try:
             with open(self._saved_layout_path, encoding="utf-8") as saved_file:
@@ -72,6 +82,7 @@ class LayoutStore:
             return None
         if not isinstance(saved_at, str):
             return None
+        layout = self._updater(layout)
         if validator(layout):
             return None
         return SavedLayout(layout=layout, revision=revision, saved_at=saved_at)

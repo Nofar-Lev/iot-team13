@@ -224,14 +224,13 @@ def test_remove_widget_removes_it_at_once(open_page):
     expect(panel(editor)).to_have_attribute("data-showing", "main-menu")
 
 
-def test_every_option_of_the_widget_with_the_most_options_can_be_reached_on_a_small_phone(open_page):
+def test_every_option_of_the_clock_can_be_reached_on_a_small_phone(open_page):
     viewport = sideways(SMALL_PHONE)
     editor = open_phone_editor(open_page, viewport)
     tap_cell(editor, *THE_LARGE_CLOCK)
     expect(editor.locator(".panel__back-title")).to_have_text("Clock")
 
-    for control in [".choice-row__button[data-value='12h']", ".switch", ".choice-row__button[data-value='manual']",
-                    ".settings__remove"]:
+    for control in [".choice-row__button[data-value='12h']", ".switch", ".settings__remove"]:
         element = editor.locator(control)
         element.scroll_into_view_if_needed()
         box = element.bounding_box()

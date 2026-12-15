@@ -150,7 +150,10 @@ def test_the_address_in_the_guide_ends_with_the_path_the_app_is_served_at(guide)
     # is in a public folder, so it does not: it checks only the path after the name.
     [address] = re.findall(r"\\newcommand\{\\serveraddress\}\{(https://[^}]+)\}", guide)
     assert address.endswith(ServerConfig().app_path + "/")
-    assert re.search(r"\d+\.\d+\.\d+\.\d+", guide) is None, "An address in numbers."
+    # The server is named, never given as numbers. "0.0.0.0" is no machine's address: it is
+    # what a network that blocks a name answers, and the guide says so.
+    numbers = set(re.findall(r"\d+\.\d+\.\d+\.\d+", guide))
+    assert numbers <= {"0.0.0.0"}, f"An address in numbers: {numbers}"
     assert guide.count("https://") == 1, "Write the address through \\serveraddress, in one place."
 
 

@@ -12,13 +12,14 @@ import threading
 from pathlib import Path
 from typing import Any, Optional
 
-from .layout_store import LayoutValidator
+from .layout_store import LayoutUpdater, LayoutValidator, as_it_is
 
 
 class DraftStore:
-    def __init__(self, draft_layout_path: Path, validator: LayoutValidator):
+    def __init__(self, draft_layout_path: Path, validator: LayoutValidator, updater: LayoutUpdater = as_it_is):
         self._draft_layout_path = draft_layout_path
         self._lock = threading.Lock()
+        self._updater = updater
         self._draft = self._read_file(validator)
 
     def current(self) -> Optional[dict[str, Any]]:
@@ -44,13 +45,15 @@ class DraftStore:
         """The draft left on disk, or None if there is none or it can no longer be used.
 
         A draft stops being usable when its file is damaged, or when the widget catalog
-        changed since it was written and the layout no longer follows the rules.
+        changed since it was written in a way that updating cannot mend. A setting that the
+        catalog dropped or added since is mended, not refused (layout_updating.py).
         """
         try:
             with open(self._draft_layout_path, encoding="utf-8") as draft_file:
                 layout = json.load(draft_file)
         except (OSError, ValueError):
             return None
+        layout = self._updater(layout)
         if validator(layout):
             return None
         return layout

@@ -15,6 +15,7 @@ from .events_api import create_events_api
 from .item_reports_store import ItemReportsStore
 from .layout_api import create_layout_api
 from .layout_store import LayoutStore
+from .layout_updating import brought_up_to_the_catalog
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
 from .device_api import create_device_api
@@ -52,12 +53,18 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     def problems_of(layout):
         return validate_layout(layout, catalog)
 
+    def up_to_date(layout):
+        # A layout that was kept under an earlier catalog: its widgets' settings are made to
+        # match today's, so that a setting that was taken out does not cost the whole layout.
+        return brought_up_to_the_catalog(layout, catalog)
+
     store = LayoutStore(
         saved_layout_path=config.saved_layout_path,
         default_layout_path=config.default_layout_path,
         validator=problems_of,
+        updater=up_to_date,
     )
-    drafts = DraftStore(config.draft_layout_path, validator=problems_of)
+    drafts = DraftStore(config.draft_layout_path, validator=problems_of, updater=up_to_date)
 
     reminder_catalog = ReminderCatalog.load(config.reminder_catalog_path)
     database = Database(config.database_path)

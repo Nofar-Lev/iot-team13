@@ -5,11 +5,10 @@
 // setting in the catalog appears here without any change to this file.
 //
 // The kinds of setting: "choice" (one of a few values), "toggle" (on or off), "text", and
-// "number". A number whose catalog entry says editor "time_picker" is shown as a time of day.
+// "number".
 
 import { el } from "../common/dom.js";
 import { icon } from "../common/icons.js";
-import { chosenTimeForOffset, offsetForChosenTime } from "../display/time_formats.js";
 
 // Choices are shown as a row of buttons when their labels are short, and as a drop-down list
 // when they are long.
@@ -89,16 +88,6 @@ export function setUpWidgetSettingsForm(panelElement, state) {
     return input;
   }
 
-  function timeOfDayControl(setting, widget) {
-    const input = el("input", "field__input");
-    input.type = "time";
-    input.value = chosenTimeForOffset(new Date(), widget.settings[setting.key]);
-    input.addEventListener("input", () => {
-      if (input.value) changeSetting(setting.key, offsetForChosenTime(new Date(), input.value));
-    });
-    return input;
-  }
-
   function numberControl(setting, widget) {
     const input = el("input", "field__input");
     input.type = "number";
@@ -119,7 +108,6 @@ export function setUpWidgetSettingsForm(panelElement, state) {
     if (setting.kind === "choice") return choiceControl(setting, widget);
     if (setting.kind === "toggle") return toggleControl(setting, widget);
     if (setting.kind === "text") return textControl(setting, widget);
-    if (setting.kind === "number" && setting.editor === "time_picker") return timeOfDayControl(setting, widget);
     return numberControl(setting, widget);
   }
 

@@ -100,8 +100,6 @@ def one_clock_layout():
                             "settings": {
                                 "format": "24h",
                                 "show_seconds": False,
-                                "time_mode": "automatic",
-                                "offset_minutes": 0,
                             },
                         }
                     ],

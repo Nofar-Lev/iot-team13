@@ -203,16 +203,18 @@ def test_an_emptied_text_box_keeps_the_last_good_value(open_page):
     expect(city).to_have_value("Haifa")
 
 
-def test_the_clock_can_be_set_by_hand(open_page):
+def test_the_clocks_settings_are_how_the_time_looks_never_what_time_it_is(open_page):
     editor = open_editor(open_page)
     editor.mouse.click(*cell_centre(editor, 3, 1))   # the large clock
-    time_row = editor.locator('[data-setting-key="offset_minutes"]')
-    expect(time_row).to_be_hidden()
+    settings = editor.locator("[data-setting-key]").evaluate_all("rows => rows.map(row => row.dataset.settingKey)")
+    assert settings == ["format", "show_seconds"]
+    expect(editor.locator("input[type=time]")).to_have_count(0)
 
-    editor.click('[data-setting-key="time_mode"] button[data-value="manual"]')
-    expect(time_row).to_be_visible()
-    editor.fill("#setting-offset_minutes", "03:17")
-    expect(editor.locator(".display__widgets .clock__time")).to_have_text("03:17")
+    shown_before = editor.locator(".display__widgets .clock__time").first.inner_text()
+    editor.click('[data-setting-key="format"] button[data-value="12h"]')
+    expect(editor.locator(".display__widgets .clock__side").first).to_be_visible()      # AM or PM appears
+    editor.click('[data-setting-key="format"] button[data-value="24h"]')
+    expect(editor.locator(".display__widgets .clock__time").first).to_have_text(shown_before)
 
 
 def test_screens_can_be_added_given_a_background_and_removed(open_page):
@@ -294,7 +296,7 @@ def test_the_device_keeps_running_without_the_server_and_catches_up_when_it_retu
         "grid": {"columns": 6, "rows": 4},
         "screens": [{"background": "night-sky", "widgets": [{
             "type": "clock", "size": "2x1", "col": 0, "row": 0,
-            "settings": {"format": "24h", "show_seconds": False, "time_mode": "automatic", "offset_minutes": 0},
+            "settings": {"format": "24h", "show_seconds": False},
         }]}],
     }
     server.saved_layout_path.write_text(json.dumps(

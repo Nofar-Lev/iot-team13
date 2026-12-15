@@ -1,8 +1,9 @@
 // The clock: floating digits with nothing behind them.
-// Sizes: 2x1 (small) and 4x2 (large). Settings: 12 or 24 hours, seconds, time set by hand.
+// Sizes: 2x1 (small) and 4x2 (large). Settings: 12 or 24 hours, and seconds.
+// It always shows the real time. There is no setting for the time itself.
 
 import { el } from "../../common/dom.js";
-import { clockFace, timeShownByClock } from "../time_formats.js";
+import { clockFace } from "../time_formats.js";
 
 export function buildClock(body, { settings }) {
   const time = el("span", "clock__time");
@@ -17,7 +18,7 @@ export function buildClock(body, { settings }) {
   body.append(clock);
 
   return function update(now) {
-    const face = clockFace(timeShownByClock(now, settings), settings);
+    const face = clockFace(now, settings);
     time.textContent = face.time;
     period.textContent = face.period ?? "";
     seconds.textContent = face.seconds ?? "";

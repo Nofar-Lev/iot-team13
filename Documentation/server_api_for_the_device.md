@@ -6,7 +6,8 @@ what to do with it.
 
 **Status: the server's side is built and tested.** Every example below is what the server
 really sends: a test compares each of them with the server, so this document cannot drift
-away from it. What has not been done yet is running it on the real board.
+away from it. On the real board, the heartbeat runs: the first one, and then the loop that
+keeps the device online. The rest has not run there yet.
 
 Contents:
 
@@ -243,7 +244,7 @@ has.
       "widgets": [
         {
           "type": "clock", "size": "4x2", "col": 1, "row": 0,
-          "settings": { "format": "24h", "show_seconds": false, "time_mode": "automatic", "offset_minutes": 0 }
+          "settings": { "format": "24h", "show_seconds": false }
         },
         {
           "type": "reminders", "size": "4x2", "col": 0, "row": 2,
@@ -273,7 +274,7 @@ has.
 
 | `type` | Sizes | Settings |
 |---|---|---|
-| `clock` | `2x1`, `4x2` | `format`: `"24h"` or `"12h"`. `show_seconds`: `true` or `false`. `time_mode`: `"automatic"` shows the real time; `"manual"` shows the real time moved by `offset_minutes` (a number between -1440 and 1440, used only when the mode is `"manual"`) |
+| `clock` | `2x1`, `4x2` | `format`: `"24h"` or `"12h"`. `show_seconds`: `true` or `false`. The clock has no setting for the time itself: it always shows the device's own clock, which the heartbeat sets |
 | `date` | `2x1` | `style`: `"short"` is one line, "Thu 3 Dec"; `"long"` is two lines, "Thursday" above "3 December" |
 | `weather` | `2x1`, `2x2` | `city`: a name of up to 24 characters. `units`: `"celsius"` or `"fahrenheit"` |
 | `stock` | `2x1` | `symbol`: up to 6 capital letters, like `"NVDA"` |
