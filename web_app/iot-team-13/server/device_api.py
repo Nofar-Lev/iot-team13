@@ -61,6 +61,13 @@ from .widget_catalog import WidgetCatalog
 MOST_REPORTS_AT_ONCE = 100
 
 
+def json_of_the_request():
+    """What the device sent, read as JSON, whatever the request says its content is. A
+    small program easily forgets the "Content-Type: application/json" header; what it sent
+    is JSON all the same, and is read as such. None if it is not JSON."""
+    return request.get_json(silent=True, force=True)
+
+
 class NotUnderstood(Exception):
     """The heartbeat does not say what it has in the way it must. The message goes back to the device."""
 
@@ -110,7 +117,7 @@ def create_device_api(
         # Whatever it says, it came: the device is there.
         heartbeats.one_arrived()
         try:
-            has = what_the_device_has(request.get_data(), request.get_json(silent=True))
+            has = what_the_device_has(request.get_data(), json_of_the_request())
         except NotUnderstood as problem:
             return jsonify({"errors": [str(problem)]}), 400
         keep_what_the_device_has(has.get("layout_revision"), has.get("reminders_up_to"))
@@ -154,7 +161,7 @@ def create_device_api(
 
     @device_api.post("/api/device/reports")
     def reports():
-        body = request.get_json(silent=True)
+        body = json_of_the_request()
         sent = body.get("reports") if isinstance(body, dict) else None
         if not isinstance(sent, list):
             return jsonify({"errors": ['Send the reports as a list: {"reports": [{...}, {...}]}.']}), 400
