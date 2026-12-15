@@ -3,8 +3,8 @@
 The server's device clock is set by the test: Wednesday, 2 December 2026, at 12:15. With the
 reminders of the mock-ups, today's list is then:
 
-    08:00  Morning pills      missed    repeats every day
-    10:30  Call the clinic    missed    one time
+    08:00  Morning pills      unknown   repeats every day
+    10:30  Call the clinic    unknown   one time
     13:00  Lunch                        repeats every day
     17:00  Water the plants             repeats on some days
     21:00  Evening pills                repeats every day

@@ -7,6 +7,7 @@ import copy
 
 import pytest
 
+from clock_the_test_moves import ClockTheTestMoves
 from live_channel import waiting_news
 from server.draft_store import DraftStore
 from server.layout_store import LayoutStore
@@ -21,31 +22,6 @@ from server.one_editor_at_a_time import (
 )
 
 TAKE_OVER_SECONDS = 20
-
-
-class ClockTheTestMoves:
-    """Stands in for the real timers: time passes only when a test calls advance()."""
-
-    def __init__(self):
-        self._now = 0.0
-        self._waiting = []   # [when it is due, what to call]
-
-    def now(self):
-        return self._now
-
-    def call_after(self, seconds, callback):
-        timer = [self._now + seconds, callback]
-        self._waiting.append(timer)
-        return lambda: self._waiting.remove(timer) if timer in self._waiting else None
-
-    def timers_waiting(self):
-        return len(self._waiting)
-
-    def advance(self, seconds):
-        self._now += seconds
-        for timer in [timer for timer in self._waiting if timer[0] <= self._now]:
-            self._waiting.remove(timer)
-            timer[1]()
 
 
 class Desk:

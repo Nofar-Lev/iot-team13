@@ -560,8 +560,8 @@ def test_changing_the_time_moves_todays_item_at_once(open_page, server):
 
     expect(home.locator(".toast")).to_have_text("Saved. The device will get it when it reconnects.")
     assert lines(home, TODAY) == [
-        "08:00 Morning pills Missed",
-        "10:30 Call the clinic Missed",
+        "08:00 Morning pills",
+        "10:30 Call the clinic",
         "17:00 Water the plants",
         "18:30 Lunch",
         "21:00 Evening pills",
@@ -576,14 +576,14 @@ def test_a_time_changed_to_one_that_has_passed_today_leaves_today_and_starts_tom
     choose_time(home, "12:00")                       # it is 12:15: today's 12:00 has gone by
     save(home)
 
-    # No "12:00 Lunch, Missed": at 12:00 the reminder was not for 12:00.
+    # No "12:00 Lunch, Unknown": at 12:00 the reminder was not for 12:00.
     expect(home.locator(TODAY, has_text="Lunch")).to_have_count(0)
     expect(home.locator("#reminders-other-days")).to_be_visible()       # unfolded by itself
     assert "Lunch Every day at 12:00" in lines(home, OTHER_DAYS)
 
     server.set_device_time("2026-12-03 12:30")
     home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")       # the page is looked at again
-    expect(home.locator(TODAY, has_text="Lunch")).to_contain_text("Missed")
+    expect(home.locator(TODAY, has_text="Lunch")).to_have_attribute("data-status", "unknown")
 
 
 def test_a_reminder_added_for_an_hour_that_has_passed_today_starts_tomorrow(open_page, server):
@@ -595,7 +595,7 @@ def test_a_reminder_added_for_an_hour_that_has_passed_today_starts_tomorrow(open
     save(home)
 
     expect(home.locator("#reminders-summary")).to_have_text("Nothing for today.")
-    expect(home.locator(TODAY)).to_have_count(0)     # and no "Missed" for this morning
+    expect(home.locator(TODAY)).to_have_count(0)     # and no "Unknown" for this morning
     expect(home.locator(FOLD)).to_have_text("On other days(1)")
 
     server.set_device_time("2026-12-03 06:00")
@@ -643,18 +643,18 @@ def test_changing_the_kind_of_repeat(open_page, server):
     expect(home.locator(TODAY, has_text="Call grandma")).to_have_count(0)
 
 
-def test_the_text_of_a_missed_one_time_reminder_can_be_corrected(open_page, server):
+def test_the_text_of_a_one_time_reminder_whose_time_passed_can_be_corrected(open_page, server):
     add_the_reminders_of_the_mockups(server)
     home = open_home(open_page)
-    home.locator(TODAY, has_text="Call the clinic").locator(".reminder__open").click()       # 10:30, missed
+    home.locator(TODAY, has_text="Call the clinic").locator(".reminder__open").click()       # 10:30, its time has passed
     home.fill("#reminder-text", "Call the dentist")
     save(home)
 
     expect(home.locator("#dialog")).to_be_hidden()
-    assert "10:30 Call the dentist Missed" in lines(home, TODAY)
+    assert "10:30 Call the dentist" in lines(home, TODAY)
 
 
-def test_a_missed_one_time_reminder_cannot_be_moved_to_another_passed_time(open_page, server):
+def test_a_one_time_reminder_whose_time_passed_cannot_be_moved_to_another_passed_time(open_page, server):
     add_the_reminders_of_the_mockups(server)
     home = open_home(open_page)
     home.locator(TODAY, has_text="Call the clinic").locator(".reminder__open").click()

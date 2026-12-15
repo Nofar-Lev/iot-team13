@@ -2,12 +2,14 @@
 //
 // It depends on what would be lost:
 //
-//   today's item whose time has passed         hides it from today, without asking: it only
-//                                              clears clutter
+//   today's item that is over (done, missed,   hides it from today, without asking: it only
+//     or its time passed with no word from     clears clutter
+//     the device)
 //   a one-time reminder, in either list        removes it at once, without asking: one
 //                                              removed by a slip is typed again in seconds
-//   today's item still to come, of a           asks: only today, or remove completely?
-//     reminder that repeats
+//   today's item still ahead (to come,         asks: only today, or remove completely?
+//     ringing or snoozed), of a reminder
+//     that repeats
 //   a reminder that repeats, in the list       asks: delete?
 //     of the other days
 //
@@ -16,6 +18,7 @@
 //
 // This file has no page elements in it: it says what to do and what to ask. removing.js does it.
 
+import { isStillAhead } from "../../common/item_status.js";
 import { whenSentence } from "./when_sentence.js";
 
 export const HIDE_TODAY = "hide_today";
@@ -27,7 +30,7 @@ const repeats = (reminder) => reminder.repeat.kind !== "once";
 
 /** The X on one of today's items. item: as the server gives it, with its status. */
 export function whatTheXDoesToday(item, reminder) {
-  if (item.status === "missed") return HIDE_TODAY;
+  if (!isStillAhead(item)) return HIDE_TODAY;
   return repeats(reminder) ? ASK_ABOUT_TODAY : REMOVE_AT_ONCE;
 }
 

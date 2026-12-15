@@ -9,14 +9,19 @@ import { test } from "node:test";
 import { hasIcon } from "../static/js/common/icons.js";
 import { countWords, pictureOfRow, rowsToShow } from "../static/js/display/widgets/reminders_rows.js";
 
-/** Today's items from a short description: "m" is a missed one, "w" one still to come. */
+/**
+ * Today's items from a short description, one letter for each: "w" still to come, "u" its
+ * time passed with no word from the device, and what the device reported: "r" ringing,
+ * "s" snoozed, "d" done, "m" missed.
+ */
+const STATUS_OF_LETTER = { w: "waiting", u: "unknown", r: "ringing", s: "snoozed", d: "done", m: "missed" };
 function items(description) {
   return [...description].map((letter, index) => ({
     reminder_id: `r${index}`,
     time: `${String(8 + index).padStart(2, "0")}:00`,
     text: `Item ${index}`,
     icon: "bell",
-    status: letter === "m" ? "missed" : "waiting",
+    status: STATUS_OF_LETTER[letter],
   }));
 }
 const times = (rows) => rows.map((row) => row.time);
@@ -55,6 +60,17 @@ test("the rows are always in order of time, and never more than there is room fo
   }
 });
 
+test("every kind of item that is over is treated alike", () => {
+  assert.deepEqual(times(rowsToShow(items("udmudwww"), 5)), ["11:00", "12:00", "13:00", "14:00", "15:00"]);
+});
+
+test("an item that is ringing or snoozed keeps its row, though later ones are over", () => {
+  // 08:00 was snoozed and is still ahead. Six later ones are over, and one is to come.
+  const rows = rowsToShow(items("suuuuuuw"), 5);
+  assert.deepEqual(times(rows), ["08:00", "12:00", "13:00", "14:00", "15:00"]);
+  assert.deepEqual(times(rowsToShow(items("ruuuuuu"), 5)), ["08:00", "11:00", "12:00", "13:00", "14:00"]);
+});
+
 // --- The words in the corner ----------------------------------------------------------------------
 
 test("the corner says how many are still to come", () => {
@@ -64,6 +80,11 @@ test("the corner says how many are still to come", () => {
 
 test("it counts all of them, also the ones that got no row", () => {
   assert.equal(countWords(items("mmwwwwww")), "6 to come");
+});
+
+test("ringing and snoozed items are still to come", () => {
+  assert.equal(countWords(items("dsrw")), "3 to come");
+  assert.equal(countWords(items("udm")), "nothing more");
 });
 
 test("when everything has passed it says so, and on an empty day it says nothing", () => {
@@ -77,7 +98,10 @@ test("an item still to come shows the picture of its reminder", () => {
   assert.equal(pictureOfRow({ status: "waiting", icon: "pill" }), "reminder_icon_pill");
 });
 
-test("an item that was missed, or done, shows the mark of what became of it", () => {
+test("an item that is not simply to come shows the mark of what became of it", () => {
+  assert.equal(pictureOfRow({ status: "unknown", icon: "pill" }), "reminder_unknown");
+  assert.equal(pictureOfRow({ status: "ringing", icon: "pill" }), "reminder_ringing");
+  assert.equal(pictureOfRow({ status: "snoozed", icon: "pill" }), "reminder_snoozed");
   assert.equal(pictureOfRow({ status: "missed", icon: "pill" }), "reminder_missed");
   assert.equal(pictureOfRow({ status: "done", icon: "pill" }), "reminder_done");
 });
@@ -86,7 +110,9 @@ test("every picture a row can ask for exists, for the example items too", () => 
   const catalog = JSON.parse(readFileSync(new URL("../data/reminder_catalog.json", import.meta.url), "utf-8"));
   const example = JSON.parse(readFileSync(new URL("../data/demo_data.json", import.meta.url), "utf-8")).reminders;
   for (const { id } of catalog.icons) assert.ok(hasIcon(pictureOfRow({ status: "waiting", icon: id })), id);
-  for (const status of ["missed", "done"]) assert.ok(hasIcon(pictureOfRow({ status, icon: "bell" })), status);
+  for (const status of ["unknown", "ringing", "snoozed", "missed", "done"]) {
+    assert.ok(hasIcon(pictureOfRow({ status, icon: "bell" })), status);
+  }
   for (const item of example) {
     assert.ok(catalog.icons.some(({ id }) => id === item.icon), item.text);
     assert.ok(hasIcon(pictureOfRow(item)), item.text);

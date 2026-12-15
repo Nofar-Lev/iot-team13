@@ -84,6 +84,15 @@ class PastDaysStore:
                 _insert(connection, day, item)
             write_fact(connection, RECORDED_UNTIL, day.isoformat())
 
+    def correct(self, day: date, reminder_id: str, status: str) -> None:
+        """Change what a day's record says became of an item, after the device reported it
+        late. Nothing happens if that day has no line for the reminder."""
+        with self._database.changing() as connection:
+            connection.execute(
+                "UPDATE past_items SET status = ? WHERE day = ? AND reminder_id = ?",
+                (status, day.isoformat(), reminder_id),
+            )
+
     def keep_item_of_removed_reminder(self, day: date, item: RecordedItem) -> None:
         """Keep an item of the day that is still going on, whose reminder is being removed.
         It becomes part of that day's record when the day is written down."""

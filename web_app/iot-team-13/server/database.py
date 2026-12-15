@@ -58,10 +58,30 @@ CREATE TABLE IF NOT EXISTS past_items (
     time         TEXT NOT NULL,
     text         TEXT NOT NULL,
     icon         TEXT NOT NULL,
-    status       TEXT NOT NULL,                       -- 'missed' for now; 'done' once Done exists
+    status       TEXT NOT NULL,                       -- 'done', 'missed' or 'unknown' (past_days.py)
     hidden       INTEGER NOT NULL                     -- 1 if it was taken out of that day's list with the X
 );
 CREATE INDEX IF NOT EXISTS past_items_by_day ON past_items (day);
+
+-- What the device reported about items: it rang, Done was pressed, it was snoozed, nobody
+-- answered. Every report is kept as it came; what became of an item is the last one about
+-- it. A row does not point at the reminder, like past_items: a report stays true after the
+-- reminder is changed or removed.
+CREATE TABLE IF NOT EXISTS item_reports (
+    arrival_order INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_id     TEXT NOT NULL,                      -- the id the device made up for it
+    reminder_id   TEXT NOT NULL,
+    day           TEXT NOT NULL,                      -- which day's item it is about, in the device's date
+    what          TEXT NOT NULL CHECK (what IN ('rang', 'done', 'snoozed', 'missed')),
+    at            TEXT NOT NULL,                      -- when it happened, on the device's clock: "2026-12-04T08:02:10"
+    until         TEXT,                               -- for 'snoozed': the time it rings again, "08:10"
+    received_at   TEXT NOT NULL,                      -- when it arrived, in the server's time
+    -- The same report sent twice is one report. A device that starts counting its ids from
+    -- the beginning again does not lose reports by it: only a report that is the same in
+    -- everything counts as the same.
+    UNIQUE (report_id, reminder_id, day, what, at)
+);
+CREATE INDEX IF NOT EXISTS item_reports_by_day ON item_reports (day);
 
 -- Single values the server keeps: the revision number of the reminders, the last day that
 -- was written down in past_items, the newest technical time given out, and up to when the

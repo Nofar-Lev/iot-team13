@@ -5,8 +5,9 @@
 // small pictures of the widget types, where a widget is only shown as a sample, it shows the
 // example items of data/demo_data.json.
 //
-// Nothing rings here and nothing is confirmed here yet: an item is still to come, or its time
-// has passed.
+// Nothing rings here and nothing is confirmed here: this is a picture of the display, and
+// what became of an item is what the real device reported (common/item_status.js). Until it
+// reports, an item whose time has passed is "unknown".
 
 import { el } from "../../common/dom.js";
 import { hasIcon, icon } from "../../common/icons.js";

@@ -3,6 +3,12 @@
 **Status: decided. The server's side is built and tested, with a web page playing the device.
 The ESP32's side is not written yet.**
 
+**One part of this document is out of date and waits to be rewritten.** It says that the
+device keeps a connection open, on which the server sends news. That was decided against
+since: the device hears of everything through a heartbeat that it sends every 2 seconds, and
+keeps no connection open. The reasons not to use MQTT stand as they are. What the device
+calls today is in [`server_api_for_the_device.md`](../server_api_for_the_device.md).
+
 The device and the web app meet at the server. The device has to get the layout of its display
 and its reminders from there, hear of changes soon after they are made, and say back what it
 has. This document is about how that conversation is carried: what we chose, what we looked at

@@ -45,24 +45,28 @@ def test_the_card_shows_todays_items_earliest_first(open_page, server):
     expect(home.locator("#reminders-card .card__title")).to_have_text("Reminders")
     expect(home.locator("#reminders-summary")).to_have_text("Today: 3 still to come")
     assert lines(home, TODAY) == [
-        "08:00 Morning pills Missed",
-        "10:30 Call the clinic Missed",
+        "08:00 Morning pills",          # their time has passed, and no device ever had them:
+        "10:30 Call the clinic",        # no label, and the dark red mark (tested further down)
         "13:00 Lunch",
         "17:00 Water the plants",
         "21:00 Evening pills",
     ]
 
 
-def test_a_missed_item_shows_the_missed_mark_and_the_others_their_own_picture(open_page, server):
+def test_with_no_device_an_item_whose_time_passed_is_marked_as_too_late_and_keeps_its_picture(open_page, server):
     add_the_reminders_of_the_mockups(server)
     home = open_home(open_page)
 
     pictures = home.locator(TODAY).evaluate_all("rows => rows.map(row => row.dataset.picture)")
-    assert pictures == ["reminder_missed", "reminder_missed", "reminder_icon_meal", "reminder_icon_water", "reminder_icon_pill"]
+    # No device ever had these, so the two whose time has passed keep their own pictures.
+    assert pictures == ["reminder_icon_pill", "reminder_icon_phone", "reminder_icon_meal", "reminder_icon_water", "reminder_icon_pill"]
+    too_late = home.locator(TODAY).evaluate_all("rows => rows.map(row => row.dataset.tooLateForDevice === 'true')")
+    assert too_late == [True, True, False, False, False]
     statuses = home.locator(TODAY).evaluate_all("rows => rows.map(row => row.dataset.status)")
-    assert statuses == ["missed", "missed", "waiting", "waiting", "waiting"]
-    # Every line really has a drawing in it, of a size that can be seen.
-    for picture in home.locator(f"{TODAY} .reminder__open .icon svg").all():
+    assert statuses == ["unknown", "unknown", "waiting", "waiting", "waiting"]
+    # Every line really has a drawing at its start, of a size that can be seen. (The small
+    # mark inside the "Unknown" label is another thing, and is not counted here.)
+    for picture in home.locator(f"{TODAY} .reminder__open > .icon svg").all():
         assert picture.bounding_box()["width"] >= 16
 
 
@@ -170,7 +174,7 @@ def test_a_text_is_shown_as_it_was_typed_and_never_as_part_of_the_page(open_page
 @pytest.mark.parametrize("viewport, as_phone", [(LAPTOP, False), (upright(SMALL_PHONE), True)], ids=["laptop", "small phone"])
 def test_the_longest_text_stays_inside_the_card(open_page, server, text, viewport, as_phone):
     assert len(text) == 25
-    server.add_reminder({**morning_pills(), "text": text})                                   # missed: with the "Missed" mark
+    server.add_reminder({**morning_pills(), "text": text})                                   # its time has passed
     server.add_reminder({**water_the_plants(), "text": text, "repeat": {"kind": "weekly", "days": ["sun", "mon", "tue", "wed", "thu", "fri"]}})
     home = open_home(open_page, viewport, as_phone=as_phone)
     home.click(FOLD)
@@ -222,7 +226,7 @@ def with_a_clock_the_test_moves(page):
     page.clock.install()
 
 
-def test_an_item_turns_to_missed_by_itself_when_its_time_has_passed(open_page, server):
+def test_an_item_turns_to_unknown_by_itself_when_its_time_has_passed(open_page, server):
     add_the_reminders_of_the_mockups(server)
     home = open_home(open_page, prepare=with_a_clock_the_test_moves)
     lunch = home.locator(TODAY).nth(2)
@@ -230,8 +234,8 @@ def test_an_item_turns_to_missed_by_itself_when_its_time_has_passed(open_page, s
 
     server.set_device_time("2026-12-02 13:01:00")           # lunch was at 13:00
     home.clock.fast_forward("46:00")                         # 12:15 to 13:01
-    expect(lunch).to_have_attribute("data-status", "missed")
-    expect(lunch).to_contain_text("Missed")
+    expect(lunch).to_have_attribute("data-status", "unknown")
+    expect(lunch).to_have_attribute("data-too-late-for-device", "true")   # no device ever had it
     expect(home.locator("#reminders-summary")).to_have_text("Today: 2 still to come")
 
 
@@ -261,7 +265,7 @@ def test_the_other_days_stay_unfolded_when_the_card_refreshes_itself(open_page, 
 
     server.set_device_time("2026-12-02 13:01:00")
     home.clock.fast_forward("46:00")
-    expect(home.locator(TODAY).nth(2)).to_have_attribute("data-status", "missed")
+    expect(home.locator(TODAY).nth(2)).to_have_attribute("data-status", "unknown")
     expect(home.locator("#reminders-other-days")).to_be_visible()
 
 
@@ -271,7 +275,7 @@ def test_a_page_that_comes_back_to_the_front_asks_at_once(open_page, server):
     server.set_device_time("2026-12-02 13:01:00")
     # What a phone's browser tells a page when it is looked at again.
     home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    expect(home.locator(TODAY).nth(2)).to_have_attribute("data-status", "missed")
+    expect(home.locator(TODAY).nth(2)).to_have_attribute("data-status", "unknown")
 
 
 # --- When the server cannot be reached ----------------------------------------------------------------

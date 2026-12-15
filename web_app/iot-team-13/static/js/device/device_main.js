@@ -13,6 +13,7 @@ import { fetchCatalog, fetchDemoData } from "../common/server_api.js";
 import { createDisplayView, preloadBackgrounds } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { createConnectionIcon } from "./connection_icon.js";
+import { createReportingWhatWasMissed } from "./reports_what_was_missed.js";
 import { createSayingWhatItHas } from "./says_what_it_has.js";
 import { setUpFullScreenButton } from "./full_screen.js";
 import { createScreenDots } from "./screen_dots.js";
@@ -33,10 +34,14 @@ async function startDevicePage() {
   const display = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
   // When it has taken a list in, the device tells the server so (says_what_it_has.js).
   const sayWhatItHas = createSayingWhatItHas();
+  // And it reports what became of a reminder whose time has passed: on this stand-in,
+  // always "missed", since it has no Done to press (reports_what_was_missed.js).
+  const reportWhatWasMissed = createReportingWhatWasMissed();
   reminders.subscribe((answer) => {
     display.updateNow();
     document.body.dataset.remindersRevision = String(answer.revision);
     sayWhatItHas(answer);
+    reportWhatWasMissed(answer);
   });
   const connectionIcon = createConnectionIcon();
   const screenDots = createScreenDots();

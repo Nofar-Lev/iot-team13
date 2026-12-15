@@ -3,8 +3,9 @@
 A page that opens the live channel becomes a listener. Each listener has its own waiting line of
 news; the code that serves the channel takes news from that line and sends it to the page.
 
-Listeners say what they are. A "device" listener is a page that plays the part of the device,
-so "is the device online?" simply means "is at least one device listening?".
+Listeners say what they are. A "device" listener is a page that plays the part of the device.
+The real device does not listen: it sends a heartbeat every few seconds (device_heartbeats.py).
+So "is the device online?" means "is a device page listening, or do heartbeats keep coming?".
 
 Every listener gets an id of its own when it connects. News can be sent to everyone, or to one
 listener by its id: that is how one editor is asked to hand over to another.
@@ -53,6 +54,8 @@ class LiveUpdates:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._listeners: list[Listener] = []
+        # Whether the device's heartbeats keep coming. device_heartbeats.py says so.
+        self._heartbeats_keep_coming = False
 
     def add_listener(self, role: str) -> Listener:
         listener = Listener(role)
@@ -92,10 +95,20 @@ class LiveUpdates:
         with self._lock:
             return self._device_is_online()
 
+    def set_device_heartbeats(self, keep_coming: bool) -> None:
+        """The device's heartbeats began to come, or stopped. Everyone is told if that
+        changes whether the device is online."""
+        with self._lock:
+            device_was_online = self._device_is_online()
+            self._heartbeats_keep_coming = keep_coming
+            device_is_online = self._device_is_online()
+            if device_is_online != device_was_online:
+                self._tell_everyone(("device", {"online": device_is_online}))
+
     # The two helpers below expect the caller to hold the lock.
 
     def _device_is_online(self) -> bool:
-        return any(listener.role == DEVICE for listener in self._listeners)
+        return self._heartbeats_keep_coming or any(listener.role == DEVICE for listener in self._listeners)
 
     def _tell_everyone(self, news: News, except_for: "Listener | None" = None) -> None:
         for listener in self._listeners:

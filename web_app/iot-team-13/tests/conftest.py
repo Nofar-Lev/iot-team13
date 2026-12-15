@@ -58,6 +58,10 @@ def pytest_configure(config):
         "markers",
         "device_time(moment): the moment on the device's clock of the test's server, as '2026-12-02 12:15'",
     )
+    config.addinivalue_line(
+        "markers",
+        "device_heartbeat_seconds(seconds): how often the test's server asks the device for a heartbeat",
+    )
 
 
 @pytest.fixture

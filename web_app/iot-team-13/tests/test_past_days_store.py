@@ -158,3 +158,20 @@ def test_a_question_can_be_asked_of_the_record(store, database_path):
     ).fetchall()
     connection.close()
     assert counts == [("Evening pills", 1), ("Morning pills", 2)]
+
+
+def test_a_line_can_be_corrected_after_the_device_reported_late(store):
+    store.start_after(TUESDAY)
+    store.record(WEDNESDAY, [item("Morning pills"), {**item("Evening pills", "21:00"), "reminder_id": "r2"}])
+    store.correct(WEDNESDAY, "r1", "done")
+    [day] = store.days()
+    assert [(line["text"], line["status"]) for line in day["items"]] == [("Morning pills", "done"), ("Evening pills", "missed")]
+
+
+def test_correcting_a_line_that_is_not_there_does_nothing(store):
+    store.start_after(TUESDAY)
+    store.record(WEDNESDAY, [item("Morning pills")])
+    store.correct(THURSDAY, "r1", "done")
+    store.correct(WEDNESDAY, "r9", "done")
+    assert [line["status"] for line in store.days()[0]["items"]] == ["missed"]
+
