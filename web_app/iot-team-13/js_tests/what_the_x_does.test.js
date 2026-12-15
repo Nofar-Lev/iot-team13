@@ -22,7 +22,22 @@ const item = (status) => ({ reminder_id: "r", time: "08:00", text: "Anything", i
 
 test("on an item of today whose time has passed, it hides the item, whatever the reminder", () => {
   for (const reminder of [daily, weekly, once]) {
-    assert.equal(whatTheXDoesToday(item("missed"), reminder), HIDE_TODAY);
+    assert.equal(whatTheXDoesToday(item("unknown"), reminder), HIDE_TODAY);
+  }
+});
+
+test("on an item that the device reported as done or missed, it hides the item too", () => {
+  for (const status of ["done", "missed"]) {
+    for (const reminder of [daily, weekly, once]) {
+      assert.equal(whatTheXDoesToday(item(status), reminder), HIDE_TODAY, status);
+    }
+  }
+});
+
+test("an item that is ringing or snoozed is not over: the X treats it like one still to come", () => {
+  for (const status of ["ringing", "snoozed"]) {
+    assert.equal(whatTheXDoesToday(item(status), daily), ASK_ABOUT_TODAY, status);
+    assert.equal(whatTheXDoesToday(item(status), once), REMOVE_AT_ONCE, status);
   }
 });
 

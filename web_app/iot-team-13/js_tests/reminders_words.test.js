@@ -93,6 +93,11 @@ test("it counts what is still to come", () => {
 
 test("when everything of today has passed", () => {
   assert.equal(todaysSummary([item("missed"), item("missed")], 2), "Today: nothing more to come");
+  assert.equal(todaysSummary([item("unknown"), item("done")], 2), "Today: nothing more to come");
+});
+
+test("an item that is ringing or snoozed still counts as to come", () => {
+  assert.equal(todaysSummary([item("done"), item("snoozed"), item("ringing"), item("waiting")], 4), "Today: 3 still to come");
 });
 
 // --- The pictures ------------------------------------------------------------------------------
@@ -104,7 +109,9 @@ test("every icon of the catalog has a picture, and so does the usual one", () =>
 });
 
 test("the marks of the card have pictures", () => {
-  for (const name of ["reminder_missed", "forward", "down"]) assert.ok(hasIcon(name), name);
+  for (const name of ["reminder_missed", "reminder_unknown", "reminder_done", "reminder_ringing", "reminder_snoozed", "forward", "down"]) {
+    assert.ok(hasIcon(name), name);
+  }
 });
 
 // --- A date in words nobody can misread, and the second Add button --------------------------------
