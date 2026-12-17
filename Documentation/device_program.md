@@ -1,0 +1,163 @@
+# The device's program
+
+How `ESP32/smart_screen/smart_screen.ino` works. The server's side of every request is in
+[server_api_for_the_device.md](server_api_for_the_device.md); this document does not repeat
+it. Building and uploading: [arduino_setup.md](arduino_setup.md). Wiring:
+[connection diagram](connection%20diagram/README.md).
+
+## What it does
+
+The board is a 480 × 320 touch screen lying on its side. It shows the screens designed in the
+web app's editor (a clock, the date, today's reminders, a room sensor and more, on a
+background picture), rings when a reminder's time comes, and tells the server what happened.
+It keeps working without internet, from what it saved.
+
+```text
+            every 2 s                       when something is new
+ board ── POST heartbeat ──► server     board ── GET layout / pictures / reminders ──► server
+       ◄── time + what is newest ──          ◄── JSON / JPEG ──
+
+            when a reminder rings / is snoozed / done / missed
+ board ── POST reports ──► server  ──► web app shows "Ringing", "Snoozed until", "Done", "Missed"
+```
+
+The board always starts the conversation. The server never calls it.
+
+## The main loop
+
+`loop()` never waits with `delay()` (only a 5 ms pause), so the screen and the touch keep
+working:
+
+1. `lv_timer_handler()`: LVGL draws and reads the touch.
+2. A touch on Done or Snooze, or a swipe, is handled here (the touch callback only sets a flag).
+3. Reports that were just added are sent.
+4. Every `ask_again_in_seconds` (2 s): one heartbeat.
+5. The room sensor is read every 5 s.
+6. 16 ms of sound is written when a reminder rings.
+
+A one-second LVGL timer updates the clocks, the dates and the reminders list, and checks
+whether a reminder should ring.
+
+## The heartbeat
+
+Every heartbeat sends what the board has (`has.layout_revision`, `has.reminders_up_to`) and
+reads the answer:
+
+- **The time:** `device_date` and `device_time` set the board's clock (`settimeofday`, no time
+  zone applied) and are written to the DS3231.
+- **The layout:** if `layout.revision` is not the one the board has, it fetches the layout.
+- **The reminders:** if `complete_up_to` is not the same text the board has, it fetches them.
+  It is kept as a string and compared only for "the same", never as a time.
+- Then it sends any reports still waiting, and fetches at most one missing background picture.
+
+A failed request changes nothing: the board keeps what it has and tries again at the next
+heartbeat. Every request prints its status to the Serial Monitor, and the answer when the
+status is not 200.
+
+## Time without internet
+
+On start, before Wi-Fi, the board reads the **DS3231** clock (on its own I2C bus, `Wire1`,
+IO17/IO18) and sets its clock from it. So it knows the time, and can ring, with no internet.
+Every heartbeat then corrects both clocks. NTP is not used: it is blocked on the networks the
+team tested.
+
+If the clock unit has no time and there is no internet, the board shows `--:--` and rings
+nothing until the first heartbeat.
+
+## What is saved, and where
+
+| What | Where | Survives a restart |
+|---|---|---|
+| The reminders (the server's JSON, as it came) | FFat file `/reminders.json` | Yes |
+| The layout | FFat file `/layout.json` | Yes |
+| Background pictures (decoded) | PSRAM, by address | No: fetched again when online |
+| Reports not yet received by the server | Memory (up to 50) | No |
+| Brightness and volume | Memory, set on the device only | No |
+
+## Today's reminders
+
+The server sends rules ("every day at 08:00"); the board decides which are due today with
+`isDueOn`, the rule of section 7 of the server's document:
+
+1. The day is one of its days (`once` / `daily` / `weekly`).
+2. It already existed at its time that day (the first 16 characters of `set_at`).
+3. Not if it is in `cleared_today` for today.
+
+On every start the program runs the **13 example cases** from the server's document and
+prints `13 of 13 correct`. At midnight it works out the new day from the saved list, with
+no request.
+
+## Ringing and reports
+
+When the clock reaches a due reminder's minute, a full-screen ringing view shows its time
+and text with **Done** and **Snooze**, and the speaker plays a chime.
+
+| Rule | Value (constant at the top of the file) |
+|---|---|
+| How long it rings | `RING_SECONDS` = 60 |
+| How long a snooze is | `SNOOZE_SECONDS` = 300 |
+| Most snoozes | `MOST_SNOOZES` = 3; on the 4th ring there is no Snooze button |
+
+| Event | Report sent (`what`) |
+|---|---|
+| It starts ringing | `rang` |
+| Snooze touched, or the minute ends with no touch | `snoozed`, with `until` = `HH:MM` |
+| Done touched | `done`; it does not ring again today |
+| The 4th ring ends with no touch | `missed`; it does not ring again today |
+
+Each report has its own `id` (the device's time and a counter), the reminder's `id`, the day
+it was due and the moment it happened. Reports are kept until the server lists their id in
+`received` or `refused`. For a demonstration the three constants can be made small (ring
+10 s, snooze 20 s).
+
+## Drawing the layout
+
+The layout is a grid of 6 × 4 cells of 80 px. A widget of size `WxH` at `col`, `row` is
+drawn at x = col × 80, y = row × 80, 5 px inside its cells.
+
+| Widget | On the board |
+|---|---|
+| `clock` | Floating text, as big as fits (font 48, or 24 when too wide); 12h/24h and seconds from its settings |
+| `date` | Floating; short (`Wed 16 Dec`) or long (`WEDNESDAY` over `16 December`); smaller font when too wide |
+| `reminders` | A card: `Today`, how many are to come, and up to 5 rows in order of time; passed ones in grey |
+| `room_climate` | A card: `Room` and the DHT11's values, like `19.8°C  53%`; °F when its `units` say so |
+| `weather`, `stock`, `exchange_rate` | A card with its title and `--`: the server provides no values yet |
+| An unknown type | An empty card |
+
+**Background pictures.** Each JPEG (480 × 320, about 8.5 KB) is downloaded once, decoded once
+with JPEGDEC into 16-bit pixels in PSRAM (300 KB), and shown behind the widgets with an
+`lv_image`. On the board a picture was ready in about 600 ms. Until it arrives, the
+background is the plain colour `0x26324A`.
+
+**Several screens.** A swipe left shows the next screen, a swipe right the one before, at
+once. Dots at the bottom show which screen is on. Swipes are ignored while a reminder rings
+or the settings panel is open. After a new layout, the board stays on the same screen.
+
+## The room sensor
+
+The DHT11's data pin is on P1 RX (GPIO44). It is read every 5 s; a failed reading keeps the
+last good value. The values are shown on the device only: the server has no address for
+them yet.
+
+## The settings panel
+
+The gear button (top right) slides down a panel with a brightness slider (backlight PWM on
+GPIO 1, never fully dark), a volume slider for the chime, and a Test sound button. These
+stay on the device; the server knows nothing about them.
+
+## Known limits
+
+- Weather, stock and exchange rate show `--` until the server provides their values.
+- Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters.
+- Pictures and waiting reports are kept in memory only, not across a restart.
+- Each request opens a new `https` connection and briefly pauses the screen (about 0.5–1 s
+  every 2 s); it was acceptable in testing.
+- The board runs on USB-C only: the LiPo battery was removed for safety.
+
+## How it was built
+
+The program was built and tested on the board in steps, each adding one part and keeping
+everything before it: the first heartbeat, the heartbeat loop, the clock in landscape with
+the DS3231, the reminders, ringing and reports, and the layout in four pieces (positions,
+widget settings, background pictures, swiping), then the room sensor. The hardware tests of
+each part are in the hardware unit tests report.

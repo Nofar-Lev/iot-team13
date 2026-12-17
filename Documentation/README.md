@@ -2,8 +2,17 @@
 
 The wiring diagram and the instructions for operating the project.
 
-* `connection diagram`: the wiring diagram of the device, with its Fritzing file (FZZ format).
-  Nothing there yet.
+* `connection diagram`: the wiring diagram of the device: the board, the DS3231 clock and the
+  DHT11 room sensor through a breadboard, with a table of every wire and the reasons for each
+  pin choice.
+* `device_program.md`: how the device's program works: the heartbeat, keeping the time with
+  no internet, what it saves, which reminders are due today, ringing and its reports, drawing
+  the layout with its background pictures and screens, the room sensor, and its known limits.
+* `arduino_setup.md`: how to build the device's program and upload it to the board: the board
+  package, the libraries and their versions, `lv_conf.h`, the Tools menu settings,
+  `secrets.h`, the network, and the problems met on the way with their fixes.
+* `hardware_unit_tests.pdf`: the unit tests of every hardware part and of the network: how
+  each was tested, the results, and the test program's file name.
 * `server_api_for_the_device.md`: for whoever programs the device: every address of the
   server that the device calls, what it sends, what comes back, and what each field means.
   A test of the web app compares every example in it with what the server really answers.

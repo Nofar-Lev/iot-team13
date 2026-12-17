@@ -1,2 +1,5 @@
 # Don't track cache files
 *.pyc
+
+# Wi-Fi password and server address: never uploaded
+secrets.h
