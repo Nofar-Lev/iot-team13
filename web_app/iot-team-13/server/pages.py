@@ -17,6 +17,8 @@ FILE_TYPES = {
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
     ".jpg": "image/jpeg",
+    ".png": "image/png",
+    ".webmanifest": "application/manifest+json",
 }
 
 # Files that a browser may keep and use again without asking the server: the background

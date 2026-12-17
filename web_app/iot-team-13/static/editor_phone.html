@@ -7,6 +7,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f3f1ed">
   <title>Smart Screen: display editor</title>
+  <!-- The picture in the browser's tab. The .png is for browsers that cannot show the .svg;
+       "sizes" on it is what makes the others choose the .svg. -->
+  <link rel="icon" type="image/png" sizes="32x32" href="static/favicon.png">
+  <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
+  <!-- For a phone's home screen, when the app is added to it: its name, its icon, and that it
+       opens without the browser's bars (app.webmanifest). An iPhone takes its icon from the
+       second line. -->
+  <link rel="manifest" href="static/app.webmanifest">
+  <link rel="apple-touch-icon" href="static/app_icon_180.png">
   <link rel="stylesheet" href="static/css/display.css">
   <link rel="stylesheet" href="static/css/base.css">
   <link rel="stylesheet" href="static/css/dialog.css">
