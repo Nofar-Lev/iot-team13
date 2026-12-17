@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The app's icon on a phone's home screen. The whole icon is the device's screen: its
+       colour reaches every edge, and the phone cuts the square to its own shape (a rounded
+       square on a Galaxy and an iPhone, a circle on some others). So everything that matters
+       sits in the middle, inside the circle that survives every cut.
+       The .png files are made from this file by tools/make_icon_pictures.py: run it after a change. -->
+  <rect width="64" height="64" fill="#4F5BD5"/>
+  <g transform="translate(32 32) scale(1.75) translate(-16 -15)">
+    <rect x="4" y="8" width="12" height="14" rx="2" fill="#fff"/>
+    <rect x="18" y="8" width="10" height="6" rx="1.5" fill="#FFC933"/>
+    <rect x="18" y="16" width="10" height="6" rx="1.5" fill="#fff"/>
+    <path transform="translate(4.36 9.06) scale(.47)" fill="#4F5BD5" d="M12 2.5a1.6 1.6 0 0 0-1.6 1.6v.5C7.6 5.3 5.8 7.7 5.8 10.6v3.2c0 .9-.4 1.7-1 2.4l-.7.8c-.8.9-.2 2.2 1 2.2h13.8c1.2 0 1.8-1.3 1-2.2l-.7-.8c-.6-.7-1-1.5-1-2.4v-3.2c0-2.9-1.8-5.3-4.6-6v-.5A1.6 1.6 0 0 0 12 2.5zM9.6 20.4h4.8a2.4 2.4 0 0 1-4.8 0z"/>
+  </g>
+</svg>
