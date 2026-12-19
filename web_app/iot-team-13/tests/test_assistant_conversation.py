@@ -122,6 +122,56 @@ def test_pressing_the_microphone_to_answer_keeps_the_question():
     assert conversation.heard("at nine") == "what was understood so far"
 
 
+def test_the_question_stays_in_sight_while_its_answer_is_spoken():
+    conversation, _ = make_one_that_asked()
+    conversation.start_listening()
+    assert conversation.as_json()["message"] == "At what time?"
+
+
+def test_with_nothing_heard_the_question_waits_again():
+    conversation, _ = make_one_that_asked()
+    conversation.start_listening()
+    conversation.stop_listening()
+    assert (conversation.stage, conversation.as_json()["message"]) == (ASKING, "At what time?")
+    assert conversation.as_json()["seconds_left"] == 60
+    assert conversation.heard("at nine") == "what was understood so far"
+
+
+def test_with_nothing_heard_and_nothing_asked_it_is_over():
+    conversation, _ = make_conversation()
+    conversation.start_listening()
+    conversation.stop_listening()
+    assert (conversation.stage, conversation.as_json()["message"]) == (CANCELLED, "Nothing was heard.")
+
+
+def test_listening_gives_up_after_25_seconds():
+    conversation, clock = make_conversation()
+    conversation.start_listening()
+    clock.wait(24)
+    assert conversation.stage == LISTENING
+    clock.wait(1)
+    assert conversation.stage == CANCELLED
+
+
+def test_the_microphone_going_off_late_does_not_disturb_what_came_after():
+    conversation, _ = make_conversation()
+    conversation.start_listening()
+    conversation.heard("remind me to take my pills at nine")
+    conversation.propose("Add reminder: Take pills?", A_COMMAND)
+    conversation.stop_listening()
+    assert conversation.stage == CONFIRMING
+
+
+def test_the_microphone_drops_a_command_that_waits_for_yes():
+    """Yes and No are pressed, not spoken. The microphone says it again, differently."""
+    conversation, _ = make_conversation()
+    conversation.heard("remind me to take my pills at nine")
+    conversation.propose("Add reminder: Take pills?", A_COMMAND)
+    conversation.start_listening()
+    with pytest.raises(WrongStage):
+        conversation.answer(yes=True)
+
+
 def test_a_question_waits_60_seconds():
     conversation, clock = make_one_that_asked()
     clock.wait(59)

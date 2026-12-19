@@ -1,9 +1,8 @@
 # Design decisions: the voice assistant
 
-**Status: on the web app, adding and removing reminders by typing a sentence works, with a
-stand-in for the AI that knows a few English sentences. The Voice page works on the web page
-that plays the device. Not built yet: the Voice page on the real device, the AI model, speech,
-and changing a reminder.**
+**Status: on the web app, adding, changing and removing reminders by typing or saying a sentence works,
+understood by Gemini, which also answers questions. The Voice page works on the web page that
+plays the device. Not built yet: the Voice page on the real device.**
 
 ## What it is
 
@@ -44,7 +43,18 @@ Typing in the box works the same way as speaking.
   button needs a place that is always there. The button appears on it only once the device's
   own microphone works.
 - **A clarifying question waits 60 seconds.** After that, "at nine" is a sentence of its own.
-- **"Yes", "no" and "cancel" may be typed or said,** but only alone: "no, at ten" is not a No.
+- **Yes and No are pressed, not spoken.** The question has to be read anyway, so whoever reads it
+  is near enough to press. Pressing the microphone while a Yes is awaited drops that command and
+  starts a new one, to say it again differently. "Yes", "no" and "cancel" may be typed, alone.
+- **A clarifying question can be answered by voice,** and stays in sight meanwhile. If nothing is
+  heard, it waits again.
+- **Two seconds with no new words mean that the person has finished.** The browser would decide
+  so at the first short pause, and cut off "do sport every day... at 5 am" before the time.
+  Pressing the microphone again finishes sooner. What was heard is then sent without pressing
+  Send, which is safe, because nothing is saved without a Yes.
+- **The microphone gives up after 20 seconds.**
+- **The microphone works on a phone only at an https address.** That is the browsers' rule (the
+  one exception is `localhost`). The online server has one.
 - **No screen has the reminders widget:** a temporary page shows it for 10 seconds, and says how
   to keep it. The saved layout is not touched: it may be full, someone may be editing it, and
   asking for a reminder should not change a screen that someone designed.
@@ -74,6 +84,18 @@ Typing in the box works the same way as speaking.
   confirmation shows the day and the time, so a wrong guess is seen before it is saved.
 - **Which reminder?** To change or remove a reminder, the assistant finds it by its text. If
   two match, or none, it asks or says so instead of guessing.
+- **A reminder can also be named by its place:** "the second reminder", "the last one". It counts
+  today's list on the website, from the top. The other days need a name, because their list is
+  folded. The device's widget has only 5 rows, so on a full day its second row can be another
+  one: the question names the reminder before anything is saved. "Which one?" numbers its
+  choices, and then the place counts those.
+- **Changing keeps what was not mentioned.** The question shows how it was and how it will be.
+- **"Move it to ten" stays in the same half of the day:** from 21:00 to 22:00, and from 08:00 to
+  10:00. People say which half only when it changes.
+- **Changing a repeating reminder changes all its days.** For one day only, the assistant says
+  that it cannot: changing every day would be more than was asked for.
+- **A change is checked again after the Yes.** If someone changed the reminder in the meantime,
+  nothing is saved, because the Yes was about what was shown.
 - **Removing a repeating reminder** offers the same choice as the X button: only today, or
   completely.
 - **Answers are short**, two or three sentences, because the screen is small.
@@ -100,6 +122,18 @@ small piece of code that carries it out. Adding a command later means adding one
 - **The AI model is given the sentence and the list of commands.** It answers either "run
   this command with these details" or a short answer to a question. A command is carried out
   by the same code as the reminders form.
+- **The AI only reads, and our code decides.** Gemini says which command was meant and with which
+  details. Our code says which detail is missing, which nine o'clock "nine" is, whether the
+  reminder follows the rules, and which reminder "pills" is. What a plain rule can decide is not
+  left to the AI, so it always comes out the same, and a mistake of the AI is seen in the
+  question before anything is saved.
+- **A long text is shortened by the AI** to what a reminder may hold. The question shows it.
+- **When the AI does not answer** in about 10 seconds, or its free limit is used up, the page says
+  so and nothing is saved. There is no simpler stand-in for that moment: it would understand
+  less, and guess wrong just when nobody expects it.
+- **The key is in the environment of the server** (`GEMINI_API_KEY`), never in the project.
+- **The tests never ask Gemini.** They use a stand-in with a few sentence patterns
+  (`tests/fake_brain.py`). `tools/try_the_assistant.py` asks the real one, by hand.
 - **The device hears of it through the heartbeat.** The heartbeat's answer carries the
   conversation's revision. When it changes, the device fetches the conversation and opens the
   Voice page. So it can appear up to 2 seconds late.
@@ -111,7 +145,12 @@ small piece of code that carries it out. Adding a command later means adding one
 ## Privacy
 
 The browser's speech recognition sends the audio to Google to turn it into text. The text is
-then sent to the AI service. Nothing else about the user is sent.
+then sent to the AI service, Gemini, with the date and the time, and with what was understood
+before a clarifying question. The list of reminders is not sent: so "my medicine" does not find
+"Take my pills", and the user has to use a word of the reminder, or its place in the list. "Which
+one?" does send the names that are in that question. Google is asked not to keep the
+request for later retrieval. On the free tier, Google may use what is sent to improve its
+products.
 
 ## Later
 

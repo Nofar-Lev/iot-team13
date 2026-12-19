@@ -33,6 +33,9 @@ const fetchConversation = () => ask("api/assistant", { cache: "no-store" });
 export const sendSentence = (text, revision = null) =>
   send("api/assistant", revision === null ? { text } : { text, revision });
 
+/** The microphone was switched on, or off again with nothing heard. */
+export const sendListening = (isOn) => send("api/assistant/listening", { on: isOn });
+
 /** name: the button that was pressed (assistant_words.js). revision: of the question it was drawn for. */
 export const sendPressedButton = (name, revision) =>
   (name === "cancel" ? sendSentence("cancel") : send("api/assistant/answer", { yes: name === "yes", revision }));
@@ -42,12 +45,13 @@ export const sendPressedButton = (name, revision) =>
  *
  * onChange(conversation, justOpened): it is another one than before. justOpened: the page did
  *     not see it happen; it was just opened, or was disconnected for a while.
- * onSeconds(seconds): how many seconds are left to answer, once a second. null: no limit.
+ * onSeconds(seconds): how many seconds are left to answer, once a second. null: no limit, or
+ *     none to show: nobody should feel hurried while they speak.
  *
  * Returns:
  *   latest()               the conversation as this page knows it, or null
  *   onNews(name, details)  hand it the live channel's news
- *   send(request)          send something (one of the two above, as a function), and take in
+ *   send(request)          send something (one of those above, as a function), and take in
  *                          what the conversation has become. Answers { ok, problem }
  */
 export function followConversation({ onChange, onSeconds }) {
@@ -77,7 +81,7 @@ export function followConversation({ onChange, onSeconds }) {
     const deadline = Date.now() + Math.max(1, current.seconds_left) * 1000;
     const tick = () => {
       const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      onSeconds(seconds);
+      onSeconds(current.stage === "listening" ? null : seconds);
       if (seconds === 0) {
         clearInterval(everySecond);
         catchUp(false);   // the server says what became of it

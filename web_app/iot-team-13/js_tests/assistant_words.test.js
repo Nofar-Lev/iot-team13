@@ -20,6 +20,11 @@ test("the stages with no message of their own say what is happening", () => {
   assert.equal(whatToShow(conversation("thinking")).message, "Thinking…");
 });
 
+test("the question that is being answered stays in sight while listening", () => {
+  const shown = whatToShow(conversation("listening", { heard: null, message: "At what time?" }));
+  assert.deepEqual([shown.heard, shown.message], ["Listening…", "At what time?"]);
+});
+
 test("what was heard and the server's message are shown as they are", () => {
   const shown = whatToShow(conversation("confirming", { message: "Add reminder?" }));
   assert.equal(shown.heard, "You said: remind me to stretch");

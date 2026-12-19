@@ -27,7 +27,11 @@ export function whatToShow(conversation) {
   if (stage === "idle") return null;
 
   const shown = { heard: heard ? `You said: ${heard}` : "", message: message ?? "", buttons: [] };
-  if (stage === "listening") shown.message = "Listening…";
+  if (stage === "listening") {
+    // With a message, it is the question that is being answered, and it stays in sight.
+    if (message) shown.heard = "Listening…";
+    else shown.message = "Listening…";
+  }
   if (stage === "thinking") shown.message = "Thinking…";
   if (stage === "asking") shown.buttons = CANCEL;
   if (stage === "confirming") shown.buttons = YES_AND_NO;

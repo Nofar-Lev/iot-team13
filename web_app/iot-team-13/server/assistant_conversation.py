@@ -3,7 +3,7 @@
 There is only one conversation at a time. It goes through these stages:
 
     idle        nothing is happening; the device shows its normal screen
-    listening   the microphone is on
+    listening   the microphone is on (for 25 seconds at most)
     thinking    a sentence was heard, and it is being understood
     asking      a detail is missing, and the user was asked for it ("At what time?", for 60 seconds)
     confirming  a command is ready, and waits for Yes or No (for 30 seconds)
@@ -27,6 +27,9 @@ SECONDS_TO_CONFIRM = 30
 # How long a clarifying question waits. After that, "at nine" is a sentence of its own, and not
 # the answer to something that was asked an hour ago.
 SECONDS_TO_ANSWER = 60
+# The page stops listening after 20 seconds. This is for a page that was closed meanwhile: it
+# is a little longer, so that a sentence that is on its way still arrives in time.
+SECONDS_TO_LISTEN = 25
 
 IDLE, LISTENING, THINKING, ASKING, CONFIRMING, DONE, CANCELLED, FAILED = (
     "idle", "listening", "thinking", "asking", "confirming", "done", "cancelled", "failed")
@@ -77,8 +80,17 @@ class AssistantConversation:
         """The microphone was pressed. Whatever was going on is replaced, except a question
         that waits: the microphone is how its answer is spoken."""
         unfinished = self._what_waits_for_an_answer()
+        question = self._message if unfinished is not None else None
         self._start_over(LISTENING)
+        self._message = question   # it stays in sight while its answer is spoken
         self._wait_for_an_answer(unfinished)
+        self._deadline = self._timers.now() + SECONDS_TO_LISTEN
+
+    def stop_listening(self) -> None:
+        """The microphone is off, and nothing was heard. A question that was waiting waits again.
+        Nothing happens if the conversation has moved on already."""
+        if self.stage == LISTENING:
+            self._nothing_was_heard()
 
     def heard(self, sentence: str) -> Any:
         """A sentence arrived, spoken or typed. It replaces whatever was going on.
@@ -173,10 +185,21 @@ class AssistantConversation:
 
     def _cancel_if_too_late(self) -> None:
         """Nobody answered in time: the command is dropped and nothing is saved."""
+        if self._stage == LISTENING and self._timers.now() >= self._deadline:
+            self._nothing_was_heard()
         if self._stage in (ASKING, CONFIRMING) and self._timers.now() >= self._deadline:
             self._set(CANCELLED, message="Cancelled")
 
+    def _nothing_was_heard(self) -> None:
+        question, unfinished = self._message, self._unfinished
+        if unfinished is None:
+            self._set(CANCELLED, message="Nothing was heard.")
+            return
+        self._set(ASKING, message=question)
+        self._deadline = self._timers.now() + SECONDS_TO_ANSWER
+        self._wait_for_an_answer(unfinished)
+
     def _seconds_left(self) -> Optional[int]:
-        if self._stage not in (ASKING, CONFIRMING):
+        if self._stage not in (LISTENING, ASKING, CONFIRMING):
             return None
         return max(0, round(self._deadline - self._timers.now()))

@@ -72,6 +72,16 @@ def test_a_command_opens_the_page_and_yes_leads_to_the_list_with_the_new_one_lit
     is_on(device, "1")
 
 
+def test_a_changed_reminder_is_lit_up_at_its_new_time(open_page, say):
+    device = open_device(open_page)
+    for sentence in ("remind me to take my pills at nine", "yes", "move the last reminder to ten"):
+        say(sentence)
+    expect(device.locator(MESSAGE)).to_have_text('Change "Take my pills" from today at 21:00 to today at 22:00?')
+    device.click(YES)
+    is_on(device, "1")
+    expect(device.locator(CHANGED)).to_contain_text("22:00")
+
+
 def test_no_goes_back_to_the_page_that_was_on(open_page, say):
     device = open_device(open_page)
     device.keyboard.press("ArrowRight")

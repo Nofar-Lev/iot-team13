@@ -349,8 +349,9 @@ def test_the_edit_button_opens_the_editor(open_page):
     home.wait_for_selector("body[data-ready]")
 
 
-def test_the_microphone_button_says_that_it_is_not_built_yet(open_page):
-    home = open_page("/", DESKTOP)
+def test_the_microphone_button_says_so_in_a_browser_that_cannot_turn_speech_into_text(open_page):
+    home = open_page("/", DESKTOP, prepare=lambda page: page.add_init_script(
+        "delete window.SpeechRecognition; delete window.webkitSpeechRecognition;"))
     home.wait_for_selector("body[data-ready]")
     home.click("#microphone-button")
-    expect(home.locator(".toast")).to_contain_text("not built yet")
+    expect(home.locator(".toast")).to_contain_text("cannot turn speech into text")

@@ -3,15 +3,17 @@
 The pretend moment is Wednesday, 2 December 2026, at 12:15.
 """
 import threading
+from dataclasses import replace
 
 import pytest
 from flask import Flask
 
 from clock_the_test_moves import ClockTheTestMoves
+from fake_brain import FakeBrain
 from reminder_helpers import ClockTheTestSets, evening_pills
 from server.app import create_app
 from server.assistant_api import create_assistant_api
-from server.assistant_brain import Command, Question
+from server.assistant_brain import Answer, BrainFailed, Command
 from server.assistant_commands import Done, Ready
 from server.assistant_conversation import AssistantConversation
 from server.live_updates import LiveUpdates
@@ -19,7 +21,7 @@ from server.live_updates import LiveUpdates
 
 @pytest.fixture
 def app(config):
-    return create_app(config, clock=ClockTheTestSets("2026-12-02 12:15"))
+    return create_app(config, clock=ClockTheTestSets("2026-12-02 12:15"), brain=FakeBrain())
 
 
 @pytest.fixture
@@ -86,7 +88,7 @@ def test_a_reminder_that_does_not_exist(client):
     assert say(client, "delete my gym reminder")["stage"] == "failed"
 
 
-def test_a_general_question_is_not_answered_yet(client):
+def test_the_answer_to_a_question_is_shown(client):
     asked = say(client, "What is the capital of France?")
     assert (asked["stage"], asked["message"]) == ("done", "I can't answer questions yet.")
 
@@ -110,6 +112,16 @@ def test_more_than_yes_is_a_sentence_and_not_a_yes(client):
     say(client, "remind me to take my pills at nine")
     say(client, "yes but at ten")
     assert texts(client) == []
+
+
+def test_the_microphone_is_said_to_be_on_and_off(client):
+    assert client.post("/api/assistant/listening", json={"on": True}).get_json()["stage"] == "listening"
+    assert client.post("/api/assistant/listening", json={"on": False}).get_json()["stage"] == "cancelled"
+
+
+@pytest.mark.parametrize("body", [None, {}, {"on": "yes"}])
+def test_the_microphone_is_on_or_off_and_nothing_else(client, body):
+    assert client.post("/api/assistant/listening", json=body).status_code == 400
 
 
 # ---- Answers that come too late ------------------------------------------------------------------
@@ -213,11 +225,30 @@ def test_a_brain_that_fails_does_not_leave_the_card_thinking():
     assert say(client, "do it")["stage"] == "failed"
 
 
+def test_a_brain_that_cannot_answer_says_why():
+    def fail(*_):
+        raise BrainFailed("The limit is used up.")
+    client, _, _ = small_app(fail)
+    failed = say(client, "do it")
+    assert (failed["stage"], failed["message"]) == ("failed", "The limit is used up.")
+
+
+def test_without_a_key_the_assistant_says_so_and_the_rest_works(config):
+    client = create_app(replace(config, gemini_api_key=None)).test_client()
+    failed = say(client, "remind me to take my pills at nine")
+    assert failed["stage"] == "failed" and "not set up" in failed["message"]
+    assert client.get("/api/reminders").status_code == 200
+
+
+def test_the_key_is_not_shown_where_the_configuration_is_printed(config):
+    assert "secret-key" not in repr(replace(config, gemini_api_key="secret-key"))
+
+
 def test_a_sentence_that_comes_while_the_brain_thinks_replaces_the_first():
     def understand(text, *_):
         if text == "slow":
             assert say(client, "quick")["message"] == "Do it?"   # it does not wait for the slow one
-            return Question("slow")
+            return Answer("slow")
         return Command("anything", {})
     client, _, _ = small_app(understand)
     assert say(client, "slow")["heard"] == "quick"

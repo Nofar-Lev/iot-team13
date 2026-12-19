@@ -2,6 +2,8 @@
 
     GET  /api/assistant          the conversation as it is now
     POST /api/assistant          a sentence, spoken or typed:  {"text": "remind me to..."}
+    POST /api/assistant/listening   the microphone was switched on, or off again with nothing
+                                    heard:  {"on": true}
     POST /api/assistant/answer   Yes or No to what was proposed:  {"yes": true, "revision": 7}
 
 Each answers with the conversation (assistant_conversation.py): its stage, its message, how many
@@ -30,7 +32,7 @@ from typing import Any, Callable, Optional
 
 from flask import Blueprint, current_app, jsonify, request
 
-from .assistant_brain import FakeBrain, Question, Unfinished
+from .assistant_brain import Answer, BrainFailed, Unfinished
 from .assistant_commands import AssistantCommands, Ready, Refused
 from .assistant_conversation import CONFIRMING, AssistantConversation
 from .live_updates import LiveUpdates
@@ -42,16 +44,15 @@ LONGEST_SENTENCE = 500
 YES_OR_NO = {"yes": True, "no": False}
 CANCEL = "cancel"
 
-NO_ANSWERS_YET = "I can't answer questions yet."
 SOMETHING_WENT_WRONG = "Something went wrong. Nothing was saved."
 
 
 def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates, clock: Callable[[], datetime],
-                         brain: Any = None, conversation: Optional[AssistantConversation] = None) -> Blueprint:
+                         brain: Any, conversation: Optional[AssistantConversation] = None) -> Blueprint:
     """clock: the date and the time of day it is now where the device is.
-    brain, conversation: the tests hand in their own."""
+    brain: what understands the sentences (assistant_brain.py).
+    conversation: the tests hand in their own."""
     assistant_api = Blueprint("assistant_api", __name__)
-    brain = brain or FakeBrain()
     conversation = conversation or AssistantConversation()
 
     # The server handles several requests at the same time, and they share one conversation.
@@ -70,8 +71,8 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
             conversation.ask(outcome.question, outcome)
         elif isinstance(outcome, Refused):
             conversation.fail(outcome.reason)
-        elif isinstance(outcome, Question):
-            conversation.finish(NO_ANSWERS_YET)
+        elif isinstance(outcome, Answer):
+            conversation.finish(outcome.text)
         else:
             conversation.finish(outcome.message, outcome.show, outcome.changed)
 
@@ -138,10 +139,26 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
             try:
                 if problem:
                     raise problem
-                is_a_command = not isinstance(understood, (Unfinished, Question))
+                is_a_command = not isinstance(understood, (Unfinished, Answer))
                 move_on(commands.prepare(understood) if is_a_command else understood)
+            except BrainFailed as failure:
+                conversation.fail(str(failure))
             except Exception:
                 something_went_wrong()
+            announce()
+            return jsonify(conversation.as_json())
+
+    @assistant_api.post("/api/assistant/listening")
+    def microphone_on_or_off():
+        body = request.get_json(silent=True)
+        is_on = body.get("on") if isinstance(body, dict) else None
+        if not isinstance(is_on, bool):
+            return jsonify({"errors": ['Say whether the microphone is on: {"on": true}.']}), 400
+        with one_at_a_time:
+            if is_on:
+                conversation.start_listening()
+            else:
+                conversation.stop_listening()
             announce()
             return jsonify(conversation.as_json())
 

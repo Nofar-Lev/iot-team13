@@ -1,4 +1,4 @@
-"""Carrying out what the assistant understood: adding a reminder, and removing one.
+"""Carrying out what the assistant understood: adding, changing and removing a reminder.
 
 The brain (assistant_brain.py) says what a sentence asks for. This file does it, in two steps,
 because the user's Yes comes between them:
@@ -26,14 +26,16 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Iterable, Optional, Union
 
-from .assistant_brain import ADD_REMINDER, REMOVE_REMINDER, Command, Unfinished
+from .assistant_brain import (
+    ADD_REMINDER, CHANGE_REMINDER, REMOVE_REMINDER, Command, Unfinished, changed_time_and_repeat,
+)
 from .day_closing import DayClosing
 from .item_reports_store import ItemReportsStore
 from .live_updates import LiveUpdates
 from .reminder_catalog import ReminderCatalog
 from .reminder_store import Reminder, ReminderStore, as_the_admin_wrote_it
-from .reminder_validation import DAILY, ONCE, date_of, problems_of_new_reminder, tidied
-from .todays_items import STILL_AHEAD, is_due_on, todays_items
+from .reminder_validation import DAILY, ONCE, date_of, problems_of_changed_reminder, problems_of_new_reminder, tidied
+from .todays_items import STILL_AHEAD, is_due_on, reminders_of_other_days, todays_items
 
 # The widget that shows what these commands change, as the widget catalog names it.
 REMINDERS_WIDGET = "reminders"
@@ -67,6 +69,7 @@ class AssistantCommands:
         self._clock = clock
         self._commands = {
             ADD_REMINDER: _AddReminder(store, catalog, live_updates),
+            CHANGE_REMINDER: _ChangeReminder(store, catalog, live_updates),
             REMOVE_REMINDER: _RemoveReminder(store, catalog, day_closing, reports, live_updates),
         }
 
@@ -107,9 +110,7 @@ class _AddReminder:
         added = self._store.add(reminder)
         _announce_the_change(self._store, self._live_updates)
         is_today = is_due_on(added, now.date())
-        when = _when_in_words(reminder, self._catalog, now.date())
-        # The list will show one that is for today. Of any other, the words must say when it comes.
-        message = "Added ✓" if is_today else f"Added ✓ {when[0].upper()}{when[1:]}"
+        message = _done_in_words("Added ✓", reminder, self._catalog, now.date(), is_today)
         return Done(message, REMINDERS_WIDGET, {"reminder_id": added["id"], "removed": False, "is_today": is_today})
 
     @staticmethod
@@ -123,14 +124,184 @@ class _AddReminder:
         return Refused(" ".join(problems.values()))
 
 
+# ---- Which reminder is meant? -----------------------------------------------------------------
+
+class _Finder:
+    """Finds the reminder that a command is about. The details it looks at:
+
+        text         what the user called the reminder
+        position     its place: 1 is the first, -1 the last
+        among        the ids to choose from, after "Which one?"
+        reminder_id  the one that was found
+
+    Alone, a position counts the lines of today's list on the website, from the top. After "Which
+    one?" it counts the ones in that question. With a text, it counts the ones the text fits.
+    """
+
+    def __init__(self, store: ReminderStore, catalog: ReminderCatalog):
+        self._store = store
+        self._catalog = catalog
+
+    def find(self, command: str, details: dict[str, Any], now: datetime) -> Union[Reminder, Unfinished, Refused]:
+        """The one reminder that is meant, or the question or refusal if it is not clear."""
+        if "reminder_id" in details:
+            return self._store.get(details["reminder_id"]) or Refused(_already_gone(details["text"]))
+
+        said, position = details.get("text"), details.get("position")
+        if "among" in details:
+            return self._among_those_asked_about(command, details, now.date())
+
+        today, others = self._as_on_the_website(now)
+        if said is None:
+            return _at(position, today) or Refused(_no_such_place(len(today)))
+        matching = _matching(said, today + others, lambda reminder: reminder["text"])
+        if not matching:
+            return Refused(f'There is no reminder called "{said}".')
+        if len(matching) == 1:
+            return matching[0]
+        chosen = position is not None and _at(position, matching)
+        return chosen or self._which_one(command, details, matching, now.date())
+
+    def _among_those_asked_about(self, command: str, details: dict[str, Any], today: date) -> Union[Reminder, Unfinished, Refused]:
+        # Counted as they were in the question, also if one of them was removed since.
+        by_id = {reminder["id"]: reminder for reminder in self._store.all()}
+        if "position" in details:
+            chosen_id = _at(details["position"], details["among"])
+            if chosen_id is not None:
+                return by_id.get(chosen_id) or Refused("That reminder was already removed.")
+        choices = [by_id[reminder_id] for reminder_id in details["among"] if reminder_id in by_id]
+        if not choices:
+            return Refused("Those reminders were already removed.")
+        # The user was shown these with their times, so the answer may name a time too.
+        matching = _matching(details.get("text", ""), choices,
+                             lambda reminder: f"{reminder['text']} {_when_in_words(reminder, self._catalog, today)}")
+        if len(matching) == 1:
+            return matching[0]
+        return self._which_one(command, details, matching or choices, today)   # not understood: ask again
+
+    def _which_one(self, command: str, details: dict[str, Any], reminders: list[Reminder], today: date) -> Unfinished:
+        names = [f'{number}. "{reminder["text"]}" ({_when_in_words(reminder, self._catalog, today)})'
+                 for number, reminder in enumerate(reminders, start=1)]
+        # What else was said, such as the new time, is kept for after the answer.
+        others = {name: value for name, value in details.items() if name not in ("text", "position", "among")}
+        return Unfinished(command, {**others, "among": [reminder["id"] for reminder in reminders]}, "which",
+                          f"Which one: {_in_a_list(names, 'or')}?")
+
+    def _as_on_the_website(self, now: datetime) -> tuple[list[Reminder], list[Reminder]]:
+        """Today's reminders, and all the others, each in the order that the website shows them."""
+        today, reminders = now.date(), self._store.all()
+        by_id = {reminder["id"]: reminder for reminder in reminders}
+        of_today = [by_id[item["reminder_id"]] for item in todays_items(reminders, now, self._store.hidden_ids(today))]
+        in_order = of_today + reminders_of_other_days(reminders, today) + reminders
+        ids = list(dict.fromkeys(reminder["id"] for reminder in in_order))   # each one once
+        return of_today, [by_id[reminder_id] for reminder_id in ids[len(of_today):]]
+
+
+def _at(position: int, things: list[Any]) -> Any:
+    """The first is 1, and the last is -1. None if there is no such place."""
+    index = position - 1 if position > 0 else len(things) + position
+    return things[index] if 0 <= index < len(things) else None
+
+
+def _no_such_place(how_many: int) -> str:
+    if how_many == 0:
+        return "Today's list is empty. Say the reminder's name instead."
+    return f"Today's list has only {how_many} reminder{'' if how_many == 1 else 's'}. Say its name instead."
+
+
+# ---- Changing -------------------------------------------------------------------------------
+
+class _ChangeReminder:
+    """The details: which reminder (see _Finder), and "changes" (assistant_brain.completed_change).
+    After the question to confirm also:
+
+        as_shown     the reminder as it was then
+        reminder     the reminder as it will be
+    """
+
+    def __init__(self, store: ReminderStore, catalog: ReminderCatalog, live_updates: LiveUpdates):
+        self._store = store
+        self._catalog = catalog
+        self._live_updates = live_updates
+        self._finder = _Finder(store, catalog)
+
+    def prepare(self, details: dict[str, Any], now: datetime) -> Union[Ready, Unfinished, Refused]:
+        found = self._finder.find(CHANGE_REMINDER, details, now)
+        if not isinstance(found, dict):
+            return found
+        as_it_was, changes = as_the_admin_wrote_it(found), details["changes"]
+        text, when = as_it_was["text"], _when_in_words(as_it_was, self._catalog, now.date())
+        known = {"text": text, "reminder_id": found["id"], "changes": changes}
+
+        repeats = as_it_was["repeat"]["kind"] != ONCE
+        if repeats and "repeat" not in changes and (changes.get("only_today") or "day" in changes):
+            # Doing it for every day would be more than was asked for, and the list would not show it.
+            return Refused(f'"{text}" comes up {when}. It can only be changed for all its days, not for one. '
+                           "Nothing was changed.")
+        if not set(changes) - {"only_today"}:
+            return Unfinished(CHANGE_REMINDER, known, "change",
+                              f'"{text}" comes up {when}. What should change: the time, the day or the words?')
+
+        reminder = {**as_it_was, **changed_time_and_repeat(changes, as_it_was, now.date())}
+        reminder["text"] = changes.get("text", text)
+        problems = problems_of_changed_reminder(reminder, self._catalog, now, as_it_was)
+        if problems:
+            return self._ask_again(known, problems)
+        reminder = tidied(reminder, self._catalog)
+        if reminder == as_it_was:
+            return Refused(f'"{text}" is like that already: {when}. Nothing was changed.')
+        ready = {**known, "as_shown": as_it_was, "reminder": reminder}
+        return Ready(Command(CHANGE_REMINDER, ready), self._summary(as_it_was, reminder, now.date()))
+
+    def carry_out(self, details: dict[str, Any], now: datetime) -> Union[Done, Unfinished, Refused]:
+        text, reminder_id, reminder = details["text"], details["reminder_id"], details["reminder"]
+        as_it_is = self._store.get(reminder_id)
+        if as_it_is is None:
+            return Refused(_already_gone(text))
+        if as_the_admin_wrote_it(as_it_is) != details["as_shown"]:
+            return Refused(f'"{text}" was changed in the meantime. Nothing was changed now.')
+        problems = problems_of_changed_reminder(reminder, self._catalog, now, details["as_shown"])
+        if problems:
+            return self._ask_again({name: details[name] for name in ("text", "reminder_id", "changes")}, problems)
+
+        # As on the form (reminders_api.py): a new time or repeat starts from now, new words do not.
+        is_set_anew = any(reminder[part] != details["as_shown"][part] for part in ("time", "repeat"))
+        changed = self._store.change(reminder_id, reminder, is_set_anew)
+        if changed is None:
+            return Refused(_already_gone(text))   # it was removed elsewhere in this very moment
+        _announce_the_change(self._store, self._live_updates)
+        today = now.date()
+        is_today = is_due_on(changed, today) and reminder_id not in self._store.hidden_ids(today)
+        message = _done_in_words("Changed ✓", reminder, self._catalog, today, is_today)
+        return Done(message, REMINDERS_WIDGET, {"reminder_id": reminder_id, "removed": False, "is_today": is_today})
+
+    def _summary(self, before: dict[str, Any], after: dict[str, Any], today: date) -> str:
+        """What it was and what it will be, so that a misunderstanding is seen before the Yes."""
+        was, will_be = (_when_in_words(reminder, self._catalog, today) for reminder in (before, after))
+        if was == will_be:
+            return f'Change "{before["text"]}" to "{after["text"]}"? It still comes up {was}.'
+        if before["repeat"]["kind"] == after["repeat"]["kind"] == ONCE:
+            was, will_be = (when.removeprefix("once, ").removeprefix("on ") for when in (was, will_be))
+        new_text = "" if before["text"] == after["text"] else f', and call it "{after["text"]}"'
+        return f'Change "{before["text"]}" from {was} to {will_be}{new_text}?'
+
+    @staticmethod
+    def _ask_again(known: dict[str, Any], problems: dict[str, str]) -> Union[Unfinished, Refused]:
+        """Say which rule was broken, and ask for that one detail again. The rest is kept."""
+        broken = {"text": (("text",), "What should it say?"), "time": (("hour", "minute", "half", "day"), "When should it be?")}
+        if len(problems) != 1 or not set(problems) <= set(broken):
+            return Refused(" ".join(problems.values()))
+        [(part, problem)] = problems.items()
+        details, question = broken[part]
+        changes = {name: value for name, value in known["changes"].items() if name not in details}
+        return Unfinished(CHANGE_REMINDER, {**known, "changes": changes}, "change", f"{problem} {question}")
+
+
 # ---- Removing -------------------------------------------------------------------------------
 
 class _RemoveReminder:
-    """The details, as they fill up from one question to the next:
+    """The details: which reminder (see _Finder), and as they fill up from one question to the next:
 
-        text         what the user called the reminder
-        among        the ids to choose from, after "Which one?"
-        reminder_id  the one that was found
         only_today   the answer to "Only today, or completely?"
         as_shown     the reminder as the user saw it when asked to confirm
     """
@@ -142,9 +313,10 @@ class _RemoveReminder:
         self._day_closing = day_closing
         self._reports = reports
         self._live_updates = live_updates
+        self._finder = _Finder(store, catalog)
 
     def prepare(self, details: dict[str, Any], now: datetime) -> Union[Ready, Unfinished, Refused]:
-        found = self._find(details, now.date())
+        found = self._finder.find(REMOVE_REMINDER, details, now)
         if not isinstance(found, dict):
             return found
         reminder = found
@@ -191,29 +363,6 @@ class _RemoveReminder:
         _announce_the_change(self._store, self._live_updates)
         return Done(message, REMINDERS_WIDGET, {"reminder_id": reminder_id, "removed": True, "is_today": is_today})
 
-    def _find(self, details: dict[str, Any], today: date) -> Union[Reminder, Unfinished, Refused]:
-        """The one reminder that is meant, or the question or refusal if it is not clear."""
-        if "reminder_id" in details:
-            return self._store.get(details["reminder_id"]) or Refused(_already_gone(details["text"]))
-
-        reminders = self._store.all()
-        if "among" in details:
-            # The user was shown these with their times, so the answer may name a time too.
-            choices = [reminder for reminder in reminders if reminder["id"] in details["among"]]
-            matching = _matching(details["text"], choices,
-                                 lambda reminder: f"{reminder['text']} {_when_in_words(reminder, self._catalog, today)}")
-            matching = matching or choices   # not understood: ask about the same ones again
-        else:
-            matching = _matching(details["text"], reminders, lambda reminder: reminder["text"])
-
-        if not matching:
-            return Refused(f'There is no reminder called "{details["text"]}".')
-        if len(matching) == 1:
-            return matching[0]
-        names = [f'"{reminder["text"]}" ({_when_in_words(reminder, self._catalog, today)})' for reminder in matching]
-        return Unfinished(REMOVE_REMINDER, {"among": [reminder["id"] for reminder in matching]}, "text",
-                          f"Which one: {_in_a_list(names, 'or')}?")
-
     def _is_still_ahead_today(self, reminder: Reminder, now: datetime) -> bool:
         """Still to come, ringing or snoozed, and not taken out of today's list already."""
         today = now.date()
@@ -253,6 +402,12 @@ def _when_in_words(reminder: dict[str, Any], catalog: ReminderCatalog, today: da
     if repeat["kind"] == DAILY or len(repeat["days"]) == len(catalog.day_ids):
         return f"every day {at}"
     return f"every {_in_a_list([day['name'] for day in catalog.raw['days'] if day['id'] in repeat['days']], 'and')} {at}"
+
+
+def _done_in_words(done: str, reminder: dict[str, Any], catalog: ReminderCatalog, today: date, is_today: bool) -> str:
+    """The list will show one that is for today. Of any other, the words must say when it comes."""
+    when = _when_in_words(reminder, catalog, today)
+    return done if is_today else f"{done} {when[0].upper()}{when[1:]}"
 
 
 def _in_a_list(words: list[str], last_word: str) -> str:

@@ -1,9 +1,11 @@
-"""The assistant's stand-in brain: what it understands from a sentence. Each rule on its own."""
+"""What the assistant understands from a sentence, with the stand-in brain of the tests: which
+detail is missing, which moment is meant, and what an answer completes. Each rule on its own."""
 from datetime import datetime
 
 import pytest
 
-from server.assistant_brain import Command, FakeBrain, Question, Unfinished
+from fake_brain import NO_ANSWERS, FakeBrain
+from server.assistant_brain import Answer, Command, Unfinished, changed_time_and_repeat
 from server.reminder_catalog import ReminderCatalog
 from server.reminder_validation import problems_of_new_reminder
 
@@ -154,7 +156,7 @@ def test_a_new_command_that_mentions_today_is_not_an_answer():
 
 
 def test_anything_else_is_a_question():
-    assert understand("What is the capital of France?") == Question("What is the capital of France?")
+    assert understand("What is the capital of France?") == Answer(NO_ANSWERS)
 
 
 def test_what_it_understands_follows_the_rules_of_reminders(config):
@@ -163,3 +165,29 @@ def test_what_it_understands_follows_the_rules_of_reminders(config):
     for words in ("at nine", "every day at nine", "every Friday at nine"):
         details = understand(f"remind me to call Dana {words}").details
         assert problems_of_new_reminder({**details, "icon": "bell"}, catalog, WEDNESDAY_NOON) == {}
+
+
+# ---- Changing: what a reminder becomes ----------------------------------------------------------
+
+@pytest.mark.parametrize("was, said, becomes", [
+    ("21:00", {"hour": 10}, "22:00"),
+    ("08:00", {"hour": 10}, "10:00"),
+    ("21:00", {"hour": 10, "half": "am"}, "10:00"),
+    ("08:00", {"hour": 22}, "22:00"),
+    ("08:00", {"hour": 12}, "00:00"),
+    ("21:00", {"hour": 12}, "12:00"),
+])
+def test_a_new_hour_stays_in_the_same_half_of_the_day_unless_it_was_said(was, said, becomes):
+    reminder = {"time": was, "repeat": {"kind": "daily"}}
+    assert changed_time_and_repeat({"minute": 0, **said}, reminder, WEDNESDAY_NOON.date()) == {**reminder, "time": becomes}
+
+
+@pytest.mark.parametrize("was, becomes", [
+    ({"kind": "once", "date": "2026-12-04"}, ["fri"]),
+    ({"kind": "weekly", "days": ["sun", "mon"]}, ["sun", "mon"]),
+    ({"kind": "daily"}, ["wed"]),
+])
+def test_made_weekly_without_a_day_it_keeps_the_days_it_had(was, becomes):
+    changes = {"repeat": {"kind": "weekly", "days": []}}
+    changed = changed_time_and_repeat(changes, {"time": "21:00", "repeat": was}, WEDNESDAY_NOON.date())
+    assert changed["repeat"] == {"kind": "weekly", "days": becomes}

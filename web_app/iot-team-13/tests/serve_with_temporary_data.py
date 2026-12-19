@@ -30,6 +30,7 @@ from pathlib import Path
 WEB_APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WEB_APP_DIR))
 
+from fake_brain import FakeBrain  # noqa: E402
 from server.app import create_app  # noqa: E402
 from server.config import ServerConfig  # noqa: E402
 
@@ -65,7 +66,8 @@ def main() -> None:
         def clock():
             device_time = datetime.fromisoformat(asked.device_time_file.read_text(encoding="utf-8").strip())
             return device_time.replace(tzinfo=device_zone).astimezone(timezone.utc)
-    create_app(config, clock=clock).run(host=config.host, port=config.port, threaded=True)
+    # The assistant of the tests never asks the real AI model: that costs quota.
+    create_app(config, clock=clock, brain=FakeBrain()).run(host=config.host, port=config.port, threaded=True)
 
 
 if __name__ == "__main__":

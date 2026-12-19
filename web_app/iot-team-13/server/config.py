@@ -1,7 +1,8 @@
 """Where the server listens and where its files are."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import os
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -56,6 +57,14 @@ class ServerConfig:
     # The time zone the device is in. "Today", midnight, and whether a reminder's time has
     # passed are all told on this clock (local_time.py), whatever clock the server's machine keeps.
     device_time_zone: str = "Asia/Jerusalem"
+
+    # The AI model that understands what is said to the assistant (assistant_gemini.py).
+    gemini_model: str = "gemini-3.5-flash-lite"
+
+    # The key for it. It is a secret: it is read from the machine's environment, and is never
+    # written in a file of the project. repr=False keeps it out of anything that prints the
+    # configuration. None: there is no key, and the assistant says that it is not set up.
+    gemini_api_key: Optional[str] = field(default_factory=lambda: os.environ.get("GEMINI_API_KEY") or None, repr=False)
 
     @property
     def database_path(self) -> Path:
