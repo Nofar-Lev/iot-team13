@@ -7,7 +7,8 @@ because the user's Yes comes between them:
                              Ready       what to ask the user to confirm, and the exact command
                              Unfinished  another question ("Only today, or completely?")
                              Refused     why it cannot be done
-    carry_out(command)   after the Yes: checks again, and then saves. Gives back Done or Refused
+    carry_out(command)   after the Yes: checks again, and then saves. Gives back Done, or
+                         Unfinished or Refused, and then nothing was saved
 
 It checks twice because time passes before the Yes: the reminder's time may go by, or someone
 may change or remove the reminder on another page.
@@ -69,7 +70,7 @@ class AssistantCommands:
     def prepare(self, command: Command) -> Union[Ready, Unfinished, Refused]:
         return self._commands[command.name].prepare(command.details, self._now())
 
-    def carry_out(self, command: Command) -> Union[Done, Refused]:
+    def carry_out(self, command: Command) -> Union[Done, Unfinished, Refused]:
         return self._commands[command.name].carry_out(command.details, self._now())
 
     def _now(self) -> datetime:
@@ -87,22 +88,32 @@ class _AddReminder:
         self._catalog = catalog
         self._live_updates = live_updates
 
-    def prepare(self, details: dict[str, Any], now: datetime) -> Union[Ready, Refused]:
+    def prepare(self, details: dict[str, Any], now: datetime) -> Union[Ready, Unfinished, Refused]:
         reminder = {"icon": self._catalog.raw["usual_icon"], **details}
         problems = problems_of_new_reminder(reminder, self._catalog, now)
         if problems:
-            return Refused(" ".join(problems.values()))
+            return self._ask_again(reminder, problems)
         reminder = tidied(reminder, self._catalog)
         when = _when_in_words(reminder, self._catalog, now.date())
         return Ready(Command(ADD_REMINDER, reminder), f"Add reminder: {reminder['text']}, {when}?")
 
-    def carry_out(self, reminder: dict[str, Any], now: datetime) -> Union[Done, Refused]:
+    def carry_out(self, reminder: dict[str, Any], now: datetime) -> Union[Done, Unfinished, Refused]:
         problems = problems_of_new_reminder(reminder, self._catalog, now)
         if problems:
-            return Refused(" ".join(problems.values()))
+            return self._ask_again(reminder, problems)
         self._store.add(reminder)
         _announce_the_change(self._store, self._live_updates)
         return Done("Added ✓", REMINDERS_WIDGET)
+
+    @staticmethod
+    def _ask_again(reminder: dict[str, Any], problems: dict[str, str]) -> Union[Unfinished, Refused]:
+        """Say which rule was broken, and ask for that one detail again. The rest is kept."""
+        if set(problems) == {"text"}:
+            known = {"time": reminder["time"], "repeat": reminder["repeat"]}
+            return Unfinished(ADD_REMINDER, known, "text", f"{problems['text']} What should it say?")
+        if set(problems) == {"time"}:
+            return Unfinished(ADD_REMINDER, {"text": reminder["text"]}, "time", f"{problems['time']} At what time?")
+        return Refused(" ".join(problems.values()))
 
 
 # ---- Removing -------------------------------------------------------------------------------

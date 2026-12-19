@@ -5,7 +5,7 @@ There is only one conversation at a time. It goes through these stages:
     idle        nothing is happening; the device shows its normal screen
     listening   the microphone is on
     thinking    a sentence was heard, and it is being understood
-    asking      a detail is missing, and the user was asked for it ("At what time?")
+    asking      a detail is missing, and the user was asked for it ("At what time?", for 60 seconds)
     confirming  a command is ready, and waits for Yes or No (for 30 seconds)
     done        it is over, with a result to show
     cancelled   it is over, and nothing was saved
@@ -24,6 +24,9 @@ from typing import Any, Optional
 from .timers import RealTimers
 
 SECONDS_TO_CONFIRM = 30
+# How long a clarifying question waits. After that, "at nine" is a sentence of its own, and not
+# the answer to something that was asked an hour ago.
+SECONDS_TO_ANSWER = 60
 
 IDLE, LISTENING, THINKING, ASKING, CONFIRMING, DONE, CANCELLED, FAILED = (
     "idle", "listening", "thinking", "asking", "confirming", "done", "cancelled", "failed")
@@ -40,7 +43,10 @@ class AssistantConversation:
         self._stage = IDLE
         self._heard: Optional[str] = None
         self._message: Optional[str] = None
-        self._command: Optional[dict[str, Any]] = None
+        self._command: Any = None
+        # What was understood before a clarifying question. The conversation only keeps it, and
+        # does not look inside: it is the brain that understands it (assistant_brain.py).
+        self._unfinished: Any = None
         self._show: Optional[str] = None
         self._deadline: Optional[float] = None
 
@@ -66,27 +72,38 @@ class AssistantConversation:
     # ---- the steps ------------------------------------------------------------------------
 
     def start_listening(self) -> None:
-        """The microphone was pressed. Whatever was going on is replaced."""
+        """The microphone was pressed. Whatever was going on is replaced, except a question
+        that waits: the microphone is how its answer is spoken."""
+        unfinished = self._what_waits_for_an_answer()
         self._start_over(LISTENING)
+        self._wait_for_an_answer(unfinished)
 
-    def heard(self, sentence: str) -> None:
-        """A sentence arrived, spoken or typed. It replaces whatever was going on."""
+    def heard(self, sentence: str) -> Any:
+        """A sentence arrived, spoken or typed. It replaces whatever was going on.
+
+        Gives back what was unfinished, if a question was waiting: the sentence may be its
+        answer. None if nothing was."""
+        unfinished = self._what_waits_for_an_answer()
         self._start_over(THINKING)
         self._heard = sentence
+        return unfinished
 
-    def ask(self, question: str) -> None:
-        """A detail is missing. The next sentence will be the answer."""
+    def ask(self, question: str, unfinished: Any = None) -> None:
+        """A detail is missing. The next sentence will be the answer, and `unfinished` (what
+        was understood so far) is given back with it."""
         self._must_be(THINKING)
         self._set(ASKING, message=question)
+        self._deadline = self._timers.now() + SECONDS_TO_ANSWER
+        self._wait_for_an_answer(unfinished)
 
-    def propose(self, summary: str, command: dict[str, Any]) -> None:
+    def propose(self, summary: str, command: Any) -> None:
         """A command is ready. It is not carried out until the user says Yes."""
         self._must_be(THINKING)
         self._set(CONFIRMING, message=summary)
         self._command = command
         self._deadline = self._timers.now() + SECONDS_TO_CONFIRM
 
-    def answer(self, yes: bool) -> Optional[dict[str, Any]]:
+    def answer(self, yes: bool) -> Any:
         """Yes or No to the command that was proposed.
 
         Yes gives back the command, for the caller to carry out; the conversation then waits
@@ -122,7 +139,17 @@ class AssistantConversation:
         self._command = None
         self._show = None
         self._deadline = None
+        self._unfinished = None
         self.revision += 1
+
+    def _wait_for_an_answer(self, unfinished: Any) -> None:
+        self._unfinished = unfinished
+        self._unfinished_until = self._timers.now() + SECONDS_TO_ANSWER
+
+    def _what_waits_for_an_answer(self) -> Any:
+        if self._unfinished is None or self._timers.now() >= self._unfinished_until:
+            return None
+        return self._unfinished
 
     def _must_be(self, stage: str) -> None:
         self._cancel_if_too_late()
@@ -131,10 +158,10 @@ class AssistantConversation:
 
     def _cancel_if_too_late(self) -> None:
         """Nobody answered in time: the command is dropped and nothing is saved."""
-        if self._stage == CONFIRMING and self._timers.now() >= self._deadline:
+        if self._stage in (ASKING, CONFIRMING) and self._timers.now() >= self._deadline:
             self._set(CANCELLED, message="Cancelled")
 
     def _seconds_left(self) -> Optional[int]:
-        if self._stage != CONFIRMING:
+        if self._stage not in (ASKING, CONFIRMING):
             return None
         return max(0, round(self._deadline - self._timers.now()))

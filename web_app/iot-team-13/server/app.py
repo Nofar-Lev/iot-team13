@@ -5,6 +5,8 @@ from typing import Optional
 
 from flask import Flask, redirect, request
 
+from .assistant_api import create_assistant_api
+from .assistant_commands import AssistantCommands
 from .catalog_api import create_catalog_api
 from .config import ServerConfig
 from .database import Database
@@ -82,6 +84,10 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     device_heartbeats = DeviceHeartbeats(live_updates, RealTimers(), config.device_gone_after_seconds)
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
 
+    time_at_the_device = device_clock(clock, config.device_time_zone)
+    assistant_commands = AssistantCommands(
+        reminders, reminder_catalog, day_closing, item_reports, live_updates, time_at_the_device)
+
     # Everything the app serves is under one path (config.app_path). The parts below know
     # their addresses inside the app ("/editor", "/api/layout"); the path is put in front of
     # them here, and nowhere else.
@@ -96,6 +102,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
             reminders, reminder_catalog, day_closing, device_sync, live_updates, item_reports,
             clock=device_clock(clock, config.device_time_zone),
         ),
+        create_assistant_api(assistant_commands, live_updates, time_at_the_device),
         create_device_sync_api(device_sync, live_updates),
         create_device_api(
             store, catalog, reminders, day_closing, device_sync, device_heartbeats, live_updates,

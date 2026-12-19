@@ -123,6 +123,13 @@ def test_a_new_command_replaces_a_question_that_waits():
     assert understand("delete my gym reminder", unfinished=unfinished) == Command("remove_reminder", {"text": "Gym"})
 
 
+def test_a_new_text_keeps_the_time_that_was_settled():
+    settled = {"time": "21:00", "repeat": {"kind": "daily"}}
+    unfinished = Unfinished("add_reminder", settled, "text", "What should it say?")
+    assert understand("water plants", unfinished=unfinished) == Command(
+        "add_reminder", {"text": "Water plants", **settled})
+
+
 ONLY_TODAY_OR_COMPLETELY = Unfinished(
     "remove_reminder", {"text": "Morning pills", "reminder_id": "r1"}, "only_today", "Only today, or completely?")
 

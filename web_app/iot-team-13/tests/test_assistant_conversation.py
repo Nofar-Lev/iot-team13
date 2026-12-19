@@ -101,6 +101,40 @@ def test_asking_for_a_missing_detail():
     assert conversation.as_json()["message"] == "At what time?"
 
 
+def make_one_that_asked():
+    conversation, clock = make_conversation()
+    conversation.heard("remind me to take my pills")
+    conversation.ask("At what time?", "what was understood so far")
+    return conversation, clock
+
+
+def test_the_answer_comes_with_what_was_understood_before_the_question():
+    conversation, _ = make_one_that_asked()
+    assert conversation.heard("at nine") == "what was understood so far"
+    # It is given back once. The next sentence is not an answer any more.
+    assert conversation.heard("at ten") is None
+
+
+def test_pressing_the_microphone_to_answer_keeps_the_question():
+    conversation, _ = make_one_that_asked()
+    conversation.start_listening()
+    assert conversation.heard("at nine") == "what was understood so far"
+
+
+def test_a_question_waits_60_seconds():
+    conversation, clock = make_one_that_asked()
+    clock.wait(59)
+    assert (conversation.stage, conversation.as_json()["seconds_left"]) == (ASKING, 1)
+    clock.wait(1)
+    assert conversation.heard("at nine") is None
+
+
+def test_a_question_nobody_answered_is_cancelled():
+    conversation, clock = make_one_that_asked()
+    clock.wait(60)
+    assert conversation.stage == CANCELLED
+
+
 def test_yes_when_nothing_was_asked_is_refused():
     conversation, _ = make_conversation()
     with pytest.raises(WrongStage):

@@ -103,6 +103,9 @@ class _AddReminder:
         if "text" not in known:
             return Unfinished(ADD_REMINDER, known, "text", "What should I remind you about?")
         if "hour" not in known:
+            if "time" in known:
+                # Settled before, with the repeat: only the text had to be said again.
+                return Command(ADD_REMINDER, {name: known[name] for name in ("text", "time", "repeat")})
             return Unfinished(ADD_REMINDER, known, "time", "At what time?")
         moment = _next_moment(known, now)
         repeat = known.get("repeat") or {"kind": "once", "date": moment.date().isoformat()}

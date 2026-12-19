@@ -87,21 +87,25 @@ def test_a_date_further_away_is_said_in_full(with_reminders):
     assert "once, on Wednesday, 9 December at 14:30" in with_reminders(dentist()).say("delete the reminder dentist").summary
 
 
-@pytest.mark.parametrize("sentence, reason", [
-    ("remind me to water all of the plants in the garden at nine", "25 characters"),
-    ("remind me to stretch today at 8 am", "already passed"),
+@pytest.mark.parametrize("sentence, reason, answer, summary", [
+    ("remind me to water all of the plants in the garden every day at nine", "25 characters",
+     "water the plants", "Add reminder: Water the plants, every day at 21:00?"),
+    ("remind me to stretch today at 8 am", "already passed",
+     "at nine", "Add reminder: Stretch, once, today at 21:00?"),
 ])
-def test_what_the_form_refuses_is_refused_here_too(with_reminders, sentence, reason):
-    refused = with_reminders().say(sentence)
-    assert isinstance(refused, Refused) and reason in refused.reason
+def test_what_the_form_refuses_is_asked_for_again_and_the_rest_is_kept(with_reminders, sentence, reason, answer, summary):
+    app = with_reminders()
+    question = app.say(sentence)
+    assert isinstance(question, Unfinished) and reason in question.question
+    assert app.say(answer, question).summary == summary
 
 
-def test_a_time_that_passes_before_the_yes_is_refused(with_reminders):
+def test_a_time_that_passes_before_the_yes_is_not_saved(with_reminders):
     app = with_reminders()
     ready = app.say("remind me to stretch today at 12:15 pm")
     assert isinstance(ready, Ready)
     app.clock.set("2026-12-02 12:16")
-    assert isinstance(app.commands.carry_out(ready.command), Refused)
+    assert "already passed" in app.commands.carry_out(ready.command).question
     assert app.texts() == []
 
 
