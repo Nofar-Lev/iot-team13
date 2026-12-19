@@ -48,6 +48,7 @@ class AssistantConversation:
         # does not look inside: it is the brain that understands it (assistant_brain.py).
         self._unfinished: Any = None
         self._show: Optional[str] = None
+        self._changed: Optional[dict[str, Any]] = None
         self._deadline: Optional[float] = None
 
     # ---- what the device and the web app read -------------------------------------------
@@ -61,6 +62,7 @@ class AssistantConversation:
             "heard": self._heard,
             "message": self._message,
             "show": self._show,
+            "changed": self._changed,
             "seconds_left": self._seconds_left(),
         }
 
@@ -117,11 +119,23 @@ class AssistantConversation:
         self._set(THINKING, message=None)
         return command
 
-    def finish(self, result: str, show: Optional[str] = None) -> None:
-        """It worked. `show` names the widget whose screen the device should switch to."""
+    def cancel(self) -> None:
+        """The user dropped whatever was waiting for them. Nothing is saved."""
+        if not self.waits_for_the_user():
+            raise WrongStage("There is nothing to cancel.")
+        self._set(CANCELLED, message="Cancelled")
+
+    def waits_for_the_user(self) -> bool:
+        return self.stage in (LISTENING, ASKING, CONFIRMING)
+
+    def finish(self, result: str, show: Optional[str] = None, changed: Optional[dict[str, Any]] = None) -> None:
+        """It worked. After a command, `show` names the widget whose screen the device should
+        switch to, and `changed` says what to look for there (assistant_commands.py). After a
+        question there is neither: the result is the answer."""
         self._must_be(THINKING)
         self._set(DONE, message=result)
         self._show = show
+        self._changed = changed
 
     def fail(self, reason: str) -> None:
         """Something went wrong. Nothing was saved."""
@@ -138,6 +152,7 @@ class AssistantConversation:
         self._message = message
         self._command = None
         self._show = None
+        self._changed = None
         self._deadline = None
         self._unfinished = None
         self.revision += 1

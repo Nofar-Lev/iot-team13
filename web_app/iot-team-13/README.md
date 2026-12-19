@@ -22,10 +22,10 @@ that path. Opening the bare address, `http://localhost:<port>`, forwards to the 
 
 | Page | Address | What it is |
 |---|---|---|
-| Home | `/` | A picture of what the display shows now, whether the device is connected, an Edit button, and the reminders: today's, and those of other days. The box for typing or saying a reminder is marked **Sample**: it is not built yet. One page for a desktop and a phone; it adapts to the window |
+| Home | `/` | A picture of what the display shows now, whether the device is connected, an Edit button, and the reminders: today's, and those of other days. The box "Tell it what to remember" adds or removes a reminder from a typed sentence, after a Yes; its microphone is not built yet. One page for a desktop and a phone; it adapts to the window |
 | Editor, on a desktop | `/editor` | The display on a 6x4 grid, between a list of widgets and a settings panel. Drag widgets from the list, move them, change their settings, choose a background per screen, add and remove screens, then Save |
 | Editor, on a phone | `/editor` | The same editing, in a design of its own for a phone held sideways, in full screen: the display's preview and one panel. See "The editor on a phone" below |
-| Device | `/device` | A stand-in for the real device, for a phone held sideways. It redraws by itself when a layout is saved or the reminders change, and a small icon shows whether it is connected. The arrow keys, or a swipe, move between its screens. It was made to show the idea before there is hardware, and is not part of the final system |
+| Device | `/device` | A stand-in for the real device, for a phone held sideways. It redraws by itself when a layout is saved or the reminders change, and a small icon shows whether it is connected. The arrow keys, or a swipe, move between its screens. After them comes the Voice page, which opens by itself when a sentence is sent to the assistant and shows the question, Yes and No, and the result. It was made to show the idea before there is hardware, and is not part of the final system |
 
 What is real and what is not:
 
@@ -396,8 +396,8 @@ not allow is answered with status 409 and a `reason`:
 | `static/js/editing/` | What the two editors share: the rules of editing a layout, the form of a widget's settings, the small pictures of widgets, and one editor at a time (the editing session, the sender that keeps the draft up to date, the messages, Save and Discard, and leaving with unsaved changes) |
 | `static/js/editor/` | The desktop editor: the widget list, dragging, screens, backgrounds, the Save and Discard buttons |
 | `static/js/editor_phone/` | The phone editor, one file per part. `phone_editor_main.js` lists them all: the start screen and full screen, the preview and what a touch on it means (tap, swipe, press and hold), carrying a widget, moving between screens, the panel and its screens |
-| `static/js/device/` | The device page: connection icon, switching screens, full screen, saying which reminders it has, and reporting what was missed |
-| `static/js/home/` | The home page: the device card and the sample section. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, the line that says what the device lacks, the words after a change, and the requests to the server |
+| `static/js/device/` | The device page: connection icon, switching screens, the Voice page and which page comes after it, full screen, saying which reminders it has, and reporting what was missed |
+| `static/js/home/` | The home page: the device card. `assistant/` holds the box for typing a reminder: the words for each stage of the conversation and the requests to the server are in `common/`, since the device page uses them too. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, the line that says what the device lacks, the words after a change, and the requests to the server |
 | `static/backgrounds/` | The six background pictures, 480x320 |
 | `static/fonts/` | The display's font, Outfit, with its licence (SIL Open Font License) |
 | `tools/make_backgrounds.py` | The script that drew the backgrounds (needs Pillow and numpy). A new version of a picture gets a new file name; see "Pictures are kept by browsers" above |

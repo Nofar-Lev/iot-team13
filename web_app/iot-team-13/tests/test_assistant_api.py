@@ -91,6 +91,27 @@ def test_a_general_question_is_not_answered_yet(client):
     assert (asked["stage"], asked["message"]) == ("done", "I can't answer questions yet.")
 
 
+@pytest.mark.parametrize("word, stage, saved", [
+    ("yes", "done", ["Take my pills"]), ("Yes.", "done", ["Take my pills"]), ("no", "cancelled", []),
+    ("cancel", "cancelled", []),
+])
+def test_yes_no_and_cancel_may_be_said_as_a_sentence(client, word, stage, saved):
+    say(client, "remind me to take my pills at nine")
+    assert say(client, word)["stage"] == stage
+    assert texts(client) == saved
+
+
+def test_cancel_drops_a_question(client):
+    say(client, "remind me to take my pills")
+    assert say(client, "cancel")["stage"] == "cancelled"
+
+
+def test_more_than_yes_is_a_sentence_and_not_a_yes(client):
+    say(client, "remind me to take my pills at nine")
+    say(client, "yes but at ten")
+    assert texts(client) == []
+
+
 # ---- Answers that come too late ------------------------------------------------------------------
 
 def test_a_yes_to_a_question_that_was_replaced_is_refused(client):
@@ -99,6 +120,14 @@ def test_a_yes_to_a_question_that_was_replaced_is_refused(client):
     refused = answer(client, True, old)
     assert refused.status_code == 409
     assert refused.get_json()["conversation"] == new
+    assert texts(client) == []
+
+
+def test_a_typed_yes_to_a_question_that_was_replaced_is_refused(client):
+    old = say(client, "remind me to take my pills at nine")
+    say(client, "remind me to stretch at ten")
+    refused = client.post("/api/assistant", json={"text": "yes", "revision": old["revision"]})
+    assert refused.status_code == 409
     assert texts(client) == []
 
 
@@ -127,7 +156,8 @@ def test_yes_pressed_in_several_places_at_the_same_moment_adds_one_reminder(app,
 
 # ---- Requests that make no sense ---------------------------------------------------------------
 
-@pytest.mark.parametrize("body", [None, {}, [], {"text": ""}, {"text": "  "}, {"text": 7}, {"text": "a" * 501}])
+@pytest.mark.parametrize("body", [None, {}, [], {"text": ""}, {"text": "  "}, {"text": 7}, {"text": "a" * 501},
+                                  {"text": "yes", "revision": "2"}])
 def test_a_sentence_must_be_a_text(client, body):
     assert client.post("/api/assistant", json=body).status_code == 400
     assert client.get("/api/assistant").get_json()["stage"] == "idle"

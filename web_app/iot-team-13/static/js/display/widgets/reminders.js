@@ -14,7 +14,7 @@ import { hasIcon, icon } from "../../common/icons.js";
 import { countWords, pictureOfRow, rowsToShow } from "./reminders_rows.js";
 
 // How many rows fit in the widget.
-const MOST_ROWS = 5;
+export const MOST_ROWS = 5;
 
 /**
  * todaysItems: a function that gives today's items as the page's feed has them now
@@ -49,6 +49,7 @@ export function buildReminders(body, { demoData, todaysItems }) {
       const pictureName = pictureOfRow(item);
       const row = el("div", `reminders__row reminders__row--${item.status}`);
       row.dataset.picture = pictureName;
+      row.dataset.reminderId = item.reminder_id ?? "";   // the device lights up the one that changed
       row.append(
         // An icon this page does not know (a newer catalog than the page) leaves a plain mark.
         icon(hasIcon(pictureName) ? pictureName : "reminder_waiting"),

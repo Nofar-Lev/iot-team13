@@ -7,6 +7,10 @@
 Each answers with the conversation (assistant_conversation.py): its stage, its message, how many
 seconds are left to answer, and its revision.
 
+A sentence that is exactly "yes" or "no" is the answer to what was proposed, and exactly "cancel"
+drops whatever is waiting. They are recognised here, so that they work the same typed and
+spoken. A page that shows a question sends its revision with the sentence as well.
+
 The revision in an answer says which question it is about: it is the one that came with the
 question. An answer to a question that is no longer waiting is refused with status 409, and
 the conversation as it is now is sent along.
@@ -28,11 +32,15 @@ from flask import Blueprint, current_app, jsonify, request
 
 from .assistant_brain import FakeBrain, Question, Unfinished
 from .assistant_commands import AssistantCommands, Ready, Refused
-from .assistant_conversation import AssistantConversation, WrongStage
+from .assistant_conversation import CONFIRMING, AssistantConversation
 from .live_updates import LiveUpdates
 
 # A sentence is a line or two. Anything much longer is not something a person said.
 LONGEST_SENTENCE = 500
+
+# Only these, and only alone: "no, at ten" is not a No.
+YES_OR_NO = {"yes": True, "no": False}
+CANCEL = "cancel"
 
 NO_ANSWERS_YET = "I can't answer questions yet."
 SOMETHING_WENT_WRONG = "Something went wrong. Nothing was saved."
@@ -65,12 +73,27 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
         elif isinstance(outcome, Question):
             conversation.finish(NO_ANSWERS_YET)
         else:
-            conversation.finish(outcome.message, outcome.show)
+            conversation.finish(outcome.message, outcome.show, outcome.changed)
 
     def something_went_wrong() -> None:
         # Without this, the card would say "Thinking…" for ever. The details go to the server's log.
         current_app.logger.exception("The assistant failed")
         conversation.fail(SOMETHING_WENT_WRONG)
+
+    def answer_now(yes: bool, revision: int):
+        """Yes or No to the question with this revision. The caller holds the lock."""
+        now = conversation.as_json()
+        if revision != now["revision"] or now["stage"] != CONFIRMING:
+            problem = "This question is no longer waiting for an answer."
+            return jsonify({"errors": [problem], "conversation": now}), 409
+        command = conversation.answer(yes)
+        if command is not None:
+            try:
+                move_on(commands.carry_out(command))
+            except Exception:
+                something_went_wrong()
+        announce()
+        return jsonify(conversation.as_json())
 
     @assistant_api.get("/api/assistant")
     def read_conversation():
@@ -85,8 +108,18 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
             return jsonify({"errors": ['Send the sentence as JSON: {"text": "..."}.']}), 400
         if len(text) > LONGEST_SENTENCE:
             return jsonify({"errors": [f"Keep it to {LONGEST_SENTENCE} characters."]}), 400
+        about = body.get("revision")   # the question that was on the page, if there was one
+        if about is not None and type(about) is not int:
+            return jsonify({"errors": ['"revision" must be the number that came with the question.']}), 400
 
+        word = text.strip(" .!").lower()
         with one_at_a_time:
+            if word in YES_OR_NO and (about is not None or conversation.stage == CONFIRMING):
+                return answer_now(YES_OR_NO[word], about if about is not None else conversation.revision)
+            if word == CANCEL and conversation.waits_for_the_user():
+                conversation.cancel()
+                announce()
+                return jsonify(conversation.as_json())
             unfinished = conversation.heard(text.strip())
             this_sentence = conversation.revision
             announce()
@@ -121,19 +154,6 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
             return jsonify({"errors": ['Send the answer as JSON: {"yes": true, "revision": 7}.']}), 400
 
         with one_at_a_time:
-            now = conversation.as_json()
-            try:
-                if revision != now["revision"]:
-                    raise WrongStage("This question is no longer waiting for an answer.")
-                command = conversation.answer(yes)
-            except WrongStage as too_late:
-                return jsonify({"errors": [str(too_late)], "conversation": now}), 409
-            if command is not None:
-                try:
-                    move_on(commands.carry_out(command))
-                except Exception:
-                    something_went_wrong()
-            announce()
-            return jsonify(conversation.as_json())
+            return answer_now(yes, revision)
 
     return assistant_api

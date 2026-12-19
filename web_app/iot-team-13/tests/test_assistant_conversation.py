@@ -30,7 +30,7 @@ def make_conversation():
 def test_it_starts_with_nothing_happening():
     conversation, _ = make_conversation()
     assert conversation.as_json() == {"revision": 0, "stage": IDLE, "heard": None,
-                                      "message": None, "show": None, "seconds_left": None}
+                                      "message": None, "show": None, "changed": None, "seconds_left": None}
 
 
 def test_a_whole_command_from_the_microphone_to_done():
@@ -46,8 +46,9 @@ def test_a_whole_command_from_the_microphone_to_done():
     assert conversation.stage == CONFIRMING
 
     assert conversation.answer(yes=True) == A_COMMAND
-    conversation.finish("Added ✓", show="reminders")
+    conversation.finish("Added ✓", show="reminders", changed={"reminder_id": "r1"})
     assert conversation.as_json()["stage"] == DONE
+    assert conversation.as_json()["changed"] == {"reminder_id": "r1"}
     assert conversation.as_json()["show"] == "reminders"
 
 
@@ -133,6 +134,15 @@ def test_a_question_nobody_answered_is_cancelled():
     conversation, clock = make_one_that_asked()
     clock.wait(60)
     assert conversation.stage == CANCELLED
+
+
+def test_cancel_drops_what_waits_and_is_refused_when_nothing_does():
+    conversation, _ = make_one_that_asked()
+    conversation.cancel()
+    assert conversation.stage == CANCELLED
+    with pytest.raises(WrongStage):
+        conversation.cancel()
+    assert conversation.heard("at nine") is None
 
 
 def test_yes_when_nothing_was_asked_is_refused():

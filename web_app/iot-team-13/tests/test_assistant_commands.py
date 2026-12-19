@@ -68,7 +68,9 @@ def test_adding_saves_only_after_the_yes(with_reminders):
     assert ready.summary == "Add reminder: Take my pills, once, today at 21:00?"
     assert app.texts() == [] and not app.a_page_was_told()
 
-    assert app.commands.carry_out(ready.command) == Done("Added ✓", show="reminders")
+    done = app.commands.carry_out(ready.command)
+    assert done == Done("Added ✓", show="reminders", changed={
+        "reminder_id": app.store.all()[0]["id"], "removed": False, "is_today": True})
     assert [as_the_admin_wrote_it(reminder) for reminder in app.store.all()] == [
         {"text": "Take my pills", "time": "21:00", "repeat": {"kind": "once", "date": WEDNESDAY}, "icon": "bell"}]
     assert app.a_page_was_told()
@@ -81,6 +83,16 @@ def test_adding_saves_only_after_the_yes(with_reminders):
 ])
 def test_the_summary_says_exactly_when(with_reminders, words, when):
     assert with_reminders().say(f"remind me to stretch {words}").summary == f"Add reminder: Stretch, {when}?"
+
+
+@pytest.mark.parametrize("words, message", [
+    ("tomorrow at 9 am", "Added ✓ Once, tomorrow at 09:00"),
+    ("every day at 9 am", "Added ✓ Every day at 09:00"),    # today's nine o'clock has passed
+])
+def test_one_that_is_not_in_todays_list_says_when_it_comes(with_reminders, words, message):
+    app = with_reminders()
+    done = app.commands.carry_out(app.say(f"remind me to stretch {words}").command)
+    assert (done.message, done.changed["is_today"]) == (message, False)
 
 
 def test_a_date_further_away_is_said_in_full(with_reminders):
@@ -141,7 +153,9 @@ def test_a_one_time_reminder_is_removed_after_the_yes(with_reminders):
     app = with_reminders(dentist(), call_grandma())
     ready = app.say("delete my dentist reminder")
     assert app.texts() == ["Dentist", "Call grandma"] and not app.a_page_was_told()
-    assert app.commands.carry_out(ready.command) == Done("Removed ✓", show="reminders")
+    done = app.commands.carry_out(ready.command)
+    assert (done.message, done.show, done.changed["removed"]) == ("Removed ✓", "reminders", True)
+    assert done.changed["is_today"] is False   # the dentist is next week
     assert app.texts() == ["Call grandma"] and app.a_page_was_told()
 
 
@@ -156,7 +170,8 @@ def test_only_today_hides_it_and_keeps_the_reminder(with_reminders):
     app = with_reminders(evening_pills())
     ready = app.say("only today", app.say("delete my pills reminder"))
     assert ready.summary == 'Remove "Evening pills" from today only? It stays for the other days.'
-    assert app.commands.carry_out(ready.command) == Done("Removed from today ✓", show="reminders")
+    done = app.commands.carry_out(ready.command)
+    assert (done.message, done.changed["is_today"]) == ("Removed from today ✓", True)
     assert app.texts() == ["Evening pills"]
     assert app.store.hidden_ids(TODAY) == {app.store.all()[0]["id"]}
     assert app.a_page_was_told()

@@ -69,7 +69,11 @@ def test_the_device_page_moves_between_screens(open_page):
     device = open_device(open_page)
     device.keyboard.press("ArrowRight")
     expect(widgets_on_display(device)).to_have_count(5)
-    device.keyboard.press("ArrowRight")   # there is no third screen
+    device.keyboard.press("ArrowRight")   # after the layout's two screens comes the Voice page
+    expect(device.locator("body")).to_have_attribute("data-screen", "voice")
+    device.keyboard.press("ArrowRight")   # and nothing after it
+    expect(device.locator("body")).to_have_attribute("data-screen", "voice")
+    device.keyboard.press("ArrowLeft")
     expect(device.locator("body")).to_have_attribute("data-screen", "1")
     device.keyboard.press("ArrowLeft")
     expect(widgets_on_display(device)).to_have_count(4)
@@ -345,8 +349,8 @@ def test_the_edit_button_opens_the_editor(open_page):
     home.wait_for_selector("body[data-ready]")
 
 
-def test_a_sample_button_says_that_it_is_a_sample(open_page):
+def test_the_microphone_button_says_that_it_is_not_built_yet(open_page):
     home = open_page("/", DESKTOP)
     home.wait_for_selector("body[data-ready]")
     home.click("#microphone-button")
-    expect(home.locator(".toast")).to_contain_text("sample")
+    expect(home.locator(".toast")).to_contain_text("not built yet")

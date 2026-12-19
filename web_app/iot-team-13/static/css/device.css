@@ -68,6 +68,86 @@ body {
   background: #ffffff;
 }
 
+/* The Voice page covers the display. The overlay it lies in lets touches through; this does not. */
+.voice-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 44px 18px;
+  background: linear-gradient(160deg, #2b3358, #1a1f33);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.voice-page[hidden],
+.voice-page [hidden],
+.temporary-note[hidden] {
+  display: none;
+}
+
+.voice-page p,
+.temporary-note {
+  margin: 0;
+}
+
+.voice-page__text {
+  min-height: 0;               /* lets a long text shrink and scroll, and leave the buttons in sight */
+  max-width: 100%;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;         /* up and down scrolls the text; sideways is still a swipe */
+  scrollbar-width: none;
+  outline: none;
+}
+
+.voice-page__text--has-more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+}
+
+.voice-page .voice-page__heard { margin-bottom: 8px; font-size: 14px; opacity: 0.75; }
+.voice-page__message { font-size: 22px; line-height: 1.3; }
+.voice-page__problem { color: #ffb84d; font-size: 14px; }
+.voice-page__seconds { font-size: 13px; opacity: 0.7; }
+
+.voice-page__buttons { display: flex; flex: none; gap: 14px; }
+.voice-page__buttons:empty { display: none; }
+
+.voice-page__button {
+  min-width: 96px;
+  height: 46px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  font-size: 17px;
+  touch-action: manipulation;
+}
+
+.voice-page__button--main { border-color: transparent; background: #5d69e6; }
+
+/* The reminder that was just added. */
+.reminders__row--changed {
+  border-radius: 6px;
+  background: rgba(134, 247, 176, 0.28);
+  box-shadow: 0 0 0 3px rgba(134, 247, 176, 0.28);
+}
+
+.temporary-note {
+  position: absolute;
+  right: 0;
+  bottom: 22px;
+  left: 0;
+  font-size: 13px;
+  text-align: center;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+
 /* --- Outside the device --------------------------------------------------------------------- */
 
 .full-screen-button {

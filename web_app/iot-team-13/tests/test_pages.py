@@ -41,10 +41,9 @@ def test_only_files_inside_the_static_folder_are_served(client, address):
     assert client.get(address).status_code == 404
 
 
-def test_the_home_page_marks_its_sample_sections(client):
+def test_the_home_page_has_no_sample_sections_left(client):
     page = client.get("/").get_data(as_text=True)
-    assert page.count('<span class="sample-label">Sample</span>') == 2   # the note, and the one sample section
-    assert "show example data" in page
+    assert "sample" not in page.lower()
 
 
 def test_browsers_are_told_to_check_for_newer_pages(client):

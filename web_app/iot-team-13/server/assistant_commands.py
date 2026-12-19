@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Callable, Iterable, Union
+from typing import Any, Callable, Iterable, Optional, Union
 
 from .assistant_brain import ADD_REMINDER, REMOVE_REMINDER, Command, Unfinished
 from .day_closing import DayClosing
@@ -33,7 +33,7 @@ from .live_updates import LiveUpdates
 from .reminder_catalog import ReminderCatalog
 from .reminder_store import Reminder, ReminderStore, as_the_admin_wrote_it
 from .reminder_validation import DAILY, ONCE, date_of, problems_of_new_reminder, tidied
-from .todays_items import STILL_AHEAD, todays_items
+from .todays_items import STILL_AHEAD, is_due_on, todays_items
 
 # The widget that shows what these commands change, as the widget catalog names it.
 REMINDERS_WIDGET = "reminders"
@@ -54,6 +54,9 @@ class Refused:
 class Done:
     message: str
     show: str          # the widget that shows what changed
+    # What to look for there: {"reminder_id", "removed", "is_today"}. is_today: today's list
+    # changed, and that list is what the widget shows. The device stays where it is otherwise.
+    changed: Optional[dict[str, Any]] = None
 
 
 class AssistantCommands:
@@ -101,9 +104,13 @@ class _AddReminder:
         problems = problems_of_new_reminder(reminder, self._catalog, now)
         if problems:
             return self._ask_again(reminder, problems)
-        self._store.add(reminder)
+        added = self._store.add(reminder)
         _announce_the_change(self._store, self._live_updates)
-        return Done("Added ✓", REMINDERS_WIDGET)
+        is_today = is_due_on(added, now.date())
+        when = _when_in_words(reminder, self._catalog, now.date())
+        # The list will show one that is for today. Of any other, the words must say when it comes.
+        message = "Added ✓" if is_today else f"Added ✓ {when[0].upper()}{when[1:]}"
+        return Done(message, REMINDERS_WIDGET, {"reminder_id": added["id"], "removed": False, "is_today": is_today})
 
     @staticmethod
     def _ask_again(reminder: dict[str, Any], problems: dict[str, str]) -> Union[Unfinished, Refused]:
@@ -171,16 +178,18 @@ class _RemoveReminder:
             # The Yes was about the reminder as it was shown, not as it is now.
             return Refused(f'"{text}" was changed in the meantime. Nothing was removed.')
 
+        today = now.date()
+        is_today = is_due_on(reminder, today) and reminder_id not in self._store.hidden_ids(today)
         if details["only_today"]:
             if not self._is_still_ahead_today(reminder, now):
                 return Refused(_nothing_left_today(text))
-            worked, message = self._store.hide_for_today(reminder_id, now.date()), "Removed from today ✓"
+            worked, message = self._store.hide_for_today(reminder_id, today), "Removed from today ✓"
         else:
             worked, message = self._day_closing.remove_reminder(reminder_id, now), "Removed ✓"
         if not worked:
             return Refused(_already_gone(text))   # it was removed elsewhere in this very moment
         _announce_the_change(self._store, self._live_updates)
-        return Done(message, REMINDERS_WIDGET)
+        return Done(message, REMINDERS_WIDGET, {"reminder_id": reminder_id, "removed": True, "is_today": is_today})
 
     def _find(self, details: dict[str, Any], today: date) -> Union[Reminder, Unfinished, Refused]:
         """The one reminder that is meant, or the question or refusal if it is not clear."""

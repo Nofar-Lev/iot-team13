@@ -1,4 +1,4 @@
-/* The home page: the display's preview and state and the reminders (real), and the sample section.
+/* The home page: the display's preview and state, the reminders, and the assistant's box.
 
    It is one page for a desktop and for a phone. The rules for a small window and for a touch
    screen are at the end of this file. */
@@ -42,29 +42,6 @@
   background: linear-gradient(160deg, #6f86c9, #e2a98c);
 }
 
-/* --- The "Sample" label, and the note that explains it -------------------------------------- */
-
-.sample-label {
-  display: inline-block;
-  padding: 2px 10px;
-  border: 1.5px dashed #d2a542;
-  border-radius: 999px;
-  background: var(--sample-soft);
-  color: var(--sample);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.sample-note {
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.75);
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
 /* --- Layout --------------------------------------------------------------------------------- */
 
 .home {
@@ -97,11 +74,6 @@
   border-radius: 20px;
   background: var(--surface);
   box-shadow: 0 6px 26px rgba(30, 34, 51, 0.06);
-}
-
-/* A sample section has a dashed edge, the same one as its label. */
-.card--sample {
-  border: 1.5px dashed #dcc48a;
 }
 
 .card__header {
@@ -459,7 +431,7 @@
   margin-top: 2px;
 }
 
-/* --- Typing or saying a reminder (sample) --------------------------------------------------- */
+/* --- Typing or saying a reminder ------------------------------------------------------------ */
 
 .assistant-box {
   display: flex;
@@ -480,6 +452,46 @@
 .assistant-box__input:focus {
   border-color: var(--accent);
   outline: 2px solid var(--accent-soft);
+}
+
+/* The conversation under the box. */
+.assistant-conversation {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  /* One very long word must not push the card wider than the screen. */
+  overflow-wrap: anywhere;
+}
+
+.assistant-conversation__heard {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.assistant-conversation__message {
+  font-weight: 500;
+}
+
+.assistant-conversation__answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.assistant-conversation__buttons {
+  display: flex;
+  gap: 9px;
+}
+
+.assistant-conversation__buttons:not(:empty) {
+  margin-top: 10px;
+}
+
+.assistant-conversation__seconds {
+  color: var(--ink-soft);
+  font-size: 14px;
 }
 
 /* --- On a narrow window: a phone held upright ----------------------------------------------- */

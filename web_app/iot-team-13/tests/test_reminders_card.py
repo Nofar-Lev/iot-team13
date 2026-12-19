@@ -75,8 +75,6 @@ def test_the_card_is_no_longer_a_sample(open_page, server):
     card = home.locator("#reminders-card")
     expect(card.locator(".sample-label")).to_have_count(0)
     expect(card).not_to_have_class("card card--sample")
-    # The box for typing or saying a reminder still is one.
-    expect(home.locator("#assistant-card .sample-label")).to_have_count(1)
 
 
 # --- With little or nothing to show -----------------------------------------------------------------
