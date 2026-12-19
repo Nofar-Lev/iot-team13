@@ -20,7 +20,7 @@ answer from an AI model is shown on the screen.
 4. **A detail is missing:** the card asks for it ("At what time?"), and the user answers by
    voice or by typing.
 5. **Confirm:** for a command that changes something, the card says what will be done ("Add
-   reminder: Take pills, every day at 21:00?") with Yes and No. The same question appears in
+   reminder: Take my pills, once, today at 21:00?") with Yes and No. The same question appears in
    the browser; whichever is answered first counts.
 6. **Result:** "Added ✓", or the short answer to a question. After a command, the screen then
    switches to the screen that holds the widget it changed (the reminders widget after a
@@ -45,6 +45,11 @@ Typing in the box works the same way as speaking.
   rules on the server (text up to 25 characters, no time that has passed, and so on). If one is
   broken, the card says why and asks again. The server is the judge, whatever the reminder
   came from.
+- **Once, unless the user says it repeats.** "Every day" or "every Sunday" must be in the
+  sentence. A reminder that rings once too few is noticed at once; one that repeats by mistake
+  keeps ringing.
+- **"At nine" is the next nine o'clock,** morning or evening, whichever comes first. The
+  confirmation shows the day and the time, so a wrong guess is seen before it is saved.
 - **Which reminder?** To change or remove a reminder, the assistant finds it by its text. If
   two match, or none, it asks or says so instead of guessing.
 - **Removing a repeating reminder** offers the same choice as the X button: only today, or
