@@ -33,13 +33,13 @@
   font-weight: 600;
 }
 
-/* A tiny picture of the device: a dark rounded screen. */
+/* The app's picture, the same one a browser shows in its tab: the device's screen with a
+   reminder on it. The drawing is square with the screen across its middle, so it is shown
+   as wide as the box and its empty top and bottom fall outside. */
 .home-header__logo {
-  width: 30px;
-  height: 22px;
-  border: 3px solid var(--ink);
-  border-radius: 7px;
-  background: linear-gradient(160deg, #6f86c9, #e2a98c);
+  width: 34px;
+  height: 24px;
+  background: url("../favicon.svg") center / 34px 34px no-repeat;
 }
 
 /* --- The "Sample" label, and the note that explains it -------------------------------------- */

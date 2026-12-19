@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The app's small picture in a browser's tab: the device's screen lying on its side, with
+       a reminder on it. Drawn for 16 pixels, so the bell is a simple one.
+       favicon.png is made from this file by tools/make_icon_pictures.py: run it after a change. -->
+  <rect y="5" width="32" height="22" rx="5" fill="#4F5BD5"/>
+  <rect x="4" y="9" width="12" height="14" rx="2" fill="#fff"/>
+  <rect x="18" y="9" width="10" height="6" rx="1.5" fill="#FFC933"/>
+  <rect x="18" y="17" width="10" height="6" rx="1.5" fill="#fff"/>
+  <path fill="#3B449F" d="M10 10.5a3.4 3.4 0 0 0-3.4 3.4v2.6L5.4 18.6v.7h9.2v-.7l-1.2-2.1v-2.6A3.4 3.4 0 0 0 10 10.5zM8.6 20.2h2.8a1.4 1.4 0 0 1-2.8 0z"/>
+</svg>
