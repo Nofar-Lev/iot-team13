@@ -22,8 +22,10 @@ answer from an AI model is shown on the screen.
 5. **Confirm:** for a command that changes something, the card says what will be done ("Add
    reminder: Take pills, every day at 21:00?") with Yes and No. The same question appears in
    the browser; whichever is answered first counts.
-6. **Result:** "Added ✓", or the short answer to a question. The card closes by itself after
-   15 seconds, or with a tap.
+6. **Result:** "Added ✓", or the short answer to a question. After a command, the screen then
+   switches to the screen that holds the widget it changed (the reminders widget after a
+   reminder command) and lights up what changed. The card closes by itself after 15 seconds,
+   or with a tap.
 7. **No answer:** if the confirmation is not answered within 30 seconds, the card says
    "Cancelled" and nothing is saved.
 
@@ -76,6 +78,9 @@ small piece of code that carries it out. Adding a command later means adding one
   card. So the card can appear up to 2 seconds late.
 - **Yes and No on the screen** are sent to the server with a request of their own. In the
   browser, the live channel shows the same stages at once.
+- **Show what changed.** Each command names the widget it changes. After the command, the
+  device switches to the screen that holds that widget. If no screen holds it, the device stays
+  on the result card. Seeing the new reminder in its list is the best proof that it was added.
 
 ## Privacy
 
