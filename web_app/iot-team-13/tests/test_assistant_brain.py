@@ -123,6 +123,29 @@ def test_a_new_command_replaces_a_question_that_waits():
     assert understand("delete my gym reminder", unfinished=unfinished) == Command("remove_reminder", {"text": "Gym"})
 
 
+ONLY_TODAY_OR_COMPLETELY = Unfinished(
+    "remove_reminder", {"text": "Morning pills", "reminder_id": "r1"}, "only_today", "Only today, or completely?")
+
+
+@pytest.mark.parametrize("answer, only_today", [
+    ("Only today.", True), ("just today", True), ("today", True), ("remove it only for today", True),
+    ("completely", False), ("remove completely", False), ("delete the reminder completely", False),
+])
+def test_only_today_or_completely(answer, only_today):
+    assert understand(answer, unfinished=ONLY_TODAY_OR_COMPLETELY) == Command(
+        "remove_reminder", {"text": "Morning pills", "reminder_id": "r1", "only_today": only_today})
+
+
+@pytest.mark.parametrize("answer", ["not today", "yes", "not completely"])
+def test_an_unclear_answer_chooses_neither(answer):
+    assert "only_today" not in understand(answer, unfinished=ONLY_TODAY_OR_COMPLETELY).details
+
+
+def test_a_new_command_that_mentions_today_is_not_an_answer():
+    understood = understand("remind me today at 9 pm to stretch", unfinished=ONLY_TODAY_OR_COMPLETELY)
+    assert understood.name == "add_reminder"
+
+
 def test_anything_else_is_a_question():
     assert understand("What is the capital of France?") == Question("What is the capital of France?")
 

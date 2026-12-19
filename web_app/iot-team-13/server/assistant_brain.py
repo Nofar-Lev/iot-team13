@@ -56,6 +56,12 @@ class FakeBrain:
         """now: the date and time where the device is, for "tomorrow" and "the next nine o'clock".
         unfinished: what the user was just asked about, if the sentence may be the answer."""
         as_it_was_said, sentence = sentence, _cleaned(sentence)
+        if unfinished is not None and unfinished.missing == "only_today":
+            # Two answers are possible, so they are looked for first: "remove the reminder
+            # completely" is the answer, and not a reminder called "Completely".
+            choice = _only_today_or_completely(sentence)
+            if choice:
+                return COMMANDS[unfinished.name].completed({**unfinished.known, **choice}, now)
         # A whole new command wins over a question that waits: the user changed their mind.
         for name, command in COMMANDS.items():
             known = command.read(sentence)
@@ -114,12 +120,14 @@ class _RemoveReminder:
         return None if match is None else _text_in(match["text"])
 
     def read_answer(self, missing: str, sentence: str) -> dict[str, Any]:
-        return _text_in(sentence)
+        # "Only today, or completely?" is asked by assistant_commands.py, which knows the
+        # reminders. An answer that is neither says nothing, and it asks again.
+        return _only_today_or_completely(sentence) if missing == "only_today" else _text_in(sentence)
 
     def completed(self, known: dict[str, Any], now: datetime) -> Understood:
         if "text" not in known:
             return Unfinished(REMOVE_REMINDER, known, "text", "Which reminder?")
-        return Command(REMOVE_REMINDER, {"text": known["text"]})
+        return Command(REMOVE_REMINDER, known)
 
 
 COMMANDS = {ADD_REMINDER: _AddReminder(), REMOVE_REMINDER: _RemoveReminder()}
@@ -138,6 +146,20 @@ def _text_in(words: str) -> dict[str, str]:
     """The text of a reminder, starting with a capital letter. Nothing at all if there is none."""
     text = " ".join(words.split()).strip(" ,.!?")
     return {"text": text[0].upper() + text[1:]} if text else {}
+
+
+_REMOVE_IT = r"(?:(?:remove|delete|cancel|skip) (?:(?:it|(?:the|this) reminder) )?)?"
+ONLY_TODAY = re.compile(_REMOVE_IT + r"(?:(?:only|just) )?(?:for )?today(?: only)?", re.IGNORECASE)
+COMPLETELY = re.compile(_REMOVE_IT + r"(?:completely|for good|forever|permanently|entirely)", re.IGNORECASE)
+
+
+def _only_today_or_completely(sentence: str) -> dict[str, bool]:
+    """The whole sentence must be the answer. "Not today" must not be taken for "today"."""
+    if ONLY_TODAY.fullmatch(sentence):
+        return {"only_today": True}
+    if COMPLETELY.fullmatch(sentence):
+        return {"only_today": False}
+    return {}
 
 
 # ---- Reading times --------------------------------------------------------------------------
