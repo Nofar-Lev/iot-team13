@@ -49,6 +49,12 @@ Typing in the box works the same way as speaking.
   starts a new one, to say it again differently. "Yes", "no" and "cancel" may be typed, alone.
 - **A clarifying question can be answered by voice,** and stays in sight meanwhile. If nothing is
   heard, it waits again.
+- **The page follows the conversation, for whoever is taking part in it.** The conversation
+  opens under the box and grows with every step, and on a phone that is below the edge of the
+  screen: the question and its buttons would be hidden until the person scrolled, again after
+  every step. So the page scrolls by itself, by the least that shows all of it, and stays with
+  it when something above changes size, as the list does after a Yes. Only on the page where
+  the person typed, spoke or pressed a button: a page that is only looking on is never moved.
 - **Two seconds with no new words mean that the person has finished.** The browser would decide
   so at the first short pause, and cut off "do sport every day... at 5 am" before the time.
   Pressing the microphone again finishes sooner. What was heard is then sent without pressing
