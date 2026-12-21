@@ -49,3 +49,9 @@ P1's **+5V**, **TX** and **GND** are not used.
 ## Tested
 
 Both modules were tested together on this wiring with `dht_and_clock_test.ino`: 61 readings in a row with 0 failures, and the clock read on every line (see the hardware unit tests report).
+
+## Sources
+
+- [Guition JC3248W535 – done.land](https://done.land/components/microcontroller/families/esp/esp32/developmentboards/esp32-s3/guitionjc3248w535/):
+  the board's connectors (P1, P2, P3) and their GPIO pins. The board sits in a cover that
+  hides the pin labels, so the pin choices in this diagram were checked against this page.

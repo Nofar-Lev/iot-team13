@@ -330,6 +330,45 @@ def test_the_home_page_shows_the_display_and_whether_the_device_is_online(open_p
     expect(status).to_have_attribute("data-state", "offline", timeout=15_000)
 
 
+# Writes down every state the home page's status goes through, from the page's first moment.
+WRITE_DOWN_THE_STATES = """
+window.statesOfTheStatus = [];
+new MutationObserver((changes) => {
+  for (const change of changes) {
+    if (change.target.id === "device-status") window.statesOfTheStatus.push(change.target.dataset.state);
+  }
+}).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
+"""
+
+
+def test_while_the_home_page_starts_it_says_connecting_and_never_no_connection(open_page):
+    # Starting up is not a fault. Before the server's first news the page says that it is
+    # connecting, and it goes from there straight to what the server said.
+    home = open_page("/", DESKTOP, prepare=lambda page: page.add_init_script(WRITE_DOWN_THE_STATES))
+    status = home.locator("#device-status")
+    expect(status).to_have_attribute("data-state", "offline")
+    states = home.evaluate("window.statesOfTheStatus")
+    one_after_another = [state for number, state in enumerate(states) if number == 0 or state != states[number - 1]]
+    assert one_after_another == ["connecting", "offline"]      # the same state written twice counts once
+
+
+def test_the_status_says_connecting_in_words_and_with_no_warning_picture(open_page):
+    # The live channel is held back, so the page stays as it is before the first news.
+    home = open_page("/", DESKTOP, prepare=lambda page: page.route("**/api/events*", lambda route: None))
+    status = home.locator("#device-status")
+    expect(status).to_have_attribute("data-state", "connecting")
+    expect(status).to_have_text("Connecting to the server...")
+    expect(status.locator("svg")).to_have_count(0)
+
+
+def test_a_server_that_never_answers_is_called_no_connection_after_a_while(open_page):
+    home = open_page("/", DESKTOP, prepare=lambda page: page.route("**/api/events*", lambda route: route.abort()))
+    status = home.locator("#device-status")
+    expect(status).to_have_attribute("data-state", "connecting")
+    expect(status).to_have_attribute("data-state", "no-server", timeout=12_000)
+    expect(status).to_have_text("No connection to the server")
+
+
 def test_the_home_page_follows_a_save(open_page):
     home = open_page("/", DESKTOP)
     home.wait_for_selector("body[data-ready]")
