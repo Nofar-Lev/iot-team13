@@ -4,6 +4,7 @@
     POST /api/assistant          a sentence, spoken or typed:  {"text": "remind me to..."}
     POST /api/assistant/listening   the microphone was switched on, or off again with nothing
                                     heard:  {"on": true}
+    POST /api/assistant/sound    a sentence spoken to the device: a WAV file, and nothing else
     POST /api/assistant/answer   Yes or No to what was proposed:  {"yes": true, "revision": 7}
 
 Each answers with the conversation (assistant_conversation.py): its stage, its message, how many
@@ -26,7 +27,9 @@ conversation remembers where things stand.
 """
 from __future__ import annotations
 
+import io
 import threading
+import wave
 from datetime import datetime
 from typing import Any, Callable, Optional
 
@@ -34,7 +37,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from .assistant_brain import Answer, BrainFailed, Unfinished
 from .assistant_commands import AssistantCommands, Ready, Refused
-from .assistant_conversation import CONFIRMING, AssistantConversation
+from .assistant_conversation import CONFIRMING, THINKING, AssistantConversation
 from .live_updates import LiveUpdates
 
 # A sentence is a line or two. Anything much longer is not something a person said.
@@ -43,6 +46,12 @@ LONGEST_SENTENCE = 500
 # Only these, and only alone: "no, at ten" is not a No.
 YES_OR_NO = {"yes": True, "no": False}
 CANCEL = "cancel"
+
+# The device records 15 seconds at most: one channel, 16 bits, 16000 samples a second.
+SOUND_RATE = 16000
+LONGEST_SOUND_SECONDS = 20
+LARGEST_SOUND_BYTES = SOUND_RATE * 2 * LONGEST_SOUND_SECONDS + 1024   # and the file's header
+NO_WORDS_HEARD = "I did not hear any words. Nothing was saved. Please try again."
 
 SOMETHING_WENT_WRONG = "Something went wrong. Nothing was saved."
 
@@ -124,8 +133,11 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
             unfinished = conversation.heard(text.strip())
             this_sentence = conversation.revision
             announce()
+        return understand_and_move_on(text, unfinished, this_sentence)
 
-        # Not inside the lock: an AI model can take seconds, and a new sentence must not wait for it.
+    def understand_and_move_on(text: str, unfinished: Any, this_sentence: int):
+        """The caller does not hold the lock: an AI model can take seconds, and a new sentence must
+        not wait for it. this_sentence: the revision that tells whether another one came since."""
         understood, problem = None, None
         try:
             understood = brain.understand(text, clock(), unfinished)
@@ -147,6 +159,54 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
                 something_went_wrong()
             announce()
             return jsonify(conversation.as_json())
+
+    @assistant_api.post("/api/assistant/sound")
+    def hear_a_recording():
+        # The rest of the app refuses anything above 64 KB, and 15 seconds of sound are 480 KB. So the
+        # limit is checked here, and the bytes are taken from under Flask, which checks its own.
+        length = request.content_length
+        if not length:
+            return jsonify({"errors": ["Send the recording as a WAV file."]}), 400
+        if length > LARGEST_SOUND_BYTES:
+            return jsonify({"errors": [f"Keep it to {LONGEST_SOUND_SECONDS} seconds."]}), 413
+        sound = request.environ["wsgi.input"].read(length)
+        if not _is_a_recording(sound, length):
+            return jsonify({"errors": [f"Send a WAV file: one channel, 16 bits, {SOUND_RATE} samples a second."]}), 400
+
+        with one_at_a_time:
+            unfinished = conversation.heard(None)
+            this_sentence = conversation.revision
+            announce()
+
+        text, problem = "", None
+        try:
+            text = brain.write_down(sound, unfinished.question if unfinished else None)[:LONGEST_SENTENCE].strip()
+        except Exception as error:
+            problem = error
+
+        with one_at_a_time:
+            if conversation.revision != this_sentence:
+                return jsonify(conversation.as_json())   # another sentence replaced it
+            try:
+                if problem:
+                    raise problem
+                if text and text.strip(" .!").lower() != CANCEL:
+                    conversation.said(text)
+                    this_sentence = conversation.revision
+                elif text:
+                    conversation.drop()
+                elif unfinished is not None:
+                    conversation.ask(unfinished.question, unfinished)   # it waits again
+                else:
+                    conversation.fail(NO_WORDS_HEARD)
+            except BrainFailed as failure:
+                conversation.fail(str(failure))
+            except Exception:
+                something_went_wrong()
+            announce()
+            if conversation.stage != THINKING:
+                return jsonify(conversation.as_json())
+        return understand_and_move_on(text, unfinished, this_sentence)
 
     @assistant_api.post("/api/assistant/listening")
     def microphone_on_or_off():
@@ -174,3 +234,15 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
             return answer_now(yes, revision)
 
     return assistant_api
+
+
+def _is_a_recording(sound: bytes, length: int) -> bool:
+    """A whole WAV file with some sound in it, in the one form that the device sends."""
+    if len(sound) != length:
+        return False   # the connection broke in the middle
+    try:
+        with wave.open(io.BytesIO(sound)) as file:
+            form = (file.getnchannels(), file.getsampwidth(), file.getframerate())
+            return form == (1, 2, SOUND_RATE) and len(file.readframes(file.getnframes())) > 0
+    except (wave.Error, EOFError):
+        return False

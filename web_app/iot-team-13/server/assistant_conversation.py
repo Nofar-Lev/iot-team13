@@ -92,8 +92,9 @@ class AssistantConversation:
         if self.stage == LISTENING:
             self._nothing_was_heard()
 
-    def heard(self, sentence: str) -> Any:
+    def heard(self, sentence: Optional[str]) -> Any:
         """A sentence arrived, spoken or typed. It replaces whatever was going on.
+        None: a recording arrived, and its words are not known yet. said() brings them.
 
         Gives back what was unfinished, if a question was waiting: the sentence may be its
         answer. None if nothing was."""
@@ -101,6 +102,17 @@ class AssistantConversation:
         self._start_over(THINKING)
         self._heard = sentence
         return unfinished
+
+    def said(self, sentence: str) -> None:
+        """These are the words of the recording that arrived."""
+        self._must_be(THINKING)
+        self._heard = sentence
+        self.revision += 1
+
+    def drop(self) -> None:
+        """The recording said "cancel". Nothing is saved."""
+        self._must_be(THINKING)
+        self._set(CANCELLED, message="Cancelled")
 
     def ask(self, question: str, unfinished: Any = None) -> None:
         """A detail is missing. The next sentence will be the answer, and `unfinished` (what

@@ -15,18 +15,30 @@ What is sent: the sentence, the date and the time, and what was understood befor
 question. The reminders are not sent, except the text of one the user is being asked about.
 "store": false asks Google not to keep the request for later retrieval.
 
+A sentence spoken to the device arrives as a recording. Gemini first writes down its words
+(write_down), and they are then understood like a typed sentence. So the same words always go the
+same way, and the user sees what was heard.
+
 A new command is one more entry in FUNCTIONS, and one more line in _understood.
 """
 from __future__ import annotations
 
+import base64
+import io
 import json
 import logging
 import re
 import time
 import urllib.error
 import urllib.request
+import wave
 from datetime import date, datetime
 from typing import Any, Optional
+
+try:
+    import lameenc
+except ImportError:      # then recordings are sent as they are: slower, but they work
+    lameenc = None
 
 from .assistant_brain import (
     ADD_REMINDER, CHANGE_REMINDER, REMOVE_REMINDER, Answer, BrainFailed, Understood, Unfinished, completed_add,
@@ -38,6 +50,10 @@ ADDRESS = "https://generativelanguage.googleapis.com/v1beta/interactions"
 API_REVISION = "2026-05-20"
 
 LONGEST_WAIT_SECONDS = 10
+# A recording is larger, and has to get to Google first.
+LONGEST_WAIT_FOR_SOUND_SECONDS = 15
+# Kilobits a second of the MP3 that is sent. The recording itself has 256, and speech is clear with 24.
+MP3_KILOBITS = 24
 # Google asks to try once more, after a moment, when its server is busy.
 BUSY = (500, 502, 503, 504)
 TRY_AGAIN_AFTER_SECONDS = 1
@@ -167,6 +183,14 @@ sentences of plain text, with no Markdown. You do not know today's news, weather
 so if you are asked."""
 
 
+NO_WORDS = "NO_WORDS"
+WRITE_DOWN = f"""\
+You write down what is said in a recording from the microphone of a small screen that keeps
+reminders. Give only the words that were said, in the language they were said in, with times in
+digits ("at 9 pm"). Do not answer, explain or carry out what is said, and add nothing that was not
+said. If there are no words in it, only silence or noise, answer exactly {NO_WORDS}."""
+
+
 class GeminiBrain:
     def __init__(self, api_key: Optional[str], model: str, longest_text: int, address: str = ADDRESS):
         """api_key: None if the server was started without one. Then the assistant says so, and
@@ -198,11 +222,31 @@ class GeminiBrain:
         })
         return self._understood(answer, now, unfinished)
 
+    def write_down(self, sound: bytes, question: Optional[str] = None) -> str:
+        """The words in a recording (a WAV file), or "" if there are none.
+        question: what the user was just asked, which makes a short answer easier to hear."""
+        if not self._api_key:
+            raise BrainFailed(NOT_SET_UP)
+        instructions = WRITE_DOWN
+        if question is not None:
+            instructions += f"\n\nThe speaker was just asked: {json.dumps(question, ensure_ascii=False)}"
+        smaller, kind = _made_smaller(sound)
+        started_at = time.monotonic()
+        answer = self._ask({
+            "model": self._model,
+            "system_instruction": instructions,
+            "input": [{"type": "audio", "data": base64.b64encode(smaller).decode("ascii"), "mime_type": kind}],
+            "store": False,
+        }, LONGEST_WAIT_FOR_SOUND_SECONDS)
+        log.info("A recording of %d KB was sent as %d KB of %s, and written down in %.1f seconds",
+                 len(sound) // 1024, len(smaller) // 1024, kind, time.monotonic() - started_at)
+        words = " ".join(_text_of(_steps_of(answer)).split())
+        return "" if words.strip(' ."') == NO_WORDS else words
+
     # ---- Reading the answer ---------------------------------------------------------------------
 
     def _understood(self, answer: Any, now: datetime, unfinished: Optional[Unfinished]) -> Understood:
-        steps = answer.get("steps") if isinstance(answer, dict) else None
-        steps = [step for step in steps if isinstance(step, dict)] if isinstance(steps, list) else []
+        steps = _steps_of(answer)
         calls = [step for step in steps if step.get("type") == "function_call"]
         if len(calls) > 1:
             return Answer(ONE_AT_A_TIME)   # better than doing the first, and saying nothing of the second
@@ -229,12 +273,12 @@ class GeminiBrain:
 
     # ---- Asking ---------------------------------------------------------------------------------
 
-    def _ask(self, question: dict[str, Any]) -> Any:
+    def _ask(self, question: dict[str, Any], longest_wait: float = LONGEST_WAIT_SECONDS) -> Any:
         request = urllib.request.Request(
             self._address, data=json.dumps(question).encode("utf-8"), method="POST",
             headers={"Content-Type": "application/json", "x-goog-api-key": self._api_key,
                      "Api-Revision": API_REVISION})
-        give_up_at = time.monotonic() + LONGEST_WAIT_SECONDS
+        give_up_at = time.monotonic() + longest_wait
         was_busy = False
         while True:
             try:
@@ -257,6 +301,32 @@ class GeminiBrain:
 
 
 # ---- Reading the details. What makes no sense counts as not said. ----------------------------------
+
+def _made_smaller(sound: bytes) -> tuple[bytes, str]:
+    """The recording as an MP3, and its kind. A home or phone connection sends much slower than it
+    receives: 5 seconds of plain sound took more than 10 seconds to send, and an MP3 is a tenth of it.
+    If no MP3 can be made, the recording itself."""
+    if lameenc is None:
+        return sound, "audio/wav"
+    try:
+        with wave.open(io.BytesIO(sound)) as file:
+            encoder = lameenc.Encoder()
+            encoder.silence()                       # it would write its progress in the terminal
+            encoder.set_bit_rate(MP3_KILOBITS)
+            encoder.set_in_sample_rate(file.getframerate())
+            encoder.set_channels(file.getnchannels())
+            encoder.set_quality(2)                  # 2 is the best that is still quick
+            mp3 = encoder.encode(file.readframes(file.getnframes())) + encoder.flush()
+            return bytes(mp3), "audio/mp3"
+    except Exception:
+        log.warning("The recording could not be made into an MP3, and is sent as it is", exc_info=True)
+        return sound, "audio/wav"
+
+
+def _steps_of(answer: Any) -> list[dict[str, Any]]:
+    steps = answer.get("steps") if isinstance(answer, dict) else None
+    return [step for step in steps if isinstance(step, dict)] if isinstance(steps, list) else []
+
 
 def _text_of(steps: list[dict[str, Any]]) -> str:
     parts = [part for step in steps if step.get("type") == "model_output" and isinstance(step.get("content"), list)

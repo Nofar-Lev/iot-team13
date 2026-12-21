@@ -63,14 +63,15 @@ Run them in this order. Every test after the first assumes the display already w
 | Backlight | [`hardware/backlight_test`](new-screen/hardware/backlight_test/backlight_test.ino) | Brightness control (PWM) and the flashing-screen reminder alert | 5 brightness levels, a smooth fade, then the screen flashing twice a second | PASS |
 | LVGL | [`hardware/lvgl_test`](new-screen/hardware/lvgl_test/lvgl_test.ino) | LVGL draws widgets and reacts to touch | A DONE button that counts taps, a brightness slider, a dark mode switch, a seconds counter | PASS |
 | Speaker | [`hardware/speaker_test`](new-screen/hardware/speaker_test/speaker_test.ino) | The built-in speaker output (I2S) | A 1 kHz tone, 3 volume levels, the alert chime, the confirmation tone, then silence with no hum | PASS |
+| Microphone | [`hardware/INMP441_test`](new-screen/hardware/INMP441_test/INMP441_test.ino) | The INMP441 microphone (I2S) hears, and which side it sends on | A sound level that grows when you speak, with the right side at 0. Type `r`: 3 seconds are recorded and played back | PASS |
 | Network | [`network/network_test`](new-screen/network/network_test/network_test.ino) | Wi-Fi, automatic reconnect, weather API, time from the internet | `PASS` lines for each step in the Serial Monitor | PASS (see known limits) |
 | Network | [`network/NTP_test`](new-screen/network/NTP_test/NTP_test.ino), [`network/raw_NTP_test`](new-screen/network/raw_NTP_test/raw_NTP_test.ino) | Why NTP fails: the library function vs. a request sent by hand | The time from an NTP server, or `no answer` | NTP blocked |
 | Network | [`network/MQTT_test`](new-screen/network/MQTT_test/MQTT_test.ino) | MQTT publish, subscribe, retained message and last will | Messages in MQTT Explorer and in the Serial Monitor | not run yet |
 
 Run the hardware tests in this order. Each one assumes the parts before it already work.
 
-**Waiting for hardware:** microSD card, LiPo battery, DHT11, HLK-2410C radar, DS3231 clock and
-INMP441 microphone. Their tests will be added when the parts arrive.
+**Waiting for hardware:** microSD card, LiPo battery, DHT11, HLK-2410C radar and DS3231 clock.
+Their tests will be added when the parts arrive.
 
 ## How to run a test
 

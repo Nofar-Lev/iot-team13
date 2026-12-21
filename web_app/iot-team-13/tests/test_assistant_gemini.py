@@ -3,6 +3,7 @@
 These tests say what is sent, and what becomes of each kind of answer. They cannot say how well
 Gemini understands people: tools/try_the_assistant.py asks the real one.
 """
+import base64
 import json
 import threading
 from datetime import datetime
@@ -10,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from fake_brain import recording_of
 from server import assistant_gemini
 from server.assistant_brain import Answer, BrainFailed, Command, Unfinished
 from server.assistant_gemini import GeminiBrain
@@ -253,3 +255,61 @@ def test_the_key_is_not_in_the_log(google, caplog):
     with pytest.raises(BrainFailed):
         understand(google)
     assert "bad key" in caplog.text and "the-key" not in caplog.text
+
+
+# ---- A recording ----------------------------------------------------------------------------------
+
+def write_down(google, question=None, sound=b"the sound"):
+    return GeminiBrain("the-key", "a-model", 25, google.address).write_down(sound, question)
+
+
+def test_a_recording_is_sent_to_be_written_down_and_not_to_be_kept(google):
+    google.says(text(" remind me to walk\n at 9 pm "))
+    assert write_down(google) == "remind me to walk at 9 pm"
+    (_, sent), = google.asked
+    assert sent["input"] == [{"type": "audio", "data": base64.b64encode(b"the sound").decode(), "mime_type": "audio/wav"}]
+    assert sent["store"] is False and "tools" not in sent
+
+
+def test_a_recording_is_made_much_smaller_before_it_is_sent(google):
+    google.says(text("remind me to walk"))
+    five_seconds = recording_of("a sound " * 20_000)
+    write_down(google, sound=five_seconds)
+    (_, sent), = google.asked
+    (audio,) = sent["input"]
+    assert audio["mime_type"] == "audio/mp3"
+    mp3 = base64.b64decode(audio["data"])
+    assert mp3[0] == 0xFF and mp3[1] & 0xE0 == 0xE0      # how every piece of an MP3 begins
+    assert 1000 < len(mp3) < len(five_seconds) / 8
+
+
+def test_without_the_mp3_library_the_recording_is_sent_as_it_is(google, monkeypatch):
+    monkeypatch.setattr(assistant_gemini, "lameenc", None)
+    google.says(text("remind me to walk"))
+    sound = recording_of("a sound")
+    assert write_down(google, sound=sound) == "remind me to walk"
+    (audio,) = google.asked[0][1]["input"]
+    assert (audio["mime_type"], base64.b64decode(audio["data"])) == ("audio/wav", sound)
+
+
+def test_the_question_that_was_asked_helps_to_hear_the_answer(google):
+    google.says(text("nine"))
+    write_down(google, "At what time?")
+    assert "At what time?" in google.asked[0][1]["system_instruction"]
+
+
+@pytest.mark.parametrize("steps", [[text("NO_WORDS")], [text("NO_WORDS.")], [text("  ")], []])
+def test_a_recording_without_words_gives_nothing(google, steps):
+    google.says(*steps)
+    assert write_down(google) == ""
+
+
+def test_a_recording_that_is_refused_says_why(google):
+    google.answers = [(429, {})]
+    with pytest.raises(BrainFailed, match="limit"):
+        write_down(google)
+
+
+def test_without_a_key_a_recording_is_not_sent():
+    with pytest.raises(BrainFailed, match="not set up"):
+        GeminiBrain(None, "a-model", 25).write_down(b"the sound")

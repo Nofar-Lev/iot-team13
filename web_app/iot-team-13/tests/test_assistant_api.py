@@ -9,7 +9,7 @@ import pytest
 from flask import Flask
 
 from clock_the_test_moves import ClockTheTestMoves
-from fake_brain import FakeBrain
+from fake_brain import FakeBrain, recording_of
 from reminder_helpers import ClockTheTestSets, evening_pills
 from server.app import create_app
 from server.assistant_api import create_assistant_api
@@ -39,6 +39,10 @@ def answer(client, yes, conversation):
 
 def texts(client):
     return [reminder["text"] for reminder in client.get("/api/reminders").get_json()["reminders"]]
+
+
+def speak(client, words):
+    return client.post("/api/assistant/sound", data=recording_of(words), content_type="audio/wav")
 
 
 # ---- A conversation ---------------------------------------------------------------------------
@@ -199,12 +203,12 @@ class PretendCommands:
         return Done("Done", show="reminders")
 
 
-def small_app(understand):
+def small_app(understand, brain=None):
     """A server with nothing but the assistant in it."""
     app, timers, live_updates = Flask(__name__), ClockTheTestMoves(), LiveUpdates()
     app.config["APP_PATH"] = ""
     app.register_blueprint(create_assistant_api(
-        PretendCommands(), live_updates, clock=lambda: None, brain=PretendBrain(understand),
+        PretendCommands(), live_updates, clock=lambda: None, brain=brain or PretendBrain(understand),
         conversation=AssistantConversation(timers)))
     return app.test_client(), timers, live_updates
 
@@ -262,3 +266,111 @@ def test_every_stage_is_announced_to_the_open_pages():
     news = [page.next_news(wait_seconds=0.01) for _ in range(3)]
     assert [(name, details["stage"]) for name, details in news] == [
         ("assistant", "thinking"), ("assistant", "confirming"), ("assistant", "done")]
+
+
+# ---- A sentence spoken to the device ------------------------------------------------------------
+
+def test_a_recording_is_treated_like_the_same_words_typed(client):
+    proposed = speak(client, "remind me to take my pills at nine").get_json()
+    assert (proposed["stage"], proposed["heard"], proposed["message"]) == (
+        "confirming", "remind me to take my pills at nine", "Add reminder: Take my pills, once, today at 21:00?")
+    assert texts(client) == []
+    answer(client, True, proposed)
+    assert texts(client) == ["Take my pills"]
+
+
+def test_a_question_can_be_answered_with_a_recording(client):
+    say(client, "remind me to take my pills")
+    client.post("/api/assistant/listening", json={"on": True})
+    assert speak(client, "nine").get_json()["message"] == "Add reminder: Take my pills, once, today at 21:00?"
+
+
+def test_a_recording_drops_a_command_that_waited_for_a_yes(client):
+    say(client, "remind me to take my pills at nine")
+    assert speak(client, "remind me to walk at ten").get_json()["message"].startswith("Add reminder: Walk")
+    assert texts(client) == []
+
+
+def test_a_recording_that_says_yes_saves_nothing(client):
+    say(client, "remind me to take my pills at nine")
+    speak(client, "yes")
+    assert texts(client) == []
+
+
+def test_a_recording_that_says_cancel(client):
+    say(client, "remind me to take my pills")
+    assert speak(client, "Cancel.").get_json()["stage"] == "cancelled"
+
+
+def test_a_recording_without_words_says_so(client):
+    nothing = speak(client, "  ").get_json()
+    assert (nothing["stage"], nothing["message"]) == (
+        "failed", "I did not hear any words. Nothing was saved. Please try again.")
+
+
+def test_after_a_recording_without_words_the_question_waits_again(client):
+    say(client, "remind me to take my pills")
+    assert speak(client, "  ").get_json()["message"] == "At what time?"
+    assert say(client, "nine")["stage"] == "confirming"
+
+
+def test_a_recording_of_15_seconds_is_not_too_large(client):
+    fifteen_seconds = "remind me to walk at ten".ljust(15 * 16000 * 2)
+    assert speak(client, fifteen_seconds).get_json()["stage"] == "confirming"
+
+
+def test_a_recording_that_is_too_long_is_refused(client):
+    assert speak(client, "a" * (21 * 16000 * 2)).status_code == 413
+    assert client.get("/api/assistant").get_json()["stage"] == "idle"
+
+
+@pytest.mark.parametrize("body", [
+    b"", b"not a recording", recording_of(""), recording_of("nine", rate=8000), recording_of("nine", channels=2),
+    recording_of("nine")[:20]])
+def test_anything_but_a_recording_is_refused(client, body):
+    assert client.post("/api/assistant/sound", data=body).status_code == 400
+    assert client.get("/api/assistant").get_json()["stage"] == "idle"
+
+
+def test_the_other_addresses_still_refuse_what_is_very_large(client):
+    assert client.post("/api/assistant", json={"text": "a" * 100_000}).status_code == 413
+
+
+def test_the_page_says_thinking_before_the_words_are_known():
+    seen = []
+
+    class Brain(PretendBrain):
+        def write_down(self, sound, question):
+            seen.append(client.get("/api/assistant").get_json())
+            return "what is this"
+
+    def understand(*_):
+        seen.append(client.get("/api/assistant").get_json())
+        return Answer("A test.")
+
+    client, _, _ = small_app(None, Brain(understand))
+    assert speak(client, "x").get_json()["message"] == "A test."
+    assert [(now["stage"], now["heard"]) for now in seen] == [("thinking", None), ("thinking", "what is this")]
+    assert seen[0]["revision"] < seen[1]["revision"]
+
+
+def test_a_sentence_that_comes_while_a_recording_is_written_down_replaces_it():
+    class Brain(PretendBrain):
+        def write_down(self, sound, question):
+            say(client, "the new one")
+            return "the old one"
+
+    client, _, _ = small_app(None, Brain(lambda text, *_: Answer(text)))
+    assert speak(client, "x").get_json()["message"] == "the new one"
+
+
+@pytest.mark.parametrize("error, message", [
+    (BrainFailed("No answer."), "No answer."), (ValueError(), "Something went wrong. Nothing was saved.")])
+def test_a_recording_that_cannot_be_written_down_says_why(error, message):
+    class Brain(PretendBrain):
+        def write_down(self, sound, question):
+            raise error
+
+    client, _, _ = small_app(None, Brain(None))
+    failed = speak(client, "x").get_json()
+    assert (failed["stage"], failed["message"]) == ("failed", message)

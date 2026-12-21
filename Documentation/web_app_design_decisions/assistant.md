@@ -2,7 +2,8 @@
 
 **Status: on the web app, adding, changing and removing reminders by typing or saying a sentence works,
 understood by Gemini, which also answers questions. The Voice page works on the web page that
-plays the device. Not built yet: the Voice page on the real device.**
+plays the device, and on the real device in a copy of its program (`ESP32/ESP32_development_steps/voice`).
+Being tried there: the device's own microphone. Not done yet: putting it into the device's real program.**
 
 ## What it is
 
@@ -53,6 +54,14 @@ Typing in the box works the same way as speaking.
   Pressing the microphone again finishes sooner. What was heard is then sent without pressing
   Send, which is safe, because nothing is saved without a Yes.
 - **The microphone gives up after 20 seconds.**
+- **The device's microphone ends with a second tap, or after 15 seconds.** It does not notice by
+  itself that the person has finished.
+- **Leaving the page while speaking throws the recording away,** and so does a ringing reminder.
+  Nothing was asked yet, so there is nothing to keep. A question that was being answered waits again.
+- **A recording that is on its way cannot be taken back.** The second tap said that it was
+  finished, and nothing is saved without a Yes.
+- **A recording without words is not a sentence.** The page says that nothing was heard, or asks
+  its question again.
 - **The microphone works on a phone only at an https address.** That is the browsers' rule (the
   one exception is `localhost`). The online server has one.
 - **No screen has the reminders widget:** a temporary page shows it for 10 seconds, and says how
@@ -116,6 +125,13 @@ small piece of code that carries it out. Adding a command later means adding one
 
 - **One address on the server** receives the sentence as text: `POST api/assistant`.
   The browser turns speech into text before sending it.
+- **The device cannot do that, so it sends the sound:** `POST api/assistant/sound`, a WAV file.
+  Gemini writes down the words, and they are then understood by a second request, exactly like a
+  typed sentence. One request could do both, but then the same words could be understood in two
+  ways, and the page could not show what was heard.
+- **The server makes an MP3 of it before it goes to Gemini,** a tenth of the size. Measured on a phone's
+  hotspot with a weak signal: sending 5 seconds of plain sound took 11 to 38 seconds, with no AI at all.
+- **Only that address takes more than 64 KB:** 15 seconds of sound are 480 KB.
 - **The server keeps the current conversation**: its stage (listening, thinking, asking,
   waiting for Yes or No, done, cancelled), its texts, and a revision number that grows with
   every change.
@@ -144,7 +160,9 @@ small piece of code that carries it out. Adding a command later means adding one
 
 ## Privacy
 
-The browser's speech recognition sends the audio to Google to turn it into text. The text is
+The browser's speech recognition sends the audio to Google to turn it into text. The device's
+microphone records only between the two taps; the server sends that recording to Gemini, and keeps
+no copy. The text is
 then sent to the AI service, Gemini, with the date and the time, and with what was understood
 before a clarifying question. The list of reminders is not sent: so "my medicine" does not find
 "Take my pills", and the user has to use a word of the reminder, or its place in the list. "Which
@@ -154,7 +172,5 @@ products.
 
 ## Later
 
-- A microphone on the device: the microphone button appears on the Voice page, and the audio goes
-  to the server instead of the browser.
 - Spoken answers through the device's speaker.
 - More commands: a timer and pomodoro, calendar events.

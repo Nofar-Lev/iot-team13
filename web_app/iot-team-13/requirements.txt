@@ -2,3 +2,6 @@ flask>=3.0
 # The list of the world's time zones, for telling the time where the device is. Linux and
 # macOS have it built in; Windows does not, so there it comes from this package.
 tzdata; sys_platform == "win32"
+# Makes the recordings of the device's microphone smaller (MP3) before they are sent to Gemini.
+# Without it they are sent as they are, which is slow on a slow connection.
+lameenc>=1.7

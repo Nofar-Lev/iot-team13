@@ -6,7 +6,9 @@ same sentence in the same way, so the tests can check everything around it.
 """
 from __future__ import annotations
 
+import io
 import re
+import wave
 from datetime import datetime
 from typing import Any, Optional
 
@@ -19,7 +21,23 @@ from server.assistant_brain import (
 NO_ANSWERS = "I can't answer questions yet."
 
 
+def recording_of(words: str, rate: int = 16000, channels: int = 1) -> bytes:
+    """A pretend recording: a real WAV file, whose "sound" is simply the letters of the words."""
+    file = io.BytesIO()
+    with wave.open(file, "wb") as sound:
+        sound.setnchannels(channels)
+        sound.setsampwidth(2)
+        sound.setframerate(rate)
+        data = words.encode("utf-8")
+        sound.writeframes(data + b" " * (-len(data) % (2 * channels)))
+    return file.getvalue()
+
+
 class FakeBrain:
+    def write_down(self, sound: bytes, question: Optional[str] = None) -> str:
+        with wave.open(io.BytesIO(sound)) as file:
+            return file.readframes(file.getnframes()).decode("utf-8").strip()
+
     def understand(self, sentence: str, now: datetime, unfinished: Optional[Unfinished] = None) -> Understood:
         """now: the date and time where the device is, for "tomorrow" and "the next nine o'clock".
         unfinished: what the user was just asked about, if the sentence may be the answer."""
