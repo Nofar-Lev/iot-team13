@@ -134,6 +134,20 @@
 .device-status--online { color: var(--good); }
 .device-status--offline { color: var(--ink-soft); }
 .device-status--no-server { color: var(--danger); }
+/* The page is starting up: calm, and breathing a little to show that something is happening. */
+.device-status--connecting {
+  color: var(--ink-soft);
+  animation: device-status-breathing 1.6s ease-in-out infinite;
+}
+
+@keyframes device-status-breathing {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-status--connecting { animation: none; }
+}
 
 /* The preview sits in a dark case, like the device on a table. */
 .device-card__preview {

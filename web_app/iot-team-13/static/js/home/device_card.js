@@ -16,6 +16,10 @@ import { describeSavedTime } from "./saved_time.js";
 const LARGEST_ZOOM = 1.4;
 // The dark case around the preview, in page pixels on each side.
 const CASE_EDGE = 12;
+// How long the card waits for the server's first news, counted from the moment the page has
+// finished loading (which is when the live channel is opened), before it says that there is
+// no connection. Until then it is only starting up, and says so.
+const WAIT_FOR_THE_FIRST_NEWS_MS = 6000;
 
 /**
  * reminders: the page's reminders (common/reminders_feed.js); the display's reminders widget
@@ -78,14 +82,21 @@ export function setUpDeviceCard({ catalog, demoData, reminders, preview, screens
 
   // --- Whether the device is connected --------------------------------------------------------
 
-  let serverIsReachable = false;
+  // The page's connection to the server: "connecting" while the page starts up and has not
+  // heard from the server yet, then "reachable", or "lost" when the server cannot be reached.
+  // Starting up is not a fault, so it is not shown as one.
+  let connection = "connecting";
   let deviceIsOnline = false;
 
   function showStatus() {
     let state = "offline";
     let text = "Device offline";
     let iconName = "not_connected";
-    if (!serverIsReachable) {
+    if (connection === "connecting") {
+      state = "connecting";
+      text = "Connecting to the server...";
+      iconName = null;
+    } else if (connection === "lost") {
       state = "no-server";
       text = "No connection to the server";
     } else if (deviceIsOnline) {
@@ -95,10 +106,21 @@ export function setUpDeviceCard({ catalog, demoData, reminders, preview, screens
     }
     status.className = `device-status device-status--${state}`;
     status.dataset.state = state;
-    status.replaceChildren(icon(iconName), el("span", "", text));
+    status.replaceChildren(...(iconName ? [icon(iconName)] : []), el("span", "", text));
   }
 
   showStatus();
+
+  // A server that cannot be reached at all never sends any news, so "connecting" must not
+  // last for ever.
+  function stopWaitingForTheFirstNews() {
+    if (connection !== "connecting") return;
+    connection = "lost";
+    showStatus();
+  }
+  const startTheWait = () => setTimeout(stopWaitingForTheFirstNews, WAIT_FOR_THE_FIRST_NEWS_MS);
+  if (document.readyState === "complete") startTheWait();
+  else window.addEventListener("load", startTheWait, { once: true });
 
   return {
     onNews(name, details) {
@@ -108,7 +130,7 @@ export function setUpDeviceCard({ catalog, demoData, reminders, preview, screens
       showStatus();
     },
     onConnectionChange(isConnected) {
-      serverIsReachable = isConnected;
+      connection = isConnected ? "reachable" : "lost";
       showStatus();
     },
   };
