@@ -27,6 +27,7 @@ Unit Tests/
       ...
     network/
       network_test/network_test.ino
+      server_test/server_test.ino
       MQTT_test/MQTT_test.ino
       ...
 ```
@@ -63,6 +64,9 @@ Run them in this order. Every test after the first assumes the display already w
 | Backlight | [`hardware/backlight_test`](new-screen/hardware/backlight_test/backlight_test.ino) | Brightness control (PWM) and the flashing-screen reminder alert | 5 brightness levels, a smooth fade, then the screen flashing twice a second | PASS |
 | LVGL | [`hardware/lvgl_test`](new-screen/hardware/lvgl_test/lvgl_test.ino) | LVGL draws widgets and reacts to touch | A DONE button that counts taps, a brightness slider, a dark mode switch, a seconds counter | PASS |
 | Speaker | [`hardware/speaker_test`](new-screen/hardware/speaker_test/speaker_test.ino) | The built-in speaker output (I2S) | A 1 kHz tone, 3 volume levels, the alert chime, the confirmation tone, then silence with no hum | PASS |
+| Battery clock | [`hardware/DS3231_test`](new-screen/hardware/DS3231_test/DS3231_test.ino) | The DS3231 clock unit on its own I2C bus (connector P3, IO17 and IO18), and that it keeps the time while the board is unplugged | The clock found at address `0x68`, the time printed every second, and still right after two minutes without power | PASS |
+| Room sensor | [`hardware/DHT11_test`](new-screen/hardware/DHT11_test/DHT11_test.ino) | The DHT11 reads temperature and humidity | Room values every 2 seconds, rising in a hand and when breathed on | PASS |
+| Room sensor and clock | [`hardware/dht_and_clock_test`](new-screen/hardware/dht_and_clock_test/dht_and_clock_test.ino) | Both parts at once, on the wiring the device uses: the sensor's data on connector P1 (GPIO44), the clock on P3 | A line with the time and a reading every few seconds, with no failed reading | PASS: 61 readings, 0 failures |
 | Microphone | [`hardware/INMP441_test`](new-screen/hardware/INMP441_test/INMP441_test.ino) | The INMP441 microphone (I2S) hears, and which side it sends on | A sound level that grows when you speak, with the right side at 0. Type `r`: 3 seconds are recorded and played back | PASS |
 | Network | [`network/network_test`](new-screen/network/network_test/network_test.ino) | Wi-Fi, automatic reconnect, weather API, time from the internet | `PASS` lines for each step in the Serial Monitor | PASS (see known limits) |
 | Network | [`network/NTP_test`](new-screen/network/NTP_test/NTP_test.ino), [`network/raw_NTP_test`](new-screen/network/raw_NTP_test/raw_NTP_test.ino) | Why NTP fails: the library function vs. a request sent by hand | The time from an NTP server, or `no answer` | NTP blocked |
@@ -71,8 +75,20 @@ Run them in this order. Every test after the first assumes the display already w
 
 Run the hardware tests in this order. Each one assumes the parts before it already work.
 
-**Waiting for hardware:** microSD card, LiPo battery, DHT11, HLK-2410C radar and DS3231 clock.
-Their tests will be added when the parts arrive.
+**Waiting for hardware:** microSD card and HLK-2410C radar. Their tests will be added when the
+parts arrive. The LiPo battery is no longer part of the project: the
+device runs on USB-C only ([the wiring](../Documentation/connection%20diagram/README.md) says
+why).
+
+**The same conversations are also tested on a computer,** with no board: a small program
+plays the device against the real server code and checks every answer. Those tests are in
+[`web_app/iot-team-13/tests/`](../web_app/iot-team-13/tests/) (`test_device_api.py`,
+`pretend_device.py` and the files next to them: 233 tests), and
+[`communication_tests_with_our_server.md`](communication_tests_with_our_server.md) lists both
+kinds in the form of the course's report.
+
+The results of every test, in the course's form, are in
+[`Documentation/hardware_unit_tests.pdf`](../Documentation/hardware_unit_tests.pdf).
 
 ## How to run a test
 
