@@ -6,8 +6,8 @@ what to do with it.
 
 **Status: the server's side is built and tested.** Every example below is what the server
 really sends: a test compares each of them with the server, so this document cannot drift
-away from it. On the real board, the heartbeat runs: the first one, and then the loop that
-keeps the device online. The rest has not run there yet.
+away from it. The device's program, which uses all of it, is `ESP32/smart_screen/`; how it
+works is in [device_program.md](device_program.md).
 
 Contents:
 

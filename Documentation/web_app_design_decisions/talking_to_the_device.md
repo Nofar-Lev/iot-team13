@@ -268,8 +268,19 @@ side. What was done:
 
 **On the real board:** the first heartbeat was sent from the board over a phone hotspot and
 answered by the online server, and the web app said "Device online". After it, the board ran
-the heartbeat loop. The rest (the clock, the reminders, the reports, the layout) has not run
-on the board yet.
+the heartbeat loop.
+
+Then the whole path of a reminder ran on the board, in both directions. A reminder was added
+in the web app for a few minutes ahead. The board, drawing with its screen lying on its side,
+listed it. At the reminder's time the board rang, with sound. "Done" was touched on the
+board, and the web app showed "Done". That one run covers the time taken from the server, the
+reminders, and the reports.
+
+After that the device's program was completed, step by step, on the board: the layout
+with its background pictures and its screens, snoozing, a reminder that nobody answers, the
+battery clock that keeps the time with no internet, and the room sensor. The program is
+`ESP32/smart_screen/`, and [`device_program.md`](../device_program.md) says how it works and
+what its known limits are.
 
 That first try also found something no test on a laptop could: the request failed until the
 hotspot was changed, because the first phone's network answered `0.0.0.0` for the server's
