@@ -22,10 +22,10 @@ that path. Opening the bare address, `http://localhost:<port>`, forwards to the 
 
 | Page | Address | What it is |
 |---|---|---|
-| Home | `/` | A picture of what the display shows now, whether the device is connected, an Edit button, and the reminders: today's, and those of other days. The box for typing or saying a reminder is marked **Sample**: it is not built yet. One page for a desktop and a phone; it adapts to the window |
+| Home | `/` | A picture of what the display shows now, whether the device is connected, an Edit button, and the reminders: today's, and those of other days. The box "Tell it what to remember" adds or removes a reminder from a sentence that is typed or spoken, after a Yes. The microphone needs a browser that turns speech into text (Chrome, Edge), and an `https` address or `localhost`. One page for a desktop and a phone; it adapts to the window |
 | Editor, on a desktop | `/editor` | The display on a 6x4 grid, between a list of widgets and a settings panel. Drag widgets from the list, move them, change their settings, choose a background per screen, add and remove screens, then Save |
 | Editor, on a phone | `/editor` | The same editing, in a design of its own for a phone held sideways, in full screen: the display's preview and one panel. See "The editor on a phone" below |
-| Device | `/device` | A stand-in for the real device, for a phone held sideways. It redraws by itself when a layout is saved or the reminders change, and a small icon shows whether it is connected. The arrow keys, or a swipe, move between its screens. It was made to show the idea before there is hardware, and is not part of the final system |
+| Device | `/device` | A stand-in for the real device, for a phone held sideways. It redraws by itself when a layout is saved or the reminders change, and a small icon shows whether it is connected. The arrow keys, or a swipe, move between its screens. After them comes the Voice page, which opens by itself when a sentence is sent to the assistant and shows the question, Yes and No, and the result. It was made to show the idea before there is hardware, and is not part of the final system |
 
 What is real and what is not:
 
@@ -192,6 +192,19 @@ the server until that is allowed.
 
 **The phone editor on a computer.** Open `http://localhost:<port>/iot-team-13/editor?view=phone`.
 In the same way, `editor?view=desktop` shows the desktop editor on a phone.
+
+**The assistant's key.** The box "Tell it what to remember" asks Google's AI model, Gemini, what a
+sentence means. The server needs a key for it, from [Google AI Studio](https://aistudio.google.com),
+in the environment variable `GEMINI_API_KEY`. On Linux, put this line at the end of `~/.bashrc`
+and open a new terminal:
+
+```bash
+export GEMINI_API_KEY="the key"
+```
+
+The key is a secret: never write it in a file of the project. Without it the assistant says that
+it is not set up, and everything else works. The model is `gemini_model` in `server/config.py`.
+`python tools/try_the_assistant.py` shows what the real model understands; it uses the key's quota.
 
 **Who can open it.** There is no sign-in. While the server runs, anyone who can reach the
 computer on the server's port can open the pages and change the layout, so run it on a network you
@@ -396,14 +409,15 @@ not allow is answered with status 409 and a `reason`:
 | `static/js/editing/` | What the two editors share: the rules of editing a layout, the form of a widget's settings, the small pictures of widgets, and one editor at a time (the editing session, the sender that keeps the draft up to date, the messages, Save and Discard, and leaving with unsaved changes) |
 | `static/js/editor/` | The desktop editor: the widget list, dragging, screens, backgrounds, the Save and Discard buttons |
 | `static/js/editor_phone/` | The phone editor, one file per part. `phone_editor_main.js` lists them all: the start screen and full screen, the preview and what a touch on it means (tap, swipe, press and hold), carrying a widget, moving between screens, the panel and its screens |
-| `static/js/device/` | The device page: connection icon, switching screens, full screen, saying which reminders it has, and reporting what was missed |
-| `static/js/home/` | The home page: the device card and the sample section. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, the line that says what the device lacks, the words after a change, and the requests to the server |
+| `static/js/device/` | The device page: connection icon, switching screens, the Voice page and which page comes after it, full screen, saying which reminders it has, and reporting what was missed |
+| `static/js/home/` | The home page: the device card. `assistant/` holds the box for typing or saying a reminder, and the microphone (`listening.js`): the words for each stage of the conversation and the requests to the server are in `common/`, since the device page uses them too. `reminders/` holds the reminders card, one file per part: the card, its lines, the form and its fields, the small X and its questions, the sentence that says when a reminder comes up, the line that says what the device lacks, the words after a change, and the requests to the server |
 | `static/backgrounds/` | The six background pictures, 480x320 |
 | `static/fonts/` | The display's font, Outfit, with its licence (SIL Open Font License) |
 | `static/favicon.svg`, `static/favicon.png` | The app's small picture in a browser's tab: the device's screen lying on its side, with a reminder on it. The `.svg` is the drawing. The `.png` is the same picture for browsers that cannot show a drawing in a tab, and is made from it by `tools/make_icon_pictures.py` |
 | `static/app_icon.svg`, `static/app_icon_192.png`, `app_icon_512.png`, `app_icon_180.png` | The app's icon on a phone's home screen, when the app is added to it. The whole icon is the device's screen, in the app's colour to every edge, since a phone cuts the icon to its own shape. The `.svg` is the drawing; the `.png` files are the sizes phones ask for, made from it by `tools/make_icon_pictures.py` |
 | `static/app.webmanifest` | What a phone needs to add the app to its home screen: the name, the icons, where it opens (the home page), and that it opens without the browser's bars. Its addresses are relative, like every address in the app |
 | `tools/make_backgrounds.py` | The script that drew the backgrounds (needs Pillow and numpy). A new version of a picture gets a new file name; see "Pictures are kept by browsers" above |
+| `tools/try_the_assistant.py` | Asks the real Gemini what it understands from some sentences. The tests never do |
 | `tools/make_icon_pictures.py` | Makes the `.png` files of the favicon and of the home-screen icon from their two drawings, with a real browser (needs Playwright). Run it after a drawing changes |
 | `tools/take_screenshots.py`, `tools/screenshots/` | Takes the screenshots that the documents use, from the app itself: see "The documents' screenshots" below |
 | `tests/` | Tests for the server, and tests that drive the pages in a browser, as a desktop and as a phone, with one editor and with several at once. `browser_fixtures.py`, `phone_editor_helpers.py`, `live_channel.py` and `reminder_helpers.py` hold what they share |

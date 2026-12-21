@@ -1,10 +1,13 @@
 """Builds the server: loads the catalog, the saved layout and the draft, and connects the addresses to them."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from flask import Flask, redirect, request
 
+from .assistant_api import create_assistant_api
+from .assistant_commands import AssistantCommands
+from .assistant_gemini import GeminiBrain
 from .catalog_api import create_catalog_api
 from .config import ServerConfig
 from .database import Database
@@ -37,10 +40,11 @@ from .widget_catalog import WidgetCatalog
 LARGEST_REQUEST_BYTES = 64 * 1024
 
 
-def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = None) -> Flask:
+def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = None, brain: Any = None) -> Flask:
     """clock: the moment it is now, in world time. Left out, it is the real clock; the tests
     hand in a clock that says what they choose. The device's time (for "today" and for the
-    times of reminders) and the technical times are both told from it (local_time.py)."""
+    times of reminders) and the technical times are both told from it (local_time.py).
+    brain: what understands the sentences of the assistant. Left out, it is the AI model."""
     config = config or ServerConfig()
     clock = clock or real_clock
 
@@ -82,6 +86,11 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     device_heartbeats = DeviceHeartbeats(live_updates, RealTimers(), config.device_gone_after_seconds)
     editors = OneEditorAtATime(store, drafts, live_updates, problems_of, config.take_over_seconds)
 
+    time_at_the_device = device_clock(clock, config.device_time_zone)
+    assistant_commands = AssistantCommands(
+        reminders, reminder_catalog, day_closing, item_reports, live_updates, time_at_the_device)
+    brain = brain or GeminiBrain(config.gemini_api_key, config.gemini_model, reminder_catalog.longest_text)
+
     # Everything the app serves is under one path (config.app_path). The parts below know
     # their addresses inside the app ("/editor", "/api/layout"); the path is put in front of
     # them here, and nowhere else.
@@ -96,6 +105,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
             reminders, reminder_catalog, day_closing, device_sync, live_updates, item_reports,
             clock=device_clock(clock, config.device_time_zone),
         ),
+        create_assistant_api(assistant_commands, live_updates, time_at_the_device, brain),
         create_device_sync_api(device_sync, live_updates),
         create_device_api(
             store, catalog, reminders, day_closing, device_sync, device_heartbeats, live_updates,

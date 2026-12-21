@@ -1,8 +1,5 @@
-// The home page: what the finished app's first page will look like.
-//
-// Real:    the picture of the display, whether the device is connected, the Edit button, and
-//          the reminders.
-// Sample:  the box for typing or saying a reminder.
+// The home page: the picture of the display, whether the device is connected, the Edit button,
+// the reminders, and the box for typing a reminder (its microphone is not built yet).
 
 import { fetchCatalog, fetchDemoData, fetchReminderCatalog } from "../common/server_api.js";
 import { createDialog } from "../common/dialog.js";
@@ -10,9 +7,9 @@ import { openLiveChannel } from "../common/live_channel.js";
 import { createRemindersFeed } from "../common/reminders_feed.js";
 import { showToast } from "../common/toast.js";
 import { icon } from "../common/icons.js";
+import { setUpAssistantCard } from "./assistant/assistant_card.js";
 import { setUpDeviceCard } from "./device_card.js";
 import { setUpRemindersCard } from "./reminders/reminders_card.js";
-import { setUpSampleSections } from "./sample_sections.js";
 
 async function startHomePage() {
   const [catalog, demoData, reminderCatalog] = await Promise.all([
@@ -57,19 +54,28 @@ async function startHomePage() {
     },
   });
 
+  const assistantCard = setUpAssistantCard({
+    elements: {
+      input: document.getElementById("assistant-input"),
+      sendButton: document.getElementById("assistant-send-button"),
+      microphoneButton: document.getElementById("microphone-button"),
+      conversation: document.getElementById("assistant-conversation"),
+    },
+  });
+
   // One live channel for the page. Its news goes to whoever it concerns: a saved layout and
   // the device's connection to the device card, a change of the reminders to the page's
-  // reminders. So what is done on another page, or on a phone, shows here at once.
+  // reminders, the assistant's conversation to its box. So what is done on another page, or on a phone, shows here at once.
   openLiveChannel({
     role: "home",
     onNews(name, details) {
       deviceCard.onNews(name, details);
       reminders.onNews(name, details);
+      assistantCard.onNews(name, details);
     },
     onConnectionChange: deviceCard.onConnectionChange,
   });
 
-  setUpSampleSections();
   document.body.dataset.ready = "true";
 }
 
