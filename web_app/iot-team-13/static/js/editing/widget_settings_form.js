@@ -8,6 +8,7 @@
 // "number".
 
 import { el } from "../common/dom.js";
+import { keepToEnglish, onlyWhatCanBeShown } from "../common/english_only.js";
 import { icon } from "../common/icons.js";
 
 // Choices are shown as a row of buttons when their labels are short, and as a drop-down list
@@ -65,7 +66,8 @@ export function setUpWidgetSettingsForm(panelElement, state) {
     return checkbox;
   }
 
-  function textControl(setting, widget) {
+  /** problem: the line under the box, for what the box has to say. */
+  function textControl(setting, widget, problem) {
     const input = el("input", "field__input");
     input.type = "text";
     input.maxLength = setting.max_length;
@@ -73,17 +75,28 @@ export function setUpWidgetSettingsForm(panelElement, state) {
     input.spellcheck = false;
     input.autocomplete = "off";
 
+    // What the device cannot show is erased as it is typed, and the line under the box says
+    // why. This comes before the listener below, which then reads the cleaned text.
+    keepToEnglish(input, (sentence) => {
+      problem.textContent = sentence ?? "";
+      problem.hidden = !sentence;
+    });
+
     input.addEventListener("input", () => {
       if (setting.uppercase) input.value = input.value.toUpperCase();
+      // While a phone's keyboard is in the middle of a word, the box has not been cleaned yet:
+      // the widget is given only what the device can show of it.
+      const text = onlyWhatCanBeShown(input.value).text;
       // An empty box is not a valid value. The widget keeps the last good one until the user
       // types something.
-      const isEmpty = input.value.trim() === "";
+      const isEmpty = text.trim() === "";
       input.classList.toggle("field__input--invalid", isEmpty);
-      if (!isEmpty) changeSetting(setting.key, input.value);
+      if (!isEmpty) changeSetting(setting.key, text);
     });
     input.addEventListener("blur", () => {
       input.value = widget.settings[setting.key];
       input.classList.remove("field__input--invalid");
+      problem.hidden = true;
     });
     return input;
   }
@@ -104,10 +117,11 @@ export function setUpWidgetSettingsForm(panelElement, state) {
     return input;
   }
 
-  function controlFor(setting, widget) {
+  /** problem: the row's line for a problem. Only a text box uses it. */
+  function controlFor(setting, widget, problem) {
     if (setting.kind === "choice") return choiceControl(setting, widget);
     if (setting.kind === "toggle") return toggleControl(setting, widget);
-    if (setting.kind === "text") return textControl(setting, widget);
+    if (setting.kind === "text") return textControl(setting, widget, problem);
     return numberControl(setting, widget);
   }
 
@@ -159,8 +173,11 @@ export function setUpWidgetSettingsForm(panelElement, state) {
     for (const setting of catalogWidget.settings) {
       const row = el("div", `field field--${setting.kind}`);
       row.dataset.settingKey = setting.key;
-      const control = controlFor(setting, widget);
+      const problem = el("p", "field__problem");
+      problem.hidden = true;
+      const control = controlFor(setting, widget, problem);
       row.append(labelFor(setting, control), control);
+      if (setting.kind === "text") row.append(problem);
       panelElement.append(row);
       shownRows.push({ setting, row });
     }

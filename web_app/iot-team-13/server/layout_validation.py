@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .display_characters import can_be_shown
 from .widget_catalog import WidgetCatalog, parse_size
 
 LAYOUT_VERSION = 1
@@ -146,6 +147,7 @@ def _setting_value_is_allowed(value: Any, setting: dict[str, Any]) -> bool:
             isinstance(value, str)
             and value.strip() != ""
             and len(value) <= setting["max_length"]
+            and can_be_shown(value)    # the device could not show anything else (display_characters.py)
         )
     if kind == "number":
         return _is_whole_number(value) and setting["min"] <= value <= setting["max"]

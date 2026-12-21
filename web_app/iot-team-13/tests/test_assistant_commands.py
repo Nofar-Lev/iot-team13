@@ -105,6 +105,8 @@ def test_a_date_further_away_is_said_in_full(with_reminders):
      "water the plants", "Add reminder: Water the plants, every day at 21:00?"),
     ("remind me to stretch today at 8 am", "already passed",
      "at nine", "Add reminder: Stretch, once, today at 21:00?"),
+    ("remind me to לקחת כדורים every day at nine", "English letters",
+     "take my pills", "Add reminder: Take my pills, every day at 21:00?"),
 ])
 def test_what_the_form_refuses_is_asked_for_again_and_the_rest_is_kept(with_reminders, sentence, reason, answer, summary):
     app = with_reminders()

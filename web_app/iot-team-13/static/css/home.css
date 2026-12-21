@@ -454,6 +454,13 @@
   margin-top: 14px;
 }
 
+/* What the box has to say, under it: "English letters, numbers and signs only." */
+.assistant-box__problem {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
 .assistant-box__input {
   flex: 1;
   min-width: 0;

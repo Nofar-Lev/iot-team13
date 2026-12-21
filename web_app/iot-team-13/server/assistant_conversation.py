@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from .display_characters import can_be_shown, with_plain_signs
 from .timers import RealTimers
 
 SECONDS_TO_CONFIRM = 30
@@ -56,13 +57,21 @@ class AssistantConversation:
 
     # ---- what the device and the web app read -------------------------------------------
 
+    def _heard_if_it_can_be_shown(self) -> Optional[str]:
+        """What was said, for "You said: ...". A sentence in other letters than English was
+        refused, in whole or in part, and the device would show it as empty squares: such a
+        sentence is not shown at all, and only the answer to it is."""
+        if self._heard is None or can_be_shown(with_plain_signs(self._heard)):
+            return self._heard
+        return None
+
     def as_json(self) -> dict[str, Any]:
         """The conversation as it is now, ready to send."""
         self._cancel_if_too_late()
         return {
             "revision": self.revision,
             "stage": self._stage,
-            "heard": self._heard,
+            "heard": self._heard_if_it_can_be_shown(),
             "message": self._message,
             "show": self._show,
             "changed": self._changed,

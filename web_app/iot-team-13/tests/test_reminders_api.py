@@ -137,6 +137,18 @@ def test_what_is_added_is_kept_in_its_tidy_form(client):
     assert added["repeat"]["days"] == ["sun", "wed", "thu", "sat"]
 
 
+def test_a_text_in_hebrew_is_refused_and_says_which_letters_to_use(client):
+    response = client.post("/api/reminders", json={**morning_pills(), "text": "כדורים של הבוקר"})
+    assert response.status_code == 400
+    assert response.get_json()["problems"] == {
+        "text": "English letters, numbers and signs only."}
+    assert shown(client)["reminders"] == []
+
+
+def test_a_curly_apostrophe_is_kept_as_a_plain_one(client):
+    assert add(client, {**morning_pills(), "text": "Mom\u2019s pills"})["text"] == "Mom's pills"
+
+
 def test_a_reminder_that_breaks_the_rules_is_refused_with_each_problem_by_its_field(client):
     response = client.post("/api/reminders", json={"text": "", "time": "soon", "repeat": {"kind": "daily"}, "icon": "pill"})
     assert response.status_code == 400

@@ -10,6 +10,9 @@ So a layout that is read from disk is brought up to date first:
 
     a setting the catalog no longer has    is dropped from the widget
     a setting the catalog has added        is given its default value
+    a text the device cannot show          loses the characters it cannot show (a city that was
+                                           typed in Hebrew before that was refused); if nothing
+                                           is left of it, it is given its default value
 
 Nothing else is touched. Whatever is still wrong after that (a widget of a kind that no
 longer exists, a size that was removed) is for the rules to refuse, as before.
@@ -22,6 +25,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from .display_characters import can_be_shown, only_what_can_be_shown
 from .widget_catalog import WidgetCatalog
 
 
@@ -41,7 +45,16 @@ def brought_up_to_the_catalog(layout: Any, catalog: WidgetCatalog) -> Any:
             entry = catalog.widget(widget.get("type"))
             if entry is None:
                 continue
-            known = {setting["key"]: setting["default"] for setting in entry["settings"]}
             settings = widget["settings"]
-            widget["settings"] = {key: settings.get(key, default) for key, default in known.items()}
+            widget["settings"] = {
+                setting["key"]: _as_it_can_be_shown(settings.get(setting["key"], setting["default"]), setting)
+                for setting in entry["settings"]
+            }
     return updated
+
+
+def _as_it_can_be_shown(value: Any, setting: dict[str, Any]) -> Any:
+    """A text setting's value without what the device cannot show. Anything else as it is."""
+    if setting["kind"] != "text" or not isinstance(value, str) or can_be_shown(value):
+        return value
+    return only_what_can_be_shown(value).strip() or setting["default"]

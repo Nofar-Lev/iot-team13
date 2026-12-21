@@ -88,6 +88,14 @@ Typing in the box works the same way as speaking.
   happens in the browser only. The admin can still add reminders by voice.
 - **Only commands that change data are confirmed.** The AI can misunderstand, and a wrong
   reminder is worse than a second's delay. A question changes nothing, so it is not confirmed.
+- **English only.** The device's font has English letters, digits and signs, and the device
+  shows the conversation: what was said, and the answer. So the box erases any other character
+  as it is typed, with "English letters, numbers and signs only." under it, like the
+  reminders form. A sentence that was spoken cannot be erased that way. If it asks for a
+  reminder, the time is kept, the text is refused by the reminders' own rule, and the
+  assistant asks for it again. If it is a question, the answer is "English only." and not
+  the AI's. In both cases "You said: ..." is left out: a sentence that was refused, and that
+  the device would show as squares, is not worth showing. Our code judges this, not the AI: one rule in one place, the same every time.
 - **The same rules as the reminders form.** A reminder made by voice is checked by the same
   rules on the server (text up to 25 characters, no time that has passed, and so on). If one is
   broken, the page says why and asks again. The server is the judge, whatever the reminder

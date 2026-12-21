@@ -97,6 +97,29 @@ def test_the_answer_to_a_question_is_shown(client):
     assert (asked["stage"], asked["message"]) == ("done", "I can't answer questions yet.")
 
 
+@pytest.mark.parametrize("sentence", ["מה בירת צרפת?", "היי איך הולך?", "Quelle est la capitale de la Corée ?", "hi 🙂"])
+def test_a_question_that_is_not_in_english_is_not_answered(client, sentence):
+    asked = say(client, sentence)
+    assert (asked["stage"], asked["message"]) == ("done", "English only.")
+    assert asked["heard"] is None          # and it is not shown: the device has no letters for it
+
+
+def test_what_was_said_in_english_is_shown_also_with_a_phones_apostrophe(client):
+    assert say(client, "What is the capital of France?")["heard"] == "What is the capital of France?"
+    assert say(client, "What\u2019s the capital of France?")["heard"] == "What\u2019s the capital of France?"
+
+
+def test_a_curly_apostrophe_does_not_make_a_question_foreign(client):
+    assert say(client, "What\u2019s the capital of France?")["message"] == "I can't answer questions yet."
+
+
+def test_a_reminder_asked_for_in_hebrew_keeps_its_time_and_its_text_is_asked_for_again(client):
+    asked = say(client, "remind me to לקחת כדורים every day at nine")
+    assert (asked["stage"], asked["message"]) == ("asking", "English letters, numbers and signs only. What should it say?")
+    assert asked["heard"] is None
+    assert say(client, "take my pills")["message"] == "Add reminder: Take my pills, every day at 21:00?"
+
+
 @pytest.mark.parametrize("word, stage, saved", [
     ("yes", "done", ["Take my pills"]), ("Yes.", "done", ["Take my pills"]), ("no", "cancelled", []),
     ("cancel", "cancelled", []),

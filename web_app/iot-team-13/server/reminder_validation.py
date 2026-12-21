@@ -25,13 +25,13 @@ import re
 from datetime import date, datetime, time
 from typing import Any, Optional
 
+from .display_characters import ENGLISH_ONLY, can_be_shown, with_plain_signs
 from .reminder_catalog import ReminderCatalog
 
 FIELDS = ("text", "time", "repeat", "icon")
 TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 ONCE, DAILY, WEEKLY = "once", "daily", "weekly"
-
 
 def time_of(text: Any) -> Optional[time]:
     """Turn "08:05" into a time of day. None if the text is not one."""
@@ -64,7 +64,9 @@ def problems_of_reminder(reminder: Any, catalog: ReminderCatalog) -> dict[str, s
     text = reminder.get("text")
     if not isinstance(text, str) or text.strip() == "":
         problems["text"] = "Write what to remember."
-    elif len(text.strip()) > catalog.longest_text:
+    elif not can_be_shown(with_plain_signs(text.strip())):
+        problems["text"] = ENGLISH_ONLY    # the device could not show it (display_characters.py)
+    elif len(with_plain_signs(text.strip())) > catalog.longest_text:
         problems["text"] = f"Keep it to {catalog.longest_text} characters, so that it fits on the display."
 
     if time_of(reminder.get("time")) is None:
@@ -142,10 +144,11 @@ def problems_of_changed_reminder(reminder: Any, catalog: ReminderCatalog, now: d
 
 
 def tidied(reminder: dict[str, Any], catalog: ReminderCatalog) -> dict[str, Any]:
-    """A good reminder in its one true form: the text without spaces around it, and the days
-    of a weekly repeat in the order of the week, so that the same reminder is always written
-    the same way."""
+    """A good reminder in its one true form: the text without spaces around it and with the
+    signs of a keyboard (with_plain_signs), and the days of a weekly repeat in the order of the
+    week, so that the same reminder is always written the same way."""
     repeat = dict(reminder["repeat"])
     if repeat["kind"] == WEEKLY:
         repeat["days"] = [day for day in catalog.day_ids if day in repeat["days"]]
-    return {"text": reminder["text"].strip(), "time": reminder["time"], "repeat": repeat, "icon": reminder["icon"]}
+    text = with_plain_signs(reminder["text"].strip())
+    return {"text": text, "time": reminder["time"], "repeat": repeat, "icon": reminder["icon"]}

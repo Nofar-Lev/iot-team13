@@ -7,6 +7,7 @@
 import { followConversation, sendListening, sendPressedButton, sendSentence } from "../../common/assistant_requests.js";
 import { isOver, secondsInWords, waitsForYesOrNo, whatToShow } from "../../common/assistant_words.js";
 import { el } from "../../common/dom.js";
+import { keepToEnglish } from "../../common/english_only.js";
 import { icon } from "../../common/icons.js";
 import { showToast } from "../../common/toast.js";
 import { createListening } from "./listening.js";
@@ -15,12 +16,20 @@ const RESULT_STAYS_FOR_MS = 15000;
 const DONE = { name: "done", label: "Done", isMain: false };
 
 /**
- * elements: { input, sendButton, microphoneButton, conversation }. The last one is the empty
- *           part of the box in which the conversation is shown.
+ * elements: { input, problem, sendButton, microphoneButton, conversation }. "problem" is the
+ *           line under the box. "conversation" is the empty part in which the conversation
+ *           is shown.
  * Returns { onNews(name, details) }: hand it the live channel's news.
  */
 export function setUpAssistantCard({ elements }) {
   const { input, sendButton, microphoneButton } = elements;
+
+  // The device shows what was said, so what it cannot show is erased as it is typed, and the
+  // line under the box says why.
+  keepToEnglish(input, (sentence) => {
+    elements.problem.textContent = sentence ?? "";
+    elements.problem.hidden = !sentence;
+  });
 
   const heardLine = el("p", "assistant-conversation__heard");
   const messageLine = el("p", "assistant-conversation__message");

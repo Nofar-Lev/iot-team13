@@ -273,6 +273,21 @@ def test_a_text_setting_at_its_longest_is_good(one_clock_layout, catalog):
     assert validate_layout(one_clock_layout, catalog) == []
 
 
+@pytest.mark.parametrize("city", ["חיפה", "Haifa חיפה", "São Paulo", "Haifa 🌞", "Mom\u2019s town"])
+def test_a_text_setting_holds_only_what_the_device_can_show(one_clock_layout, catalog, city):
+    one_clock_layout["screens"][0]["widgets"] = [
+        {"type": "weather", "size": "2x1", "col": 0, "row": 0, "settings": {"city": city, "units": "celsius"}}
+    ]
+    assert_one_problem_mentioning(validate_layout(one_clock_layout, catalog), "city", "not allowed")
+
+
+def test_a_text_setting_may_hold_the_signs_of_a_keyboard(one_clock_layout, catalog):
+    one_clock_layout["screens"][0]["widgets"] = [
+        {"type": "weather", "size": "2x1", "col": 0, "row": 0, "settings": {"city": "St. John's (NL) #2", "units": "celsius"}}
+    ]
+    assert validate_layout(one_clock_layout, catalog) == []
+
+
 def test_a_widget_with_no_settings_takes_an_empty_settings_object(one_clock_layout, catalog):
     one_clock_layout["screens"][0]["widgets"] = [
         {"type": "reminders", "size": "4x2", "col": 0, "row": 0, "settings": {}}

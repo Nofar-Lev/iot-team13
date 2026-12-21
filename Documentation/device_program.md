@@ -148,7 +148,8 @@ stay on the device; the server knows nothing about them.
 ## Known limits
 
 - Weather, stock and exchange rate show `--` until the server provides their values.
-- Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters.
+- Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters. The
+  server therefore refuses a reminder's text that is not in English letters, digits and signs.
 - Pictures and waiting reports are kept in memory only, not across a restart.
 - Each request opens a new `https` connection and briefly pauses the screen (about 0.5–1 s
   every 2 s); it was acceptable in testing.
