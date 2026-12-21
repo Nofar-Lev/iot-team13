@@ -95,7 +95,13 @@ Typing in the box works the same way as speaking.
   reminder, the time is kept, the text is refused by the reminders' own rule, and the
   assistant asks for it again. If it is a question, the answer is "English only." and not
   the AI's. In both cases "You said: ..." is left out: a sentence that was refused, and that
-  the device would show as squares, is not worth showing. Our code judges this, not the AI: one rule in one place, the same every time.
+  the device would show as squares, is not worth showing.
+- **The AI's own answer is in English letters too.** Its instructions say so. A question in
+  English can still talk it into another letter ("show me the first letter of the Hebrew
+  alphabet"), and it likes curly apostrophes, which the device cannot draw either. So before
+  an answer is shown, what the device cannot show is taken out of it, and the curly signs
+  are made plain. A sentence with a gap in it is good enough for a case that should not
+  happen. Our code judges this, not the AI: one rule in one place, the same every time.
 - **The same rules as the reminders form.** A reminder made by voice is checked by the same
   rules on the server (text up to 25 characters, no time that has passed, and so on). If one is
   broken, the page says why and asks again. The server is the judge, whatever the reminder

@@ -104,9 +104,15 @@ def test_a_question_that_is_not_in_english_is_not_answered(client, sentence):
     assert asked["heard"] is None          # and it is not shown: the device has no letters for it
 
 
-def test_what_was_said_in_english_is_shown_also_with_a_phones_apostrophe(client):
+def test_what_was_said_in_english_is_shown_and_a_curly_apostrophe_as_the_plain_one(client):
     assert say(client, "What is the capital of France?")["heard"] == "What is the capital of France?"
-    assert say(client, "What\u2019s the capital of France?")["heard"] == "What\u2019s the capital of France?"
+    assert say(client, "What\u2019s the capital of France?")["heard"] == "What's the capital of France?"
+
+
+def test_a_reminder_that_the_ai_wrote_with_a_curly_apostrophe_is_kept_with_the_plain_one(client):
+    say(client, "remind me to call Mom\u2019s doctor at nine")
+    assert say(client, "yes")["stage"] == "done"
+    assert texts(client) == ["Call Mom's doctor"]
 
 
 def test_a_curly_apostrophe_does_not_make_a_question_foreign(client):
@@ -243,6 +249,18 @@ def test_a_yes_after_30_seconds_is_too_late():
     refused = answer(client, True, proposed)
     assert refused.status_code == 409
     assert refused.get_json()["conversation"]["stage"] == "cancelled"
+
+
+@pytest.mark.parametrize("as_the_ai_wrote_it, as_it_is_shown", [
+    ("You write the letter Alef as \u05d0. It is silent.", "You write the letter Alef as . It is silent."),
+    ("It\u2019s Paris \u2013 the \u201cCity of Light\u201d.", 'It\'s Paris - the "City of Light".'),
+    ("Paris.", "Paris."),
+    ("\u05e4\u05e8\u05d9\u05d6", "English only."),          # nothing of it can be shown
+])
+def test_what_the_ai_answers_is_shown_only_as_far_as_the_device_can_show_it(as_the_ai_wrote_it, as_it_is_shown):
+    client, _, _ = small_app(lambda *_: Answer(as_the_ai_wrote_it))
+    answered = say(client, "How do I write the letter Alef?")
+    assert (answered["stage"], answered["message"]) == ("done", as_it_is_shown)
 
 
 def test_a_brain_that_fails_does_not_leave_the_card_thinking():

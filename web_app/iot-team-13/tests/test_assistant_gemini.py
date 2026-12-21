@@ -86,6 +86,7 @@ def test_the_sentence_the_time_and_the_functions_are_sent_and_are_not_to_be_kept
     assert body["input"] == "What is the capital of France?"
     assert body["store"] is False
     assert "Wednesday, 2026-12-02, 12:15" in body["system_instruction"]
+    assert "Answer it in English" in body["system_instruction"]     # the device has English letters only
     # "At eight" does not say morning or evening.
     assert "am_or_pm_is_known is false" in body["system_instruction"]
     assert set(functions_sent(google)) == {"add_reminder", "change_reminder", "remove_reminder"}

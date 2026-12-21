@@ -38,7 +38,7 @@ from flask import Blueprint, current_app, jsonify, request
 from .assistant_brain import Answer, BrainFailed, Unfinished
 from .assistant_commands import AssistantCommands, Ready, Refused
 from .assistant_conversation import CONFIRMING, THINKING, AssistantConversation
-from .display_characters import can_be_shown, with_plain_signs
+from .display_characters import can_be_shown, only_what_can_be_shown, with_plain_signs
 from .live_updates import LiveUpdates
 
 # A sentence is a line or two. Anything much longer is not something a person said.
@@ -159,6 +159,11 @@ def create_assistant_api(commands: AssistantCommands, live_updates: LiveUpdates,
                     # question nor an answer in its language. A reminder that is asked for in
                     # other letters is a command, and the reminders' own rule refuses its text.
                     understood = Answer(ENGLISH_ONLY_REPLY)
+                elif isinstance(understood, Answer):
+                    # The AI is told to answer in English letters. Whatever else it still
+                    # writes (it was talked into a Hebrew letter, or it likes a curly
+                    # apostrophe) is taken out, or made plain: the device has no picture for it.
+                    understood = Answer(only_what_can_be_shown(understood.text).strip() or ENGLISH_ONLY_REPLY)
                 is_a_command = not isinstance(understood, (Unfinished, Answer))
                 move_on(commands.prepare(understood) if is_a_command else understood)
             except BrainFailed as failure:
