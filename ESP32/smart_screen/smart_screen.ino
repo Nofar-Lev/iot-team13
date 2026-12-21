@@ -1,6 +1,13 @@
-// room_climate.ino
-// The Room widget shows the DHT11's temperature and humidity (section 10: "They can be shown on
-// the device from its own sensor"), on top of layout_piece4.
+// smart_screen.ino
+// The device's program. Latest addition (story 6, back to home): after HOME_AFTER_SECONDS
+// with no touch, the display goes back to screen 1. Not while a reminder rings or the
+// settings panel is open.
+// Before that (stories 9 and 10):
+// - While a reminder rings, the whole screen flashes twice a second (the backlight goes
+//   bright / dim every 250 ms), and goes back to the brightness of the slider when it stops.
+// - Done plays a short confirmation tone (two quick rising notes, 0.2 s), different from the chime.
+// Before that: the Room widget shows the DHT11's temperature and humidity (section 10: "They
+// can be shown on the device from its own sensor"), on top of layout_piece4.
 // - DHT11 data on P1 RX (GPIO44), + and - on 3V3 / GND (tested in dht_and_clock_test).
 // - Read every 5 s. A failed reading keeps the last good value; nothing yet shows "--".
 // - The widget's setting `units` ("celsius" or "fahrenheit") is followed.
@@ -30,9 +37,20 @@
 #include <string.h>
 #include "secrets.h"
 
-// ---------- The ringing rules (step 5). Make them small for a demonstration ----------
-const unsigned long RING_SECONDS   = 60;       // how long a reminder rings
-const unsigned long SNOOZE_SECONDS = 5 * 60;   // how long a snooze is
+// ---------- The ringing rules (step 5) ----------
+// POC_DEMO 1: short times for the presentation, so a whole ring -> snooze -> ... -> missed
+//             chain takes under 2 minutes. POC_DEMO 0: the real times.
+#define POC_DEMO 1
+
+#if POC_DEMO
+const unsigned long RING_SECONDS       = 10;   // how long a reminder rings
+const unsigned long SNOOZE_SECONDS     = 20;   // how long a snooze is
+const unsigned long HOME_AFTER_SECONDS = 15;   // story 6: back to screen 1 after this long with no touch
+#else
+const unsigned long RING_SECONDS       = 60;       // how long a reminder rings
+const unsigned long SNOOZE_SECONDS     = 5 * 60;   // how long a snooze is
+const unsigned long HOME_AFTER_SECONDS = 60;       // story 6: back to screen 1 after this long with no touch
+#endif
 const int           MOST_SNOOZES   = 3;        // after this many, there is no Snooze button
 
 // ---------- DS3231 clock unit: on P3, its own I2C bus (Wire1) ----------
@@ -124,6 +142,7 @@ static bool readTouch(int &x, int &y) {
 // A swipe seen by touch_cb, handled in loop(): 1 = next screen (swipe to the left),
 // -1 = the screen before (swipe to the right), 0 = none
 volatile int swipeRequest = 0;
+volatile unsigned long lastTouchAt = 0;   // millis() of the last touch (story 6, back to home)
 
 // The touch reports upright positions (x 0..319, y 0..479).
 // For rotation 1 (tested): screen x = raw y, screen y = 319 - raw x.
@@ -137,6 +156,7 @@ static void touch_cb(lv_indev_t *, lv_indev_data_t *data) {
     int x = constrain(rawY, 0, LAND_W - 1);
     int y = constrain((SCR_W - 1) - rawX, 0, LAND_H - 1);
     if (!down) { down = true; startX = x; startY = y; }
+    lastTouchAt = millis();
     lastX = x; lastY = y;
     data->point.x = x;
     data->point.y = y;
@@ -197,6 +217,11 @@ bool soundOK = false;
 bool soundOn = false;
 bool soundWasPlaying = false;
 unsigned long testSoundUntil = 0;
+unsigned long confirmSoundUntil = 0;   // the Done tone plays until then
+int brightnessPwm = 255;               // the slider's brightness (10..255), restored after flashing
+#define FLASH_MS        250            // the screen flashes twice a second: 250 ms bright, 250 ms dim
+#define FLASH_DIM_PWM   10             // the dim half of a flash (never fully dark)
+#define CONFIRM_NOTE    1600           // samples: 100 ms per note of the Done tone
 uint32_t soundSample = 0;
 int volumeLevel = 80;                  // 0..100
 
@@ -387,7 +412,8 @@ void writeSilence(int ms) {
 // Called in every loop(): writes 16 ms of sound when something should play.
 void feedSound() {
   if (!soundOK) return;
-  bool playing = soundOn || millis() < testSoundUntil;
+  bool confirming = millis() < confirmSoundUntil;
+  bool playing = soundOn || confirming || millis() < testSoundUntil;
   if (!playing) {
     if (soundWasPlaying) { writeSilence(100); soundWasPlaying = false; }
     return;
@@ -396,8 +422,13 @@ void feedSound() {
   static int16_t buf[256];
   float vol = volumeLevel / 100.0f;
   for (int i = 0; i < 256; i++) {
-    uint32_t pos = soundSample % CHIME_LENGTH;
-    int freq = (pos < CHIME_A_END) ? 880 : (pos < CHIME_B_END ? 1320 : 0);
+    int freq;
+    if (confirming && !soundOn) {                // the Done tone: 1047 Hz, then 1568 Hz
+      freq = (soundSample < CONFIRM_NOTE) ? 1047 : (soundSample < 2 * CONFIRM_NOTE ? 1568 : 0);
+    } else {                                     // the chime
+      uint32_t pos = soundSample % CHIME_LENGTH;
+      freq = (pos < CHIME_A_END) ? 880 : (pos < CHIME_B_END ? 1320 : 0);
+    }
     uint32_t n = soundSample % SAMPLE_RATE;    // whole-number frequencies repeat every second
     buf[i] = freq ? (int16_t)(vol * 12000 * sinf(2 * PI * freq * n / SAMPLE_RATE)) : 0;
     soundSample++;
@@ -407,6 +438,26 @@ void feedSound() {
 
 void startSound() { soundSample = 0; soundOn = true; }
 void stopSound()  { soundOn = false; }
+void playConfirmTone() { soundSample = 0; confirmSoundUntil = millis() + 200; }
+
+// Story 9: while a reminder rings, flash the whole screen by switching the backlight
+// between bright and dim. When nothing rings, keep the slider's brightness.
+void updateFlash() {
+  static bool flashing = false;
+  static bool bright = true;
+  static unsigned long lastToggleAt = 0;
+  if (ringingId != "") {
+    if (!flashing) { flashing = true; bright = true; lastToggleAt = millis(); analogWrite(GFX_BL, 255); }
+    if (millis() - lastToggleAt >= FLASH_MS) {
+      lastToggleAt = millis();
+      bright = !bright;
+      analogWrite(GFX_BL, bright ? 255 : FLASH_DIM_PWM);
+    }
+  } else if (flashing) {
+    flashing = false;
+    analogWrite(GFX_BL, brightnessPwm);            // back to the slider's brightness
+  }
+}
 
 // ---------- Reports (section 5.5) ----------
 void addReport(const TodayItem &it, const char *what, const char *until) {
@@ -582,10 +633,14 @@ bool loadPicture(const char *address) {
 static lv_obj_t *layout_root;          // the 480 x 320 area the layout is drawn in
 static lv_obj_t *settings_panel;
 static lv_obj_t *ring_screen;
+static lv_obj_t *ring_bg_image; 
 static lv_obj_t *ring_time_label;
 static lv_obj_t *ring_text_label;
 static lv_obj_t *ring_info_label;
 static lv_obj_t *snooze_button;
+static lv_obj_t *done_button;          // moved to the middle when there is no Snooze
+static lv_obj_t *offline_badge;        // "No connection", top left (story 13)
+int heartbeatFailsInARow = 0;
 static lv_obj_t *brightness_label;
 static lv_obj_t *volume_label;
 
@@ -651,8 +706,19 @@ void fillRemindersWidget(const RemindersWidget &rw) {
     const TodayItem &it = items[start + k];
     bool passed = strcmp(it.timeOfDay.c_str(), nowHM) < 0;
     String line = it.timeOfDay + "   " + it.text;
+    const char *status = "";
+    uint32_t statusColor = 0xFFFFFF;
+    if (it.state == RS_DONE)         { status = "Done";    statusColor = 0x7BD88F; }
+    else if (it.state == RS_MISSED)  { status = "Missed";  statusColor = 0xFF8A80; }
+    else if (it.state == RS_SNOOZED) { status = "Snoozed"; statusColor = 0xFFC46B; }
+    else if (it.state == RS_RINGING) { status = "Ringing"; statusColor = 0xFFC46B; }
+    int statusWidth = status[0] ? textWidth(status, &lv_font_montserrat_14) + 8 : 0;
+    if (status[0]) {
+      lv_obj_t *st = makeText(rw.box, &lv_font_montserrat_14, statusColor, status);
+      lv_obj_set_pos(st, rw.width - 10 - textWidth(status, &lv_font_montserrat_14), 30 + k * 22);
+    }
     lv_obj_t *row = makeText(rw.box, &lv_font_montserrat_14, passed ? 0x7A8494 : 0xFFFFFF, line.c_str());
-    lv_obj_set_width(row, inner);
+    lv_obj_set_width(row, inner - statusWidth);
     lv_label_set_long_mode(row, LV_LABEL_LONG_DOT);        // too long: cut with "..."
     lv_obj_set_pos(row, 10, 30 + k * 22);
   }
@@ -850,11 +916,25 @@ void startRing(int i) {
   it.rings++;
   ringingId = it.id;
   ringStartedMs = millis();
+  Picture *p = nullptr;
+  if (haveLayout) {
+    JsonArray screens = layoutDoc["screens"];
+    if (currentScreen < (int)screens.size()) p = findPicture(screens[currentScreen]["background"]["address"] | "");
+  }
+  if (p) { lv_image_set_src(ring_bg_image, &p->dsc); lv_obj_remove_flag(ring_bg_image, LV_OBJ_FLAG_HIDDEN); }
+  else lv_obj_add_flag(ring_bg_image, LV_OBJ_FLAG_HIDDEN);       // no picture: the gradient shows
   lv_label_set_text(ring_time_label, it.timeOfDay.c_str());
+
+
   lv_label_set_text(ring_text_label, it.text.c_str());
   lv_label_set_text_fmt(ring_info_label, "Ring %d of %d", it.rings, MOST_SNOOZES + 1);
-  if (it.snoozes < MOST_SNOOZES) lv_obj_remove_flag(snooze_button, LV_OBJ_FLAG_HIDDEN);
-  else lv_obj_add_flag(snooze_button, LV_OBJ_FLAG_HIDDEN);   // 4th ring: no Snooze
+    if (it.snoozes < MOST_SNOOZES) {
+    lv_obj_remove_flag(snooze_button, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_align(done_button, LV_ALIGN_BOTTOM_LEFT, 20, -14);   // Done left, Snooze right
+  } else {
+    lv_obj_add_flag(snooze_button, LV_OBJ_FLAG_HIDDEN);        // 4th ring: no Snooze
+    lv_obj_align(done_button, LV_ALIGN_BOTTOM_MID, 0, -14);     // Done alone, in the middle
+  }
   lv_obj_remove_flag(ring_screen, LV_OBJ_FLAG_HIDDEN);
   startSound();
   Serial.printf("RINGING: %s %s (ring %d)\n", it.timeOfDay.c_str(), it.text.c_str(), it.rings);
@@ -865,6 +945,7 @@ void startRing(int i) {
 void finishDone(int i) {
   hideRingScreen();
   items[i].state = RS_DONE;                      // does not ring again today
+  playConfirmTone();                             // story 10: a short sound confirms it
   addReport(items[i], "done", "");
   drawList();
 }
@@ -939,7 +1020,8 @@ static void on_test_sound(lv_event_t *)  { soundSample = 0; testSoundUntil = mil
 static void on_brightness(lv_event_t *e) {
   int value = lv_slider_get_value((lv_obj_t *)lv_event_get_target(e));
   lv_label_set_text_fmt(brightness_label, "Brightness %d%%", value);
-  analogWrite(GFX_BL, map(value, 0, 100, 10, 255));  // never fully dark (as in lvgl_test.ino)
+  brightnessPwm = map(value, 0, 100, 10, 255);       // never fully dark (as in lvgl_test.ino)
+  if (ringingId == "") analogWrite(GFX_BL, brightnessPwm);   // while ringing, the flashing decides
 }
 
 static void on_volume(lv_event_t *e) {
@@ -1191,6 +1273,18 @@ void changeScreen(int step) {
   drawLayout();
 }
 
+// Story 6: after HOME_AFTER_SECONDS with no touch, go back to screen 1 (the home screen).
+void backToHome() {
+  if (currentScreen == 0 || !haveLayout) return;
+  if (millis() - lastTouchAt < HOME_AFTER_SECONDS * 1000UL) return;
+  bool ringing = !lv_obj_has_flag(ring_screen, LV_OBJ_FLAG_HIDDEN);
+  bool panelOpen = lv_obj_get_y(settings_panel) > -PANEL_H;
+  if (ringing || panelOpen) return;
+  Serial.printf("No touch for %lu s: back to screen 1\n", HOME_AFTER_SECONDS);
+  currentScreen = 0;
+  drawLayout();
+}
+
 void fetchLayout() {
   String answer;
   if (askServer("GET", "api/device/layout", "", answer) != 200) return;   // keep the old layout
@@ -1224,6 +1318,10 @@ void loadSavedLayout() {
 // Once a second: the clocks; at a new minute the dates and the reminders widgets; the ringing
 static void on_second(lv_timer_t *) {
   static char shownMinute[17] = "";
+  static time_t shownSecond = -1;
+  time_t nowSecond = time(nullptr);
+  if (nowSecond == shownSecond) return;        // act only when the second has changed
+  shownSecond = nowSecond;
   updateClocks();
   if (!haveTime) return;
   char minuteNow[17];
@@ -1288,11 +1386,33 @@ static void build_ui() {
   ring_screen = lv_obj_create(lv_layer_top());
   lv_obj_set_size(ring_screen, LAND_W, LAND_H);
   lv_obj_set_pos(ring_screen, 0, 0);
-  lv_obj_set_style_bg_color(ring_screen, lv_color_hex(0x5A1A1A), 0);
+  //lv_obj_set_style_bg_color(ring_screen, lv_color_hex(0x5A1A1A), 0);
+  //lv_obj_set_style_bg_opa(ring_screen, LV_OPA_COVER, 0);
+  //lv_obj_set_style_border_width(ring_screen, 0, 0);
+  //lv_obj_set_style_radius(ring_screen, 0, 0);
+  //lv_obj_remove_flag(ring_screen, LV_OBJ_FLAG_SCROLLABLE);
+
+  // With no picture: a dark blue-to-purple gradient
+  lv_obj_set_style_bg_color(ring_screen, lv_color_hex(0x14213D), 0);
+  lv_obj_set_style_bg_grad_color(ring_screen, lv_color_hex(0x3B1F5C), 0);
+  lv_obj_set_style_bg_grad_dir(ring_screen, LV_GRAD_DIR_VER, 0);
   lv_obj_set_style_bg_opa(ring_screen, LV_OPA_COVER, 0);
   lv_obj_set_style_border_width(ring_screen, 0, 0);
   lv_obj_set_style_radius(ring_screen, 0, 0);
+  lv_obj_set_style_pad_all(ring_screen, 0, 0);
   lv_obj_remove_flag(ring_screen, LV_OBJ_FLAG_SCROLLABLE);
+
+  // The current screen's picture (set in startRing), then a dark layer over it to dim it
+  ring_bg_image = lv_image_create(ring_screen);
+  lv_obj_set_pos(ring_bg_image, 0, 0);
+  lv_obj_add_flag(ring_bg_image, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_t *dim = lv_obj_create(ring_screen);
+  lv_obj_remove_style_all(dim);
+  lv_obj_set_size(dim, LAND_W, LAND_H);
+  lv_obj_set_pos(dim, 0, 0);
+  lv_obj_set_style_bg_color(dim, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_bg_opa(dim, LV_OPA_50, 0);
+  lv_obj_remove_flag(dim, LV_OBJ_FLAG_CLICKABLE);
 
   ring_time_label = lv_label_create(ring_screen);
   lv_obj_set_style_text_font(ring_time_label, &lv_font_montserrat_48, 0);
@@ -1311,17 +1431,38 @@ static void build_ui() {
   lv_obj_set_style_text_color(ring_info_label, lv_color_hex(0xE0C0C0), 0);
   lv_obj_align(ring_info_label, LV_ALIGN_TOP_MID, 0, 180);
 
-  lv_obj_t *done = makeButton(ring_screen, "Done", 0x2E7D32, 200, 80);
-  lv_obj_align(done, LV_ALIGN_BOTTOM_LEFT, 10, -4);
+  lv_obj_t *done = makeButton(ring_screen, "Done", 0x2E7D32, 200, 72);
+  lv_obj_set_style_radius(done, LV_RADIUS_CIRCLE, 0);           // a rounded "pill"
+  lv_obj_align(done, LV_ALIGN_BOTTOM_LEFT, 20, -14);
+  done_button = done;
   lv_obj_add_event_cb(done, on_done, LV_EVENT_CLICKED, NULL);
+  
 
-  snooze_button = makeButton(ring_screen, "Snooze", 0xC77700, 200, 80);
-  lv_obj_align(snooze_button, LV_ALIGN_BOTTOM_RIGHT, -10, -4);
+  // The "No connection" badge, top left, hidden while heartbeats are answered (story 13)
+  offline_badge = lv_obj_create(scr);
+  lv_obj_remove_style_all(offline_badge);
+  lv_obj_set_size(offline_badge, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_style_pad_hor(offline_badge, 12, 0);
+  lv_obj_set_style_pad_ver(offline_badge, 6, 0);
+  lv_obj_set_style_radius(offline_badge, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(offline_badge, lv_color_hex(0xB3261E), 0);
+  lv_obj_set_style_bg_opa(offline_badge, LV_OPA_80, 0);
+  lv_obj_remove_flag(offline_badge, LV_OBJ_FLAG_CLICKABLE);
+  makeText(offline_badge, &lv_font_montserrat_14, 0xFFFFFF, LV_SYMBOL_WARNING " No connection");
+  lv_obj_align(offline_badge, LV_ALIGN_TOP_LEFT, 6, 6);
+  lv_obj_add_flag(offline_badge, LV_OBJ_FLAG_HIDDEN);
+
+
+  snooze_button = makeButton(ring_screen, "Snooze", 0xC77700, 200, 72);
+  lv_obj_set_style_radius(snooze_button, LV_RADIUS_CIRCLE, 0);  // a rounded "pill"
+  lv_obj_align(snooze_button, LV_ALIGN_BOTTOM_RIGHT, -20, -14);
   lv_obj_add_event_cb(snooze_button, on_snooze, LV_EVENT_CLICKED, NULL);
 
   lv_obj_add_flag(ring_screen, LV_OBJ_FLAG_HIDDEN);
 
-  lv_timer_create(on_second, 1000, NULL);
+  //lv_timer_create(on_second, 1000, NULL); //changed
+  lv_timer_create(on_second, 200, NULL);
+
 }
 
 // ---------- The reminders (section 5.2) ----------
@@ -1373,7 +1514,16 @@ void doOneHeartbeat() {
   unsigned long sentAt = millis();
   int status = askServer("POST", "api/device/heartbeat", body, answer);
   unsigned long took = millis() - sentAt;
-  if (status != 200) {                                     // keep everything; try again later
+  //if (status != 200) {                                     // keep everything; try again later
+  //  Serial.printf("  took %lu ms, failed; next try in %.1f s\n", took, waitSeconds);
+  //  return;
+  //}
+      if (status != 200) {                                     // keep everything; try again later
+    heartbeatFailsInARow++;
+    if (heartbeatFailsInARow == 2) {                       // 2 in a row: show "No connection"
+      lv_obj_remove_flag(offline_badge, LV_OBJ_FLAG_HIDDEN);
+      Serial.println("  -> No connection: badge shown");
+    }
     Serial.printf("  took %lu ms, failed; next try in %.1f s\n", took, waitSeconds);
     return;
   }
@@ -1386,6 +1536,9 @@ void doOneHeartbeat() {
   const char *timeOfDay = doc["now"]["device_time"] | "";
   setClock(date, timeOfDay);
   timeSource = "server";
+  if (heartbeatFailsInARow >= 2) Serial.println("  -> Connection is back: badge hidden");
+  heartbeatFailsInARow = 0;
+  lv_obj_add_flag(offline_badge, LV_OBJ_FLAG_HIDDEN);
 
   int newestLayout = doc["layout"]["revision"] | -1;
   Serial.printf("  took %lu ms, clock set to %s %s, layout revision %d (have %d), next in %.1f s\n",
@@ -1402,7 +1555,11 @@ void doOneHeartbeat() {
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  Serial.println("\n===== Room widget: DHT11 on GPIO44 =====");
+  Serial.println("\n===== Smart Screen: flashing alert and Done tone =====");
+
+  Serial.printf("Ringing rules: rings %lu s, snooze %lu s, at most %d snoozes, then missed%s\n",
+                RING_SECONDS, SNOOZE_SECONDS, MOST_SNOOZES, POC_DEMO ? "   (POC DEMO TIMES)" : "");
+  Serial.printf("Back to screen 1 after %lu s with no touch\n", HOME_AFTER_SECONDS);
 
   runThirteenCases();
 
@@ -1496,6 +1653,7 @@ void loop() {
     swipeRequest = 0;
     changeScreen(step);
   }
+  backToHome();                       // story 6
 
   // "After adding a report, send the list"
   if (reportsToSend) {
@@ -1509,6 +1667,7 @@ void loop() {
   }
 
   readRoom();                         // the DHT11, every 5 s
+  updateFlash();                      // story 9: flash the screen while a reminder rings
 
   feedSound();                        // 16 ms of sound, when something rings
   delay(5);
