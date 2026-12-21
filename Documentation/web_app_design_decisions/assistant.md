@@ -109,6 +109,19 @@ Typing in the box works the same way as speaking.
 - **Once, unless the user says it repeats.** "Every day" or "every Sunday" must be in the
   sentence. A reminder that rings once too few is noticed at once; one that repeats by mistake
   keeps ringing.
+- **The AI chooses the reminder's picture.** A reminder has one of eight icons, and the AI is
+  offered exactly those, taken from the reminders' catalog: "take my pills" gets the pill,
+  "drink water" the water. It is a choice from a closed list by meaning, which is what such a
+  model is good at, and it shows that the sentence was understood and not only written down.
+- **The picture is not asked about.** The Yes is there because a misunderstanding can cost
+  something: a wrong time, or a reminder removed. A picture is only graphics, and the pencil
+  in the list changes it in two taps. So the question stays words only, and the picture
+  comes with the reminder.
+- **A picture that is not one of ours becomes the bell,** the usual one. Models now and then
+  name a thing that is not on the list.
+- **New words get a new picture, and a new time does not.** Renaming "pills" to "call mom"
+  changes the picture with the words. Moving a reminder by an hour leaves the picture alone:
+  the user may have chosen it by hand.
 - **"At nine" is the next nine o'clock,** morning or evening, whichever comes first. The
   confirmation shows the day and the time, so a wrong guess is seen before it is saved.
 - **The AI only says whether the user was explicit about morning or evening.** Its

@@ -68,19 +68,22 @@ def completed_add(known: dict[str, Any], now: datetime) -> Understood:
         day             "today", "tomorrow" or a date, if one was said
         repeat          {"kind": "daily"}, or {"kind": "weekly", "days": [...]}, if it repeats
         time            instead of an hour: "21:00", settled before, together with the repeat
+        icon            "pill", if a picture was chosen for it
     """
     if "text" not in known:
         return Unfinished(ADD_REMINDER, known, "text", "What should I remind you about?")
     if "hour" not in known:
         if "time" in known:
             # Settled before, with the repeat: only the text had to be said again.
-            return Command(ADD_REMINDER, {name: known[name] for name in ("text", "time", "repeat")})
+            return Command(ADD_REMINDER, {name: known[name] for name in ("text", "time", "repeat", "icon")
+                                          if name in known})
         return Unfinished(ADD_REMINDER, known, "time", "At what time?")
     moment = next_moment(known, now)
     repeat = known.get("repeat") or {"kind": "once", "date": moment.date().isoformat()}
     if repeat["kind"] == "weekly" and not repeat["days"]:
         repeat = {"kind": "weekly", "days": [_day_id(moment.date())]}   # "every week at nine"
-    return Command(ADD_REMINDER, {"text": known["text"], "time": moment.strftime("%H:%M"), "repeat": repeat})
+    picture = {"icon": known["icon"]} if "icon" in known else {}
+    return Command(ADD_REMINDER, {"text": known["text"], "time": moment.strftime("%H:%M"), "repeat": repeat, **picture})
 
 
 def completed_remove(known: dict[str, Any]) -> Understood:

@@ -71,6 +71,14 @@ def understand(google, sentence="a sentence", unfinished=None):
     return GeminiBrain("the-key", "a-model", 25, google.address).understand(sentence, NOW, unfinished)
 
 
+ICONS = ["bell", "pill", "phone", "meal", "water", "bed", "calendar", "heart"]
+
+
+def understand_with_icons(google, sentence="a sentence", unfinished=None):
+    brain = GeminiBrain("the-key", "a-model", 25, google.address, icons=ICONS, usual_icon="bell")
+    return brain.understand(sentence, NOW, unfinished)
+
+
 def functions_sent(google):
     return {function["name"]: function for function in google.asked[-1][1]["tools"]}
 
@@ -109,6 +117,58 @@ def test_a_weekly_reminder(google):
                      repeat="weekly", days=["mon"]))
     assert understand(google) == Command("add_reminder", {
         "text": "Go shopping", "time": "05:00", "repeat": {"kind": "weekly", "days": ["mon"]}})
+
+
+# ---- A reminder's picture -------------------------------------------------------------------------
+
+def test_gemini_is_offered_the_catalogs_icons_and_no_other(google):
+    google.says(text("Paris."))
+    understand_with_icons(google)
+    for function in ("add_reminder", "change_reminder"):
+        icon = functions_sent(google)[function]["parameters"]["properties"]["icon"]
+        assert icon["enum"] == ICONS
+        assert "'bell' if no other fits" in icon["description"]
+    assert "icon" not in functions_sent(google)["remove_reminder"]["parameters"]["properties"]
+
+
+def test_without_a_catalog_of_icons_gemini_is_not_asked_for_one(google):
+    google.says(text("Paris."))
+    understand(google)
+    assert "icon" not in functions_sent(google)["add_reminder"]["parameters"]["properties"]
+
+
+def test_the_picture_gemini_chose_comes_with_the_reminder(google):
+    google.says(call("add_reminder", text="Take my pills", time="21:00", icon="pill"))
+    assert understand_with_icons(google).details["icon"] == "pill"
+
+
+def test_a_reminder_without_a_picture_has_none_and_gets_the_usual_one_later(google):
+    google.says(call("add_reminder", text="Take my pills", time="21:00"))
+    assert "icon" not in understand_with_icons(google).details
+
+
+def test_the_picture_waits_with_the_text_while_the_time_is_asked_for(google):
+    google.says(call("add_reminder", text="Take my pills", icon="pill"))
+    question = understand_with_icons(google)
+    assert question.question == "At what time?"
+    google.says(call("answer_the_question", time="21:00"))
+    assert understand_with_icons(google, "at nine in the evening", question).details["icon"] == "pill"
+
+
+def test_new_words_come_with_a_picture_and_a_new_time_alone_does_not(google):
+    google.says(call("change_reminder", text="pills", new_text="Call mom", icon="phone"))
+    assert understand_with_icons(google).details["changes"] == {"text": "Call mom", "icon": "phone"}
+    # Moving it only: whatever Gemini says about a picture is not taken.
+    google.says(call("change_reminder", text="pills", time="22:00", icon="phone"))
+    assert "icon" not in understand_with_icons(google, "move the pills to 22:00").details["changes"]
+
+
+def test_an_answer_that_gives_the_words_may_give_their_picture(google):
+    google.says(text("ok"))
+    understand_with_icons(google, "take my pills", Unfinished("add_reminder", {"time": "21:00"}, "text", "What should I remind you about?"))
+    assert functions_sent(google)["answer_the_question"]["parameters"]["properties"]["icon"]["enum"] == ICONS
+    understand_with_icons(google, "at nine", PILLS_WITHOUT_A_TIME)
+    assert "icon" not in functions_sent(google)["answer_the_question"]["parameters"]["properties"]
 
 
 IN_THE_MORNING = "stretch at nine in the morning"

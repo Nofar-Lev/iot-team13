@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 import wave
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 try:
     import lameenc
@@ -157,7 +157,25 @@ def _function(name: str, description: str, details: dict[str, Any]) -> dict[str,
             "parameters": {"type": "object", "properties": details}}
 
 
-def _functions(longest_text: int) -> list[dict[str, Any]]:
+def _icon_to_choose(icons: Sequence[str], usual_icon: Optional[str]) -> Optional[dict[str, Any]]:
+    """The detail in which Gemini names a reminder's picture: one of the catalog's icons, and
+    nothing else. None if there are no icons to choose from.
+
+    The picture is only graphics, so it is not asked about and not confirmed: it comes with
+    the reminder. Whatever is not one of the catalog's icons becomes the usual one
+    (assistant_commands.py)."""
+    if not icons:
+        return None
+    return {
+        "type": "string", "enum": list(icons),
+        "description": "The picture that fits what the reminder is about."
+                       + (f" '{usual_icon}' if no other fits." if usual_icon else ""),
+    }
+
+
+def _functions(longest_text: int, icon: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    """icon: the detail for a reminder's picture (_icon_to_choose), if there is one."""
+    picture = {"icon": icon} if icon else {}
     text = {
         "type": "string",
         "description": f"What to remember, without the time, at most {longest_text} characters: 'Take my pills'. "
@@ -168,13 +186,14 @@ def _functions(longest_text: int) -> list[dict[str, Any]]:
         "description": f"The new words of the reminder, at most {longest_text} characters, if they should change.",
     }
     return [
-        _function(ADD_REMINDER, "Add a new reminder.", {"text": text, **WHEN}),
+        _function(ADD_REMINDER, "Add a new reminder.", {"text": text, **picture, **WHEN}),
         _function(REMOVE_REMINDER, "Remove (delete, cancel, skip) a reminder that exists.", {
             "text": CALLED, "position": POSITION, "only_today": ONLY_TODAY,
         }),
         _function(CHANGE_REMINDER, "Change a reminder that exists: move it to another time or day, change how it "
                                    "repeats, or change its words. Give only what should be different.", {
-            "text": CALLED, "position": POSITION, "new_text": new_text, **WHEN, "only_today": CHANGE_ONLY_TODAY,
+            "text": CALLED, "position": POSITION, "new_text": new_text, **picture, **WHEN,
+            "only_today": CHANGE_ONLY_TODAY,
         }),
     ]
 
@@ -229,23 +248,30 @@ said. If there are no words in it, only silence or noise, answer exactly {NO_WOR
 
 
 class GeminiBrain:
-    def __init__(self, api_key: Optional[str], model: str, longest_text: int, address: str = ADDRESS):
+    def __init__(self, api_key: Optional[str], model: str, longest_text: int, address: str = ADDRESS,
+                 icons: Sequence[str] = (), usual_icon: Optional[str] = None):
         """api_key: None if the server was started without one. Then the assistant says so, and
-        the rest of the app works. address: the tests have a stand-in for Google's."""
+        the rest of the app works. address: the tests have a stand-in for Google's.
+        icons, usual_icon: the pictures a reminder can have, from the reminders' catalog. Gemini
+        chooses one for a reminder that it adds or renames. With none, it is not asked to."""
         self._api_key = api_key
         self._model = model
         self._longest_text = longest_text
         self._address = address
+        self._icon = _icon_to_choose(icons, usual_icon)
 
     def understand(self, sentence: str, now: datetime, unfinished: Optional[Unfinished] = None) -> Understood:
         if not self._api_key:
             raise BrainFailed(NOT_SET_UP)
-        functions = _functions(self._longest_text)
+        functions = _functions(self._longest_text, self._icon)
         instructions = INSTRUCTIONS.format(now=now)
         if unfinished is not None:
+            what_answers = dict(WHAT_ANSWERS[unfinished.missing])
+            if self._icon and unfinished.missing in ("text", "change"):
+                what_answers["icon"] = self._icon      # new words: a picture for them
             functions.append(_function(
                 ANSWER_THE_QUESTION, "The sentence answers the question that the user was just asked.",
-                WHAT_ANSWERS[unfinished.missing]))
+                what_answers))
             instructions += (
                 f"\n\nThe user was just asked: {json.dumps(unfinished.question, ensure_ascii=False)} "
                 f"If the sentence answers that, call {ANSWER_THE_QUESTION}. If it is a new request, or a "
@@ -302,7 +328,8 @@ class GeminiBrain:
         if name == ANSWER_THE_QUESTION and unfinished is not None:
             name, known = unfinished.name, unfinished.known
         if name == ADD_REMINDER:
-            return completed_add({**known, **_text_said(said), **_when_said(said, half_was_said)}, now)
+            return completed_add(
+                {**known, **_text_said(said), **_icon_said(said), **_when_said(said, half_was_said)}, now)
         if name == REMOVE_REMINDER:
             return completed_remove({**known, **_which_said(said), **_only_today_said(said)})
         if name == CHANGE_REMINDER:
@@ -385,8 +412,18 @@ def _which_said(said: dict[str, Any]) -> dict[str, Any]:
     return {**_text_said(said), **({"position": position} if is_a_place else {})}
 
 
+def _icon_said(said: dict[str, Any]) -> dict[str, str]:
+    icon = said.get("icon")
+    return {"icon": icon} if isinstance(icon, str) and icon else {}
+
+
 def _changes_said(said: dict[str, Any], half_was_said: bool) -> dict[str, Any]:
-    changes = {**_text_said({"text": said.get("new_text")}), **_when_said(said, half_was_said)}
+    new_text = _text_said({"text": said.get("new_text")})
+    changes = {**new_text, **_when_said(said, half_was_said)}
+    if new_text:
+        # A picture goes with the words: it changes only when they do. Moving a reminder to
+        # another hour leaves the picture that the user may have chosen by hand.
+        changes.update(_icon_said(said))
     return {**changes, "only_today": True} if said.get("only_today") is True else changes
 
 

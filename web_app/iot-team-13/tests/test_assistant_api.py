@@ -263,6 +263,19 @@ def test_what_the_ai_answers_is_shown_only_as_far_as_the_device_can_show_it(as_t
     assert (answered["stage"], answered["message"]) == ("done", as_it_is_shown)
 
 
+def test_the_picture_the_ai_chose_is_on_the_reminder_after_the_yes(config):
+    # The whole server, with a brain that chooses a picture as the real one does.
+    chosen = Command("add_reminder", {"text": "Drink water", "time": "21:00", "icon": "water",
+                                      "repeat": {"kind": "once", "date": "2026-12-02"}})
+    app = create_app(config, clock=ClockTheTestSets("2026-12-02 12:15"), brain=PretendBrain(lambda *_: chosen))
+    client = app.test_client()
+    asked = say(client, "remind me to drink water at nine")
+    assert asked["message"] == "Add reminder: Drink water, once, today at 21:00?"
+    assert say(client, "yes")["stage"] == "done"
+    saved = client.get("/api/reminders").get_json()["reminders"]
+    assert [(reminder["text"], reminder["icon"]) for reminder in saved] == [("Drink water", "water")]
+
+
 def test_a_brain_that_fails_does_not_leave_the_card_thinking():
     def fail(*_):
         raise RuntimeError("no internet")
