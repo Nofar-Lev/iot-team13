@@ -86,6 +86,8 @@ def test_the_sentence_the_time_and_the_functions_are_sent_and_are_not_to_be_kept
     assert body["input"] == "What is the capital of France?"
     assert body["store"] is False
     assert "Wednesday, 2026-12-02, 12:15" in body["system_instruction"]
+    # "At eight" does not say morning or evening.
+    assert "am_or_pm_is_known is false" in body["system_instruction"]
     assert set(functions_sent(google)) == {"add_reminder", "change_reminder", "remove_reminder"}
     assert "at most 25 characters" in json.dumps(functions_sent(google)["add_reminder"])
 
@@ -108,19 +110,128 @@ def test_a_weekly_reminder(google):
         "text": "Go shopping", "time": "05:00", "repeat": {"kind": "weekly", "days": ["mon"]}})
 
 
-@pytest.mark.parametrize("said, time, repeat", [
-    ({"time": "09:00", "am_or_pm_is_known": False}, "21:00", {"kind": "once", "date": "2026-12-02"}),
-    ({"time": "09:00", "am_or_pm_is_known": True}, "09:00", {"kind": "once", "date": "2026-12-03"}),
-    ({"time": "21:00"}, "21:00", {"kind": "once", "date": "2026-12-02"}),
-    ({"time": "09:00", "date": "2026-12-04"}, "09:00", {"kind": "once", "date": "2026-12-04"}),
-    ({"time": "12:20", "am_or_pm_is_known": True, "date": "2026-12-02"}, "12:20", {"kind": "once", "date": "2026-12-02"}),
-    ({"time": "09:00", "am_or_pm_is_known": True, "repeat": "daily"}, "09:00", {"kind": "daily"}),
-    ({"time": "09:00", "am_or_pm_is_known": True, "repeat": "weekly"}, "09:00", {"kind": "weekly", "days": ["thu"]}),
+IN_THE_MORNING = "stretch at nine in the morning"
+
+
+@pytest.mark.parametrize("sentence, said, time, repeat", [
+    ("stretch at nine", {"time": "09:00", "am_or_pm_is_known": False}, "21:00", {"kind": "once", "date": "2026-12-02"}),
+    (IN_THE_MORNING, {"time": "09:00", "am_or_pm_is_known": True}, "09:00", {"kind": "once", "date": "2026-12-03"}),
+    ("stretch at 21:00", {"time": "21:00"}, "21:00", {"kind": "once", "date": "2026-12-02"}),
+    ("stretch on Friday at nine", {"time": "09:00", "date": "2026-12-04"}, "09:00", {"kind": "once", "date": "2026-12-04"}),
+    ("stretch today at 12:20 pm", {"time": "12:20", "am_or_pm_is_known": True, "date": "2026-12-02"}, "12:20", {"kind": "once", "date": "2026-12-02"}),
+    (IN_THE_MORNING + " every day", {"time": "09:00", "am_or_pm_is_known": True, "repeat": "daily"}, "09:00", {"kind": "daily"}),
+    (IN_THE_MORNING + " every week", {"time": "09:00", "am_or_pm_is_known": True, "repeat": "weekly"}, "09:00", {"kind": "weekly", "days": ["thu"]}),
 ])
-def test_which_moment_is_meant_is_decided_by_our_own_rule(google, said, time, repeat):
+def test_which_moment_is_meant_is_decided_by_our_own_rule(google, sentence, said, time, repeat):
     google.says(call("add_reminder", text="Stretch", **said))
-    details = understand(google).details
+    details = understand(google, sentence).details
     assert (details["time"], details["repeat"]) == (time, repeat)
+
+
+# It is 12:15. Gemini says, wrongly, that the user made clear which half of the day was meant.
+# Believed, "nine" would be nine in the morning: hours ago, or tomorrow. The sentence has no
+# word for morning or evening, so it is the next nine o'clock: this evening.
+@pytest.mark.parametrize("sentence", [
+    "remind me to stretch at nine",
+    "remind me to stretch at 9",
+    "remind me to stretch at 9:00",          # as a spoken sentence is often written down
+    "remind me to stretch at nine o'clock",
+    "I am tired, remind me to stretch at nine",   # "am" here is not "a.m."
+])
+def test_a_bare_nine_is_the_next_nine_whatever_gemini_says_about_it(google, sentence):
+    google.says(call("add_reminder", text="Stretch", time="09:00", am_or_pm_is_known=True))
+    details = understand(google, sentence).details
+    assert (details["time"], details["repeat"]) == ("21:00", {"kind": "once", "date": "2026-12-02"})
+
+
+# The same with minutes. It is 12:15, so the next "nine thirty" is this evening's.
+@pytest.mark.parametrize("sentence, time, date", [
+    ("stretch at nine thirty", "21:30", "2026-12-02"),
+    ("stretch at 9:30", "21:30", "2026-12-02"),
+    ("stretch at half past nine", "21:30", "2026-12-02"),
+    ("I am late, stretch at nine thirty", "21:30", "2026-12-02"),
+    ("stretch at nine thirty am", "09:30", "2026-12-03"),
+    ("stretch at nine thirty a.m.", "09:30", "2026-12-03"),
+    ("stretch at 9:30 AM", "09:30", "2026-12-03"),
+    ("stretch at nine thirty in the morning", "09:30", "2026-12-03"),
+])
+def test_a_time_with_minutes_follows_the_same_rule(google, sentence, time, date):
+    google.says(call("add_reminder", text="Stretch", time="09:30", am_or_pm_is_known=True))
+    details = understand(google, sentence).details
+    assert (details["time"], details["repeat"]) == (time, {"kind": "once", "date": date})
+
+
+# However the minutes are said: the words between the hour and "am" are not read at all.
+@pytest.mark.parametrize("minutes", ["ten", "fifteen", "twenty", "forty", "forty five", "fifty", "oh five",
+                                     "and two thirds", "something"])
+def test_am_after_any_minutes_in_words_is_the_morning(google, minutes):
+    google.says(call("add_reminder", text="Stretch", time="09:20", am_or_pm_is_known=True))
+    details = understand(google, f"stretch at nine {minutes} am").details
+    assert details["repeat"] == {"kind": "once", "date": "2026-12-03"}   # tomorrow morning: today's has passed
+
+
+@pytest.mark.parametrize("words", ["in the morning", "in the afternoon", "this afternoon", "in the evening", "at night",
+                                   "tonight", "am", "pm", "a.m.", "p.m.", "AM", "PM"])
+def test_every_word_for_a_half_of_the_day_is_known(words):
+    assert assistant_gemini._says_which_half(f"remind me to stretch at three {words}")
+    assert assistant_gemini._says_which_half(f"{words} at three remind me to stretch".capitalize())
+
+
+def test_three_in_the_afternoon_is_three_in_the_afternoon(google):
+    # It is 12:15. Gemini writes the hour as it was said, and says that the half is known.
+    google.says(call("add_reminder", text="Stretch", time="15:00", am_or_pm_is_known=True))
+    details = understand(google, "remind me to stretch at three in the afternoon").details
+    assert (details["time"], details["repeat"]) == ("15:00", {"kind": "once", "date": "2026-12-02"})
+
+
+def test_the_log_says_when_gemini_was_not_believed_and_not_what_was_said(google, caplog):
+    google.says(call("add_reminder", text="Stretch", time="09:00", am_or_pm_is_known=True))
+    understand(google, "remind me to stretch at nine")
+    assert "morning or evening was clear" in caplog.text
+    assert "stretch" not in caplog.text.lower()
+
+    caplog.clear()
+    understand(google, "remind me to stretch at nine in the morning")
+    assert "morning or evening was clear" not in caplog.text
+
+
+def test_a_bare_nine_today_is_not_called_passed(google):
+    # What happened: "remind me at eight" in the afternoon. Gemini gave the time, said that
+    # the half was known, and named today. That was eight in the morning of today, which had
+    # passed, and the user was asked whether tomorrow was meant.
+    google.says(call("add_reminder", text="Stretch", time="09:00", am_or_pm_is_known=True, date="2026-12-02"))
+    details = understand(google, "remind me to stretch at nine").details
+    assert (details["time"], details["repeat"]) == ("21:00", {"kind": "once", "date": "2026-12-02"})
+
+
+@pytest.mark.parametrize("sentence", [
+    "remind me to stretch at nine in the morning",
+    "remind me to stretch at 9 am",
+    "remind me to stretch at 9am",
+    "remind me to stretch at nine a.m.",
+    "remind me to stretch tomorrow morning at nine",
+    "remind me to stretch at 09:00",
+])
+def test_when_the_sentence_says_morning_it_is_the_morning(google, sentence):
+    google.says(call("add_reminder", text="Stretch", time="09:00", am_or_pm_is_known=True))
+    details = understand(google, sentence).details
+    assert (details["time"], details["repeat"]) == ("09:00", {"kind": "once", "date": "2026-12-03"})
+
+
+def test_a_sentence_in_another_language_is_left_to_gemini(google):
+    # Its words for morning and evening are not in our list, so Gemini's word is taken.
+    google.says(call("add_reminder", text="Stretch", time="09:00", am_or_pm_is_known=True))
+    details = understand(google, "תזכיר לי להתמתח בתשע בבוקר").details
+    assert (details["time"], details["repeat"]) == ("09:00", {"kind": "once", "date": "2026-12-03"})
+
+
+def test_moving_a_reminder_to_a_bare_hour_keeps_its_half_of_the_day(google):
+    # "Move it to ten" says nothing of morning or evening, whatever Gemini adds: the reminder
+    # stays in the half it was in (assistant_brain.changed_time_and_repeat).
+    google.says(call("change_reminder", text="pills", time="10:00", am_or_pm_is_known=True))
+    assert "half" not in understand(google, "move the pills to ten").details["changes"]
+    google.says(call("change_reminder", text="pills", time="10:00", am_or_pm_is_known=True))
+    assert understand(google, "move the pills to ten in the morning").details["changes"]["half"] == "am"
 
 
 @pytest.mark.parametrize("said, question", [

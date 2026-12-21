@@ -97,6 +97,23 @@ Typing in the box works the same way as speaking.
   keeps ringing.
 - **"At nine" is the next nine o'clock,** morning or evening, whichever comes first. The
   confirmation shows the day and the time, so a wrong guess is seen before it is saved.
+- **The AI only says whether the user was explicit about morning or evening.** Its
+  instructions say that a time up to twelve with nothing to show which is meant, such as "at
+  eight" or "at 8:30", does not say it, and that a time such as 17:00 can only be the
+  afternoon. That is all it has to judge; which eight o'clock it is then is decided by our
+  rule above.
+- **What makes the half of the day clear is "a time after twelve", not "a 24-hour time".** The
+  first wording of the instructions listed "a 24-hour time" among the things that make it
+  clear. A spoken "at eight" is written down as "at 8:00", which looks like one. That is the
+  likeliest reason for what was seen: the AI answered that the half was clear, 8:00 was taken
+  as the morning, and at half past five in the afternoon the user was told that the time had
+  passed.
+- **Under that instruction there is a net.** The AI's word that the half of the day was clear
+  counts only when the sentence has something that shows it: am or pm, morning, afternoon,
+  evening, night, tonight, noon, a time after twelve or written with a leading zero (20:00,
+  08:00), or "in ten minutes". The server's log says each time the net was needed, so it can
+  be seen whether the instruction alone is enough. A sentence in another language is left to
+  the AI, because its words for it are not in our list.
 - **Which reminder?** To change or remove a reminder, the assistant finds it by its text. If
   two match, or none, it asks or says so instead of guessing.
 - **A reminder can also be named by its place:** "the second reminder", "the last one". It counts

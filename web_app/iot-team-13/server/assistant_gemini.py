@@ -67,6 +67,37 @@ ONE_AT_A_TIME = "One thing at a time, please. Nothing was saved."
 
 DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
+# What in a sentence says which half of the day a time is in.
+#
+# Gemini is asked whether the user made clear which half of the day was meant
+# ("am_or_pm_is_known"), and is told that a bare "at eight" does not (INSTRUCTIONS). That is
+# all it has to judge: which eight o'clock it is then is ours to decide. Now and then it still
+# says yes for a bare "at eight". Believed as it is, that made "eight" eight in the morning: at half
+# past five in the afternoon the user was told that the time had passed, when eight in the
+# evening was meant.
+#
+# This is the net under that instruction: Gemini's yes counts only if the sentence itself has
+# one of these. Without one, "eight" is the next eight o'clock, morning or evening, whichever
+# comes first (assistant_brain.next_moment). Each time the net was needed, the server's log
+# says so: if it never does, the instruction is enough, and this can go.
+#
+# This does not read the time: Gemini does that. It only looks for a word that says morning or
+# evening, wherever it stands, so it does not matter how the hour and the minutes were said.
+SAYS_WHICH_HALF = re.compile(r"""
+      \d\s*[ap]\.?\s?m\b                                                # 8am, 8:30 pm, 8 p.m.
+    | \b[ap]\.\s?m\b | \bpm\b                                           # a.m., p.m., pm
+    | (?<!\bi\s)\bam\b                                                  # am, but not the one of "I am"
+    | \b(?:morning|afternoon|evening|night|tonight|noon|midday|midnight)\b
+    | \b(?:minutes?|hours?)\b                                             # in ten minutes, in an hour
+    | \b(?:1[3-9]|2[0-3])[:.][0-5]\d\b | \b0\d[:.][0-5]\d\b               # 20:00, 08:00: a 24-hour clock
+""", re.IGNORECASE | re.VERBOSE)
+
+
+def _says_which_half(sentence: str) -> bool:
+    """Does the sentence itself say morning or evening? A sentence in another language than
+    English is not judged here: its words for it are not in the list, so Gemini is believed."""
+    return not sentence.isascii() or SAYS_WHICH_HALF.search(sentence) is not None
+
 log = logging.getLogger(__name__)
 
 # ---- What Gemini may ask for -------------------------------------------------------------------
@@ -79,8 +110,10 @@ WHEN = {
     },
     "am_or_pm_is_known": {
         "type": "boolean",
-        "description": "True if the user made clear which half of the day it is: am, pm, morning, evening, tonight, "
-                       "noon, a 24-hour time, or 'in ten minutes'. False for a bare 'at nine'.",
+        "description": "True if the user made clear which half of the day it is: am, pm, morning, afternoon, evening, "
+                       "tonight, noon, a time after twelve such as 17:00, or 'in ten minutes'. False for a bare "
+                       "'at nine', also when it is written 'at 9:00': a time up to twelve with nothing to show "
+                       "morning or evening does not say which it is.",
     },
     "date": {
         "type": "string",
@@ -166,6 +199,10 @@ that sounds like it and does.
 It is now {now:%A}, {now:%Y-%m-%d}, {now:%H:%M}. The user is in Israel: the working week is
 Sunday to Thursday.
 
+A time up to twelve that is said with nothing to show whether morning or evening is meant,
+such as "at eight", "at 8:30" or "half past eight", does not say which of the two it is: for
+such a time, am_or_pm_is_known is false. A time such as "17:00" can only be the afternoon.
+
 If the user wants a reminder added, changed or removed, call the function. Call it also when a detail
 is missing: leave that detail out, and the program asks for it. Never invent a detail. Never
 say that something was added, changed or removed: the program does that, after the user confirms.
@@ -220,7 +257,7 @@ class GeminiBrain:
             "tools": functions,
             "store": False,
         })
-        return self._understood(answer, now, unfinished)
+        return self._understood(answer, now, unfinished, sentence)
 
     def write_down(self, sound: bytes, question: Optional[str] = None) -> str:
         """The words in a recording (a WAV file), or "" if there are none.
@@ -245,7 +282,9 @@ class GeminiBrain:
 
     # ---- Reading the answer ---------------------------------------------------------------------
 
-    def _understood(self, answer: Any, now: datetime, unfinished: Optional[Unfinished]) -> Understood:
+    def _understood(self, answer: Any, now: datetime, unfinished: Optional[Unfinished], sentence: str) -> Understood:
+        """sentence: what the user said, to check Gemini's word about morning or evening against."""
+        half_was_said = _says_which_half(sentence)
         steps = _steps_of(answer)
         calls = [step for step in steps if step.get("type") == "function_call"]
         if len(calls) > 1:
@@ -263,11 +302,11 @@ class GeminiBrain:
         if name == ANSWER_THE_QUESTION and unfinished is not None:
             name, known = unfinished.name, unfinished.known
         if name == ADD_REMINDER:
-            return completed_add({**known, **_text_said(said), **_when_said(said)}, now)
+            return completed_add({**known, **_text_said(said), **_when_said(said, half_was_said)}, now)
         if name == REMOVE_REMINDER:
             return completed_remove({**known, **_which_said(said), **_only_today_said(said)})
         if name == CHANGE_REMINDER:
-            changes = {**known.get("changes", {}), **_changes_said(said)}
+            changes = {**known.get("changes", {}), **_changes_said(said, half_was_said)}
             return completed_change({**known, **_which_said(said), "changes": changes})
         raise BrainFailed(NOT_UNDERSTOOD)   # a function that does not exist
 
@@ -346,8 +385,8 @@ def _which_said(said: dict[str, Any]) -> dict[str, Any]:
     return {**_text_said(said), **({"position": position} if is_a_place else {})}
 
 
-def _changes_said(said: dict[str, Any]) -> dict[str, Any]:
-    changes = {**_text_said({"text": said.get("new_text")}), **_when_said(said)}
+def _changes_said(said: dict[str, Any], half_was_said: bool) -> dict[str, Any]:
+    changes = {**_text_said({"text": said.get("new_text")}), **_when_said(said, half_was_said)}
     return {**changes, "only_today": True} if said.get("only_today") is True else changes
 
 
@@ -355,14 +394,19 @@ def _only_today_said(said: dict[str, Any]) -> dict[str, bool]:
     return {"only_today": said["only_today"]} if isinstance(said.get("only_today"), bool) else {}
 
 
-def _when_said(said: dict[str, Any]) -> dict[str, Any]:
-    """As completed_add and completed_change want it (assistant_brain.py)."""
+def _when_said(said: dict[str, Any], half_was_said: bool) -> dict[str, Any]:
+    """As completed_add and completed_change want it (assistant_brain.py).
+    half_was_said: whether the sentence itself says morning or evening (SAYS_WHICH_HALF)."""
     when: dict[str, Any] = {}
     clock = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", str(said.get("time", "")).strip())
     if clock:
         when["hour"], when["minute"] = int(clock[1]), int(clock[2])
-        if said.get("am_or_pm_is_known") is True:
+        if said.get("am_or_pm_is_known") is True and half_was_said:
             when["half"] = "am" if when["hour"] < 12 else "pm"
+        elif said.get("am_or_pm_is_known") is True:
+            # Not the sentence itself: what people say stays out of the log.
+            log.warning("Gemini said that morning or evening was clear, and the sentence has no word for it. "
+                        "Taken as the next %02d:%02d.", when["hour"], when["minute"])
     if said.get("repeat") == "daily":
         when["repeat"] = {"kind": "daily"}
     elif said.get("repeat") == "weekly":
