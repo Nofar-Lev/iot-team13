@@ -21,6 +21,7 @@ import json
 from live_channel import save_as_an_editor
 from reminder_helpers import ClockTheTestSets
 from server.app import create_app
+from stand_in_values import stand_in_widget_values
 
 WATER_THE_PLANTS = {"text": "Water the plants", "time": "17:00",
                     "repeat": {"kind": "weekly", "days": ["sun", "wed", "thu", "sat"]}, "icon": "water"}
@@ -39,6 +40,8 @@ THE_LAYOUT = {
             {"type": "clock", "size": "4x2", "col": 1, "row": 0,
              "settings": {"format": "24h", "show_seconds": False}},
             {"type": "reminders", "size": "4x2", "col": 0, "row": 2, "settings": {}},
+            {"type": "weather", "size": "2x1", "col": 4, "row": 2,
+             "settings": {"city": "Haifa", "units": "celsius"}},
         ],
     }],
 }
@@ -47,7 +50,8 @@ THE_LAYOUT = {
 def real_examples(config) -> dict:
     """Play the story on a server of its own, and give every example by its name."""
     clock = ClockTheTestSets("2026-12-01 09:12:00")
-    app = create_app(config, clock=clock)
+    # The weather comes from a stand-in: the same values every time, and no internet.
+    app = create_app(config, clock=clock, widget_values=stand_in_widget_values(clock))
     client = app.test_client()
 
     def add(reminder, at):

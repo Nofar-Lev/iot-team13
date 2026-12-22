@@ -74,7 +74,8 @@ def test_when_nothing_is_new_a_turn_is_one_small_request(server, device):
     for _ in range(3):
         device.beat()
     assert device.asked_since(so_far) == [HEARTBEAT] * 3
-    assert all(asked.length < 400 for asked in device.asked[so_far:])
+    # Small, with the weather of the layout's city in it.
+    assert all(asked.length < 1000 for asked in device.asked[so_far:])
 
 
 def test_the_heartbeat_tells_the_device_the_time(server, device):
