@@ -69,7 +69,8 @@ def read_command_line(defaults: ServerConfig, command_line: Optional[list[str]] 
         sys.exit(HOW_TO_CHOOSE_A_PORT)
     if not SMALLEST_PORT <= arguments.port <= LARGEST_PORT:
         sys.exit(f"\n{arguments.port} cannot be a port here.\n" + HOW_TO_CHOOSE_A_PORT)
-    config = replace(defaults, host=arguments.host, port=arguments.port)
+    # fetch_widget_values: the real server gets the weather from the internet.
+    config = replace(defaults, host=arguments.host, port=arguments.port, fetch_widget_values=True)
     if arguments.saved_layouts_folder is not None:
         # The draft is kept next to the saved layout (config.py), so one path moves both.
         config = replace(config, saved_layout_path=arguments.saved_layouts_folder / defaults.saved_layout_path.name)

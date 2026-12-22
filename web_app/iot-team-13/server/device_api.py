@@ -46,6 +46,7 @@ from .device_answers import (
     API_VERSION, layout_for_the_device, reminder_for_the_device, seconds_as_a_number, the_time_now,
 )
 from .device_heartbeats import DeviceHeartbeats
+from .widget_values import WidgetValues
 from .device_sync import DeviceSync
 from .item_reports_store import ItemReportsStore
 from .layout_store import LayoutStore
@@ -98,8 +99,10 @@ def create_device_api(
     layouts: LayoutStore, catalog: WidgetCatalog, reminders: ReminderStore, day_closing: DayClosing,
     device_sync: DeviceSync, heartbeats: DeviceHeartbeats, live_updates: LiveUpdates,
     item_reports: ItemReportsStore, clock: Clock, device_time_zone: str, heartbeat_seconds: float,
+    widget_values: WidgetValues,
 ) -> Blueprint:
-    """clock: the moment it is now, in world time."""
+    """clock: the moment it is now, in world time.
+    widget_values: the weather, for the weather widgets of the layout."""
     device_api = Blueprint("device_api", __name__)
 
     def keep_what_the_device_has(layout_revision: Optional[int], reminders_up_to: Optional[str]) -> None:
@@ -127,6 +130,8 @@ def create_device_api(
             "now": the_time_now(clock(), device_time_zone),
             "layout": {"revision": layouts.current().revision},
             "reminders": {"complete_up_to": device_sync.complete_up_to()},
+            # Always, with every answer: a few numbers. The device uses them when it has to.
+            "widget_values": widget_values.for_layout(layouts.current().layout),
             "ask_again_in_seconds": seconds_as_a_number(heartbeat_seconds),
         })
 

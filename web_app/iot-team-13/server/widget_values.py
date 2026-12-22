@@ -1,0 +1,89 @@
+"""What the widgets show that comes from the world. For now: the weather.
+
+The server knows from the layout what the device needs: which cities. It fetches the weather
+of each from a service on the internet when it sees fit, keeps it (value_keeper.py), and
+between fetches hands out the last value it has. The device gets all of it with the answer to
+every heartbeat, and never asks a weather service itself.
+
+    {
+      "weather": [
+        {"city": "Haifa", "found": true, "as_of": "2026-12-22T17:45:00",
+         "temperature_celsius": 18.2, "high_celsius": 21.5, "low_celsius": 12.7,
+         "condition": "partly_cloudy", "condition_label": "Partly cloudy"}
+      ]
+    }
+
+One entry for each thing the layout asks for. A widget finds its entry by what it is set to:
+the city. A value that is not known is null, and the widget shows "--": nothing was fetched
+yet, the service does not answer and what was kept is too old, or there is no source for it.
+"found" is false when the service knows no such city.
+
+Temperatures are in Celsius. A widget that is set to Fahrenheit turns them itself.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any, Callable, Optional
+
+from .local_time import in_device_time
+from .value_keeper import Kept, RunAside, ValueKeeper, in_a_thread_of_its_own
+
+# How long a value is good for, and when it is too old to show.
+WEATHER_IS_FRESH_FOR, WEATHER_IS_TOO_OLD_AFTER = timedelta(minutes=15), timedelta(hours=3)
+
+NOT_KNOWN_WEATHER = {"temperature_celsius": None, "high_celsius": None, "low_celsius": None,
+                     "condition": None, "condition_label": None}
+
+
+class WidgetValues:
+    def __init__(self, clock: Callable[[], datetime], device_time_zone: str, weather: Any = None,
+                 run_aside: RunAside = in_a_thread_of_its_own):
+        """clock: the moment it is now, in world time.
+        weather: has weather_in(city). It may be left out: its values are then not known.
+        run_aside: how a fetch is run beside the request. The tests run it when they say."""
+        self._device_time_zone = device_time_zone
+
+        def keeper(fetch: Optional[Callable[[Any], Any]], fresh_for: timedelta, too_old_after: timedelta):
+            if fetch is None:
+                return None
+            return ValueKeeper(fetch, clock, fresh_for, too_old_after, run_aside=run_aside)
+
+        self._weather = keeper(weather and weather.weather_in, WEATHER_IS_FRESH_FOR, WEATHER_IS_TOO_OLD_AFTER)
+
+    def for_layout(self, layout: Any) -> dict[str, list[dict[str, Any]]]:
+        """The values for every widget of the layout, each thing once. Answers at once."""
+        return {"weather": [self._weather_in(city) for city in _cities_of(layout)]}
+
+    def _weather_in(self, city: str) -> dict[str, Any]:
+        kept = self._weather.latest(city) if self._weather else None
+        if kept is None:
+            return {"city": city, "found": None, "as_of": None, **NOT_KNOWN_WEATHER}
+        if kept.value is None:    # the service knows no such city
+            return {"city": city, "found": False, "as_of": self._as_of(kept), **NOT_KNOWN_WEATHER}
+        return {"city": city, "found": True, "as_of": self._as_of(kept), **kept.value}
+
+    def _as_of(self, kept: Kept) -> str:
+        """When the value was fetched, as the device's clock would show it."""
+        return in_device_time(kept.fetched_at, self._device_time_zone).isoformat(timespec="seconds")
+
+
+def _widgets_of(layout: Any) -> list[dict[str, Any]]:
+    """Every widget of a layout that has settings. A layout that is not shaped like one has none."""
+    found = []
+    screens = layout.get("screens") if isinstance(layout, dict) else None
+    for screen in screens if isinstance(screens, list) else []:
+        widgets = screen.get("widgets") if isinstance(screen, dict) else None
+        for widget in widgets if isinstance(widgets, list) else []:
+            if isinstance(widget, dict) and isinstance(widget.get("settings"), dict):
+                found.append(widget)
+    return found
+
+
+def _cities_of(layout: Any) -> list[str]:
+    """The cities of a layout's weather widgets, each once, in the order they come in."""
+    cities: list[str] = []
+    for widget in _widgets_of(layout):
+        city = widget["settings"].get("city")
+        if widget.get("type") == "weather" and isinstance(city, str) and city not in cities:
+            cities.append(city)
+    return cities

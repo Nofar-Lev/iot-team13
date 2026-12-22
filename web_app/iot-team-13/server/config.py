@@ -58,6 +58,11 @@ class ServerConfig:
     # passed are all told on this clock (local_time.py), whatever clock the server's machine keeps.
     device_time_zone: str = "Asia/Jerusalem"
 
+    # Whether the weather is fetched from a service on the internet
+    # (widget_values.py). Off here, so that nothing that builds the app, the tests above all,
+    # asks a real service without meaning to. run_server.py switches it on.
+    fetch_widget_values: bool = False
+
     # The AI model that understands what is said to the assistant (assistant_gemini.py).
     gemini_model: str = "gemini-3.5-flash-lite"
 
