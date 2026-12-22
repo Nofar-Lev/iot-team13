@@ -231,3 +231,53 @@ def test_what_looks_like_code_for_a_page_is_shown_as_it_was_typed(open_page):
     home = open_home(open_page)
     say(home, "remind me to <b>stretch</b> at nine")
     expect(home.locator(MESSAGE)).to_contain_text("<b>stretch</b>")
+
+
+# ---- The page stays with the conversation ----------------------------------------------------------
+
+# A phone held upright, and short: the conversation opens below the edge of its screen.
+SHORT_PHONE = {"width": 360, "height": 560}
+IN_SIGHT = """() => {
+  const box = document.querySelector("#assistant-conversation").getBoundingClientRect();
+  return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight + 1;
+}"""
+
+
+def put_the_box_at_the_bottom_edge(page):
+    """Scrolls so that the box is the last thing in sight: what opens under it is out of sight."""
+    page.evaluate("""() => {
+      const box = document.querySelector(".assistant-box").getBoundingClientRect();
+      window.scrollTo({ top: window.scrollY + box.bottom - window.innerHeight + 4, behavior: "instant" });
+    }""")
+
+
+def test_on_a_phone_the_page_follows_the_conversation_and_stays_with_it(open_page):
+    phone = open_home(open_page, SHORT_PHONE, as_phone=True)
+    phone.fill("#assistant-input", "remind me to take my pills")
+    put_the_box_at_the_bottom_edge(phone)
+    phone.keyboard.press("Enter")          # the keyboard does not scroll anything by itself
+
+    expect(phone.locator(MESSAGE)).to_have_text("At what time?")
+    phone.wait_for_function(IN_SIGHT)      # the question, and its Cancel button
+
+    phone.fill("#assistant-input", "at nine")
+    put_the_box_at_the_bottom_edge(phone)
+    phone.keyboard.press("Enter")
+    expect(phone.locator(MESSAGE)).to_have_text(ADD_PILLS)
+    phone.wait_for_function(IN_SIGHT)      # a longer question, with Yes and No under it
+
+    # After Yes the list of reminders above grows, and pushes the box down the page.
+    phone.locator(YES).evaluate("button => button.click()")   # a click that does not scroll by itself
+    expect(phone.locator(MESSAGE)).to_have_text("Added ✓")
+    expect(phone.locator("#reminders-today .reminder")).to_contain_text("Take my pills")
+    phone.wait_for_function(IN_SIGHT)
+
+
+def test_a_page_that_only_looks_on_is_not_moved(open_page):
+    onlooker = open_home(open_page, SHORT_PHONE, as_phone=True)
+    laptop = open_home(open_page)
+    say(laptop, "remind me to take my pills at nine")
+    expect(onlooker.locator(MESSAGE)).to_have_text(ADD_PILLS)
+    onlooker.wait_for_timeout(600)         # longer than a smooth scroll takes
+    assert onlooker.evaluate("window.scrollY") == 0
+

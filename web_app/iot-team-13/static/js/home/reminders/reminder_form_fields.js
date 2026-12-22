@@ -9,6 +9,7 @@
 // browser's own box, for its calendar, with the date in words under it.
 
 import { el } from "../../common/dom.js";
+import { keepToEnglish } from "../../common/english_only.js";
 import { icon } from "../../common/icons.js";
 import { pictureOfReminder } from "./reminder_rows.js";
 import { dateInFullWords } from "./when_sentence.js";
@@ -72,8 +73,9 @@ export function buildFormFields(catalog) {
     problem.hidden = true;
 
     holder.append(heading, ...controls, problem);
-    // Whatever was wrong with a field, changing the field takes the message away.
-    holder.addEventListener("input", () => showProblem(name, null));
+    // Whatever was wrong with a field, changing the field takes the message away. This runs
+    // before the field's own listeners ("true"), so that one of them can say something new.
+    holder.addEventListener("input", () => showProblem(name, null), true);
     element.append(holder);
     fields[name] = { holder, problem, firstControl: holder.querySelector("input, select") };
   }
@@ -97,6 +99,8 @@ export function buildFormFields(catalog) {
   text.maxLength = catalog.longest_text;
   text.autocomplete = "off";
   addField("text", "What to remember", [text]);
+  // What the device cannot show is erased as it is typed, and the field says why.
+  keepToEnglish(text, (sentence) => showProblem("text", sentence));
 
   // --- The time -------------------------------------------------------------------------------
 

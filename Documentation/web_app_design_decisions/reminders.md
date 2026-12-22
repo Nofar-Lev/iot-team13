@@ -105,6 +105,27 @@ has passed the moment it is made, which looks like a fault.
 icon corrected.** The refusal is there to catch a slip in choosing the time, and fixing a typo is
 no slip. Moving it to another time that has passed is still refused.
 
+**A text holds English letters, digits and the signs of a keyboard, and nothing else.** The
+device draws a reminder with a font that has only those: a Hebrew letter or an emoji comes out
+there as an empty square. So such a text is refused when it is written, with the rule next to
+the field: "English letters, numbers and signs only." A reminder that the web app shows and
+the device cannot would be worse. The other ways were to translate the text, which only the
+assistant could do and which shows the user words they did not write, and to give the device
+a Hebrew font and right-to-left text, which is work on the device for later.
+
+**In the form, such a character is erased as soon as it is in the box,** and the same sentence
+appears under the box until the next good letter. So in the form there is nothing to refuse
+afterwards. Erasing, and not blocking keys, treats typing, pasting, dictation and a
+keyboard's suggestions alike. A phone's keyboard holds the word that is being typed, and
+changing the box in the middle of that doubles letters, so there the word is erased when it
+is done. The server's check stays: the assistant, and any program that calls the server, do
+not go through the box. The same is done in every box whose text goes to the device: a
+widget's text in the editor (the weather's city, the stock's symbol), and the assistant's box.
+
+**Signs that a phone puts in by itself are not refused.** A phone turns the apostrophe of "Mom's"
+into a curly one, and two dashes into a long one. Nobody means anything by them, so they are
+kept as the plain signs they stand for.
+
 **The server is the judge.** The form sends what was filled in, and shows the server's answer
 next to the fields. There is one set of rules, in one place, so the form cannot drift away
 from what the server accepts.

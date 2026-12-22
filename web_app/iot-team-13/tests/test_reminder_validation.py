@@ -57,6 +57,60 @@ def test_spaces_around_the_text_do_not_count():
     assert problems(changed(morning_pills(), text="  " + "x" * 25 + "  ")) == {}
 
 
+# The device's font has English letters, digits and the signs of a keyboard, and nothing else.
+ONLY_ENGLISH = {"text": "English letters, numbers and signs only."}
+
+
+@pytest.mark.parametrize("text", [
+    "Take my pills", "CALL MOM", "Pay 50% of bill #3 (now)", "Mom's birthday!", "a/b\\c|d", "~`@$^&*_+-=[]{}<>;:,.?",
+    'Say "hi"', "0123456789",
+])
+def test_english_letters_digits_and_the_signs_of_a_keyboard_are_accepted(text):
+    assert problems(changed(morning_pills(), text=text)) == {}
+
+
+@pytest.mark.parametrize("text", [
+    "לקחת כדורים",            # Hebrew
+    "Call אמא",               # one word of it is enough
+    "خذ الدواء",              # Arabic
+    "Принять таблетки",       # Russian
+    "Café at ten",            # a letter with a mark on it
+    "Call mom 📞",            # an emoji
+    "Water\tthe plants",      # a tab
+    "Line one\nline two",     # two lines
+])
+def test_other_letters_and_pictures_are_refused(text):
+    assert problems(changed(morning_pills(), text=text)) == ONLY_ENGLISH
+
+
+def test_a_text_in_other_letters_is_told_so_also_when_it_is_too_long():
+    # Which letters to use is the first thing to know: the length is counted after that.
+    assert problems(changed(morning_pills(), text="א" * 40)) == ONLY_ENGLISH
+
+
+@pytest.mark.parametrize("as_typed, as_kept", [
+    ("Mom\u2019s birthday", "Mom's birthday"),        # a phone's curly apostrophe
+    ("\u2018Quiet\u2019 hour", "'Quiet' hour"),
+    ("Say \u201chi\u201d", 'Say "hi"'),
+    ("Nine \u2013 ten", "Nine - ten"),
+    ("Nine \u2014 ten", "Nine - ten"),
+    ("Wait\u2026", "Wait..."),
+    ("Call\u00a0mom", "Call mom"),
+])
+def test_signs_that_a_phone_puts_in_by_itself_become_the_signs_of_a_keyboard(as_typed, as_kept):
+    reminder = changed(morning_pills(), text=as_typed)
+    assert problems(reminder) == {}
+    assert tidied(reminder, CATALOG)["text"] == as_kept
+
+
+def test_the_length_is_counted_as_the_text_will_be_kept():
+    # Three dots as one character become three: 23 letters and them are 26.
+    assert problems(changed(morning_pills(), text="x" * 22 + "\u2026")) == {}
+    assert problems(changed(morning_pills(), text="x" * 23 + "\u2026")) == {
+        "text": "Keep it to 25 characters, so that it fits on the display."
+    }
+
+
 # --- The time ------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("time", ["", "8:00", "24:00", "08:60", "0800", "08:00:00", " 08:00", "noon", None, 800])

@@ -90,7 +90,10 @@ server, which for this project is accepted for now.
 - **The fields of an answer may come in any order.** Read them by name.
 - **Ignore a field you do not know.** A later version of the server may add fields. It will
   not remove or rename the ones described here (section 11).
-- **Text may hold any characters,** Hebrew included. In the JSON they can look like
+- **A reminder's text and a widget's text (the weather's city, the stock's symbol) hold
+  English letters, digits and the signs of a keyboard only** (the characters from the space
+  to `~`). The server refuses any other, because the device's font has no picture for them.
+- **Other texts may hold any characters,** Hebrew included. In the JSON they can look like
   `ש`; a JSON library turns them back into letters.
 
 ### How big the answers are
@@ -353,7 +356,7 @@ list the device has.
 | `complete_up_to` | Up to when this list is complete, in the server's time | Keeps it with the list, sends it in `has.reminders_up_to`, and compares it with the heartbeat's |
 | `reminders` | Every reminder. Always the whole list, in the order the reminders were added | **Replaces** the list it had with this one. A reminder that is not in it any more was removed |
 | `id` | The reminder's name for programs. It never changes | Uses it in its reports (section 8) |
-| `text` | What to show: up to 25 characters | Shows it |
+| `text` | What to show: up to 25 characters, English letters, digits and signs | Shows it |
 | `time` | The time of day it is for, in the device's time, as `"HH:MM"` | Rings then, on the days it is due |
 | `repeat.kind` | `"once"`: on one date, in `repeat.date`. `"daily"`: every day. `"weekly"`: on the days of the week in `repeat.days` | Tells on which days the reminder is due (section 7) |
 | `icon` | One of eight names: `bell`, `pill`, `phone`, `meal`, `water`, `bed`, `calendar`, `heart` | Draws the picture of that name |

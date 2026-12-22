@@ -33,7 +33,7 @@ import urllib.error
 import urllib.request
 import wave
 from datetime import date, datetime
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 try:
     import lameenc
@@ -67,6 +67,37 @@ ONE_AT_A_TIME = "One thing at a time, please. Nothing was saved."
 
 DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
 
+# What in a sentence says which half of the day a time is in.
+#
+# Gemini is asked whether the user made clear which half of the day was meant
+# ("am_or_pm_is_known"), and is told that a bare "at eight" does not (INSTRUCTIONS). That is
+# all it has to judge: which eight o'clock it is then is ours to decide. Now and then it still
+# says yes for a bare "at eight". Believed as it is, that made "eight" eight in the morning: at half
+# past five in the afternoon the user was told that the time had passed, when eight in the
+# evening was meant.
+#
+# This is the net under that instruction: Gemini's yes counts only if the sentence itself has
+# one of these. Without one, "eight" is the next eight o'clock, morning or evening, whichever
+# comes first (assistant_brain.next_moment). Each time the net was needed, the server's log
+# says so: if it never does, the instruction is enough, and this can go.
+#
+# This does not read the time: Gemini does that. It only looks for a word that says morning or
+# evening, wherever it stands, so it does not matter how the hour and the minutes were said.
+SAYS_WHICH_HALF = re.compile(r"""
+      \d\s*[ap]\.?\s?m\b                                                # 8am, 8:30 pm, 8 p.m.
+    | \b[ap]\.\s?m\b | \bpm\b                                           # a.m., p.m., pm
+    | (?<!\bi\s)\bam\b                                                  # am, but not the one of "I am"
+    | \b(?:morning|afternoon|evening|night|tonight|noon|midday|midnight)\b
+    | \b(?:minutes?|hours?)\b                                             # in ten minutes, in an hour
+    | \b(?:1[3-9]|2[0-3])[:.][0-5]\d\b | \b0\d[:.][0-5]\d\b               # 20:00, 08:00: a 24-hour clock
+""", re.IGNORECASE | re.VERBOSE)
+
+
+def _says_which_half(sentence: str) -> bool:
+    """Does the sentence itself say morning or evening? A sentence in another language than
+    English is not judged here: its words for it are not in the list, so Gemini is believed."""
+    return not sentence.isascii() or SAYS_WHICH_HALF.search(sentence) is not None
+
 log = logging.getLogger(__name__)
 
 # ---- What Gemini may ask for -------------------------------------------------------------------
@@ -79,8 +110,10 @@ WHEN = {
     },
     "am_or_pm_is_known": {
         "type": "boolean",
-        "description": "True if the user made clear which half of the day it is: am, pm, morning, evening, tonight, "
-                       "noon, a 24-hour time, or 'in ten minutes'. False for a bare 'at nine'.",
+        "description": "True if the user made clear which half of the day it is: am, pm, morning, afternoon, evening, "
+                       "tonight, noon, a time after twelve such as 17:00, or 'in ten minutes'. False for a bare "
+                       "'at nine', also when it is written 'at 9:00': a time up to twelve with nothing to show "
+                       "morning or evening does not say which it is.",
     },
     "date": {
         "type": "string",
@@ -124,7 +157,25 @@ def _function(name: str, description: str, details: dict[str, Any]) -> dict[str,
             "parameters": {"type": "object", "properties": details}}
 
 
-def _functions(longest_text: int) -> list[dict[str, Any]]:
+def _icon_to_choose(icons: Sequence[str], usual_icon: Optional[str]) -> Optional[dict[str, Any]]:
+    """The detail in which Gemini names a reminder's picture: one of the catalog's icons, and
+    nothing else. None if there are no icons to choose from.
+
+    The picture is only graphics, so it is not asked about and not confirmed: it comes with
+    the reminder. Whatever is not one of the catalog's icons becomes the usual one
+    (assistant_commands.py)."""
+    if not icons:
+        return None
+    return {
+        "type": "string", "enum": list(icons),
+        "description": "The picture that fits what the reminder is about."
+                       + (f" '{usual_icon}' if no other fits." if usual_icon else ""),
+    }
+
+
+def _functions(longest_text: int, icon: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    """icon: the detail for a reminder's picture (_icon_to_choose), if there is one."""
+    picture = {"icon": icon} if icon else {}
     text = {
         "type": "string",
         "description": f"What to remember, without the time, at most {longest_text} characters: 'Take my pills'. "
@@ -135,13 +186,14 @@ def _functions(longest_text: int) -> list[dict[str, Any]]:
         "description": f"The new words of the reminder, at most {longest_text} characters, if they should change.",
     }
     return [
-        _function(ADD_REMINDER, "Add a new reminder.", {"text": text, **WHEN}),
+        _function(ADD_REMINDER, "Add a new reminder.", {"text": text, **picture, **WHEN}),
         _function(REMOVE_REMINDER, "Remove (delete, cancel, skip) a reminder that exists.", {
             "text": CALLED, "position": POSITION, "only_today": ONLY_TODAY,
         }),
         _function(CHANGE_REMINDER, "Change a reminder that exists: move it to another time or day, change how it "
                                    "repeats, or change its words. Give only what should be different.", {
-            "text": CALLED, "position": POSITION, "new_text": new_text, **WHEN, "only_today": CHANGE_ONLY_TODAY,
+            "text": CALLED, "position": POSITION, "new_text": new_text, **picture, **WHEN,
+            "only_today": CHANGE_ONLY_TODAY,
         }),
     ]
 
@@ -166,6 +218,10 @@ that sounds like it and does.
 It is now {now:%A}, {now:%Y-%m-%d}, {now:%H:%M}. The user is in Israel: the working week is
 Sunday to Thursday.
 
+A time up to twelve that is said with nothing to show whether morning or evening is meant,
+such as "at eight", "at 8:30" or "half past eight", does not say which of the two it is: for
+such a time, am_or_pm_is_known is false. A time such as "17:00" can only be the afternoon.
+
 If the user wants a reminder added, changed or removed, call the function. Call it also when a detail
 is missing: leave that detail out, and the program asks for it. Never invent a detail. Never
 say that something was added, changed or removed: the program does that, after the user confirms.
@@ -178,8 +234,8 @@ You cannot see the reminders. If the user asks which there are, say that the Rem
 the website shows them. A reminder can come once, every day, or every week on chosen days. If
 another repeat is asked for, say that it is not possible.
 
-Anything else is a question. Answer it in the user's language, in at most three short
-sentences of plain text, with no Markdown. You do not know today's news, weather or prices: say
+Anything else is a question. Answer it in English, using only English letters, numbers and
+the signs of a keyboard, in at most three short sentences of plain text, with no Markdown. You do not know today's news, weather or prices: say
 so if you are asked."""
 
 
@@ -192,23 +248,30 @@ said. If there are no words in it, only silence or noise, answer exactly {NO_WOR
 
 
 class GeminiBrain:
-    def __init__(self, api_key: Optional[str], model: str, longest_text: int, address: str = ADDRESS):
+    def __init__(self, api_key: Optional[str], model: str, longest_text: int, address: str = ADDRESS,
+                 icons: Sequence[str] = (), usual_icon: Optional[str] = None):
         """api_key: None if the server was started without one. Then the assistant says so, and
-        the rest of the app works. address: the tests have a stand-in for Google's."""
+        the rest of the app works. address: the tests have a stand-in for Google's.
+        icons, usual_icon: the pictures a reminder can have, from the reminders' catalog. Gemini
+        chooses one for a reminder that it adds or renames. With none, it is not asked to."""
         self._api_key = api_key
         self._model = model
         self._longest_text = longest_text
         self._address = address
+        self._icon = _icon_to_choose(icons, usual_icon)
 
     def understand(self, sentence: str, now: datetime, unfinished: Optional[Unfinished] = None) -> Understood:
         if not self._api_key:
             raise BrainFailed(NOT_SET_UP)
-        functions = _functions(self._longest_text)
+        functions = _functions(self._longest_text, self._icon)
         instructions = INSTRUCTIONS.format(now=now)
         if unfinished is not None:
+            what_answers = dict(WHAT_ANSWERS[unfinished.missing])
+            if self._icon and unfinished.missing in ("text", "change"):
+                what_answers["icon"] = self._icon      # new words: a picture for them
             functions.append(_function(
                 ANSWER_THE_QUESTION, "The sentence answers the question that the user was just asked.",
-                WHAT_ANSWERS[unfinished.missing]))
+                what_answers))
             instructions += (
                 f"\n\nThe user was just asked: {json.dumps(unfinished.question, ensure_ascii=False)} "
                 f"If the sentence answers that, call {ANSWER_THE_QUESTION}. If it is a new request, or a "
@@ -220,7 +283,7 @@ class GeminiBrain:
             "tools": functions,
             "store": False,
         })
-        return self._understood(answer, now, unfinished)
+        return self._understood(answer, now, unfinished, sentence)
 
     def write_down(self, sound: bytes, question: Optional[str] = None) -> str:
         """The words in a recording (a WAV file), or "" if there are none.
@@ -245,7 +308,9 @@ class GeminiBrain:
 
     # ---- Reading the answer ---------------------------------------------------------------------
 
-    def _understood(self, answer: Any, now: datetime, unfinished: Optional[Unfinished]) -> Understood:
+    def _understood(self, answer: Any, now: datetime, unfinished: Optional[Unfinished], sentence: str) -> Understood:
+        """sentence: what the user said, to check Gemini's word about morning or evening against."""
+        half_was_said = _says_which_half(sentence)
         steps = _steps_of(answer)
         calls = [step for step in steps if step.get("type") == "function_call"]
         if len(calls) > 1:
@@ -263,11 +328,12 @@ class GeminiBrain:
         if name == ANSWER_THE_QUESTION and unfinished is not None:
             name, known = unfinished.name, unfinished.known
         if name == ADD_REMINDER:
-            return completed_add({**known, **_text_said(said), **_when_said(said)}, now)
+            return completed_add(
+                {**known, **_text_said(said), **_icon_said(said), **_when_said(said, half_was_said)}, now)
         if name == REMOVE_REMINDER:
             return completed_remove({**known, **_which_said(said), **_only_today_said(said)})
         if name == CHANGE_REMINDER:
-            changes = {**known.get("changes", {}), **_changes_said(said)}
+            changes = {**known.get("changes", {}), **_changes_said(said, half_was_said)}
             return completed_change({**known, **_which_said(said), "changes": changes})
         raise BrainFailed(NOT_UNDERSTOOD)   # a function that does not exist
 
@@ -346,8 +412,18 @@ def _which_said(said: dict[str, Any]) -> dict[str, Any]:
     return {**_text_said(said), **({"position": position} if is_a_place else {})}
 
 
-def _changes_said(said: dict[str, Any]) -> dict[str, Any]:
-    changes = {**_text_said({"text": said.get("new_text")}), **_when_said(said)}
+def _icon_said(said: dict[str, Any]) -> dict[str, str]:
+    icon = said.get("icon")
+    return {"icon": icon} if isinstance(icon, str) and icon else {}
+
+
+def _changes_said(said: dict[str, Any], half_was_said: bool) -> dict[str, Any]:
+    new_text = _text_said({"text": said.get("new_text")})
+    changes = {**new_text, **_when_said(said, half_was_said)}
+    if new_text:
+        # A picture goes with the words: it changes only when they do. Moving a reminder to
+        # another hour leaves the picture that the user may have chosen by hand.
+        changes.update(_icon_said(said))
     return {**changes, "only_today": True} if said.get("only_today") is True else changes
 
 
@@ -355,14 +431,19 @@ def _only_today_said(said: dict[str, Any]) -> dict[str, bool]:
     return {"only_today": said["only_today"]} if isinstance(said.get("only_today"), bool) else {}
 
 
-def _when_said(said: dict[str, Any]) -> dict[str, Any]:
-    """As completed_add and completed_change want it (assistant_brain.py)."""
+def _when_said(said: dict[str, Any], half_was_said: bool) -> dict[str, Any]:
+    """As completed_add and completed_change want it (assistant_brain.py).
+    half_was_said: whether the sentence itself says morning or evening (SAYS_WHICH_HALF)."""
     when: dict[str, Any] = {}
     clock = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", str(said.get("time", "")).strip())
     if clock:
         when["hour"], when["minute"] = int(clock[1]), int(clock[2])
-        if said.get("am_or_pm_is_known") is True:
+        if said.get("am_or_pm_is_known") is True and half_was_said:
             when["half"] = "am" if when["hour"] < 12 else "pm"
+        elif said.get("am_or_pm_is_known") is True:
+            # Not the sentence itself: what people say stays out of the log.
+            log.warning("Gemini said that morning or evening was clear, and the sentence has no word for it. "
+                        "Taken as the next %02d:%02d.", when["hour"], when["minute"])
     if said.get("repeat") == "daily":
         when["repeat"] = {"kind": "daily"}
     elif said.get("repeat") == "weekly":

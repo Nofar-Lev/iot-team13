@@ -93,8 +93,9 @@ def main():
     config = ServerConfig()
     if not config.gemini_api_key:
         sys.exit("There is no key. Set GEMINI_API_KEY first (README.md says how), in a new terminal.")
-    longest_text = ReminderCatalog.load(config.reminder_catalog_path).longest_text
-    brain = GeminiBrain(config.gemini_api_key, config.gemini_model, longest_text)
+    catalog = ReminderCatalog.load(config.reminder_catalog_path)
+    brain = GeminiBrain(config.gemini_api_key, config.gemini_model, catalog.longest_text,
+                        icons=catalog.icon_ids, usual_icon=catalog.raw["usual_icon"])
     sentences = [(sentence, None) for sentence in sys.argv[1:]] or SENTENCES
 
     now = device_clock(real_clock, config.device_time_zone)() if sys.argv[1:] else NOW
@@ -111,7 +112,7 @@ def main():
         except BrainFailed as failure:
             sys.exit(f"   {sentence}\n     {failure}")
         seconds = time.monotonic() - started
-        is_right = meant is not None and is_what_we_meant(understood, meant, longest_text)
+        is_right = meant is not None and is_what_we_meant(understood, meant, catalog.longest_text)
         right += is_right
         mark = "  " if meant is None else "OK" if is_right else "??"
         print(f"{mark} {sentence}\n     {understood}   ({seconds:.1f} s)")

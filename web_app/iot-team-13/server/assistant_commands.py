@@ -95,7 +95,9 @@ class _AddReminder:
         self._live_updates = live_updates
 
     def prepare(self, details: dict[str, Any], now: datetime) -> Union[Ready, Unfinished, Refused]:
-        reminder = {"icon": self._catalog.raw["usual_icon"], **details}
+        # The picture is only graphics: it is not asked about and not confirmed. One that the
+        # brain chose and the catalog does not have becomes the usual one.
+        reminder = {**details, "icon": _icon_or_the_usual(details.get("icon"), self._catalog)}
         problems = problems_of_new_reminder(reminder, self._catalog, now)
         if problems:
             return self._ask_again(reminder, problems)
@@ -120,7 +122,9 @@ class _AddReminder:
             known = {"time": reminder["time"], "repeat": reminder["repeat"]}
             return Unfinished(ADD_REMINDER, known, "text", f"{problems['text']} What should it say?")
         if set(problems) == {"time"}:
-            return Unfinished(ADD_REMINDER, {"text": reminder["text"]}, "time", f"{problems['time']} At what time?")
+            # The picture stays with the words. (New words get a new picture: see above.)
+            known = {"text": reminder["text"], "icon": reminder["icon"]}
+            return Unfinished(ADD_REMINDER, known, "time", f"{problems['time']} At what time?")
         return Refused(" ".join(problems.values()))
 
 
@@ -244,6 +248,10 @@ class _ChangeReminder:
 
         reminder = {**as_it_was, **changed_time_and_repeat(changes, as_it_was, now.date())}
         reminder["text"] = changes.get("text", text)
+        if "text" in changes and changes.get("icon") in self._catalog.icon_ids:
+            # New words, and a picture that was chosen for them. With the same words, the
+            # picture is not touched: the user may have chosen it by hand.
+            reminder["icon"] = changes["icon"]
         problems = problems_of_changed_reminder(reminder, self._catalog, now, as_it_was)
         if problems:
             return self._ask_again(known, problems)
@@ -389,6 +397,11 @@ def _matching(said: str, reminders: Iterable[Reminder], description: Callable[[R
     matching = [reminder for reminder in reminders if words <= _words_of(description(reminder))]
     exact = [reminder for reminder in matching if words == _words_of(description(reminder))]
     return exact or matching
+
+
+def _icon_or_the_usual(icon: Any, catalog: ReminderCatalog) -> str:
+    """The picture that was chosen for a reminder, if the catalog has it. Otherwise the usual one."""
+    return icon if icon in catalog.icon_ids else catalog.raw["usual_icon"]
 
 
 def _when_in_words(reminder: dict[str, Any], catalog: ReminderCatalog, today: date) -> str:

@@ -105,12 +105,69 @@ def test_a_date_further_away_is_said_in_full(with_reminders):
      "water the plants", "Add reminder: Water the plants, every day at 21:00?"),
     ("remind me to stretch today at 8 am", "already passed",
      "at nine", "Add reminder: Stretch, once, today at 21:00?"),
+    ("remind me to לקחת כדורים every day at nine", "English letters",
+     "take my pills", "Add reminder: Take my pills, every day at 21:00?"),
 ])
 def test_what_the_form_refuses_is_asked_for_again_and_the_rest_is_kept(with_reminders, sentence, reason, answer, summary):
     app = with_reminders()
     question = app.say(sentence)
     assert isinstance(question, Unfinished) and reason in question.question
     assert app.say(answer, question).summary == summary
+
+
+# ---- A reminder's picture ---------------------------------------------------------------------------
+
+def icons(app):
+    return {reminder["text"]: reminder["icon"] for reminder in app.store.all()}
+
+
+def add_command(**details):
+    return Command("add_reminder", {"text": "Take my pills", "time": "21:00",
+                                    "repeat": {"kind": "once", "date": "2026-12-02"}, **details})
+
+
+@pytest.mark.parametrize("chosen, kept", [
+    ({"icon": "pill"}, "pill"),          # the one that was chosen
+    ({}, "bell"),                        # none was chosen: the usual one
+    ({"icon": "rocket"}, "bell"),        # one that the catalog does not have
+    ({"icon": ""}, "bell"),
+    ({"icon": 7}, "bell"),
+])
+def test_a_new_reminder_gets_the_picture_that_was_chosen_or_the_usual_one(with_reminders, chosen, kept):
+    app = with_reminders()
+    ready = app.commands.prepare(add_command(**chosen))
+    assert ready.summary == "Add reminder: Take my pills, once, today at 21:00?"    # the picture is not asked about
+    app.commands.carry_out(ready.command)
+    assert icons(app) == {"Take my pills": kept}
+
+
+def test_the_picture_is_kept_when_the_time_has_to_be_said_again(with_reminders):
+    app = with_reminders()
+    question = app.commands.prepare(add_command(time="08:00", icon="pill"))    # it is 12:15: passed
+    assert "already passed" in question.question
+    assert question.known == {"text": "Take my pills", "icon": "pill"}
+
+
+def test_new_words_bring_their_picture_and_no_one_is_asked(with_reminders):
+    app = with_reminders(evening_pills())
+    was = icons(app)["Evening pills"]
+    ready = app.commands.prepare(Command("change_reminder", {"text": "pills", "changes": {"text": "Call mom", "icon": "phone"}}))
+    assert "phone" not in ready.summary.lower() or "Call mom" in ready.summary
+    app.commands.carry_out(ready.command)
+    assert icons(app) == {"Call mom": "phone"} and was != "phone"
+
+
+@pytest.mark.parametrize("changes", [
+    {"hour": 10, "minute": 0, "icon": "phone"},        # the same words: the picture is not touched
+    {"text": "Night pills", "icon": "rocket"},         # new words, and a picture the catalog does not have
+    {"text": "Night pills"},                           # new words, and no picture chosen
+])
+def test_otherwise_a_change_leaves_the_picture_as_it_was(with_reminders, changes):
+    app = with_reminders(evening_pills())
+    was = icons(app)["Evening pills"]
+    ready = app.commands.prepare(Command("change_reminder", {"text": "pills", "changes": changes}))
+    app.commands.carry_out(ready.command)
+    assert list(icons(app).values()) == [was]
 
 
 def test_a_time_that_passes_before_the_yes_is_not_saved(with_reminders):

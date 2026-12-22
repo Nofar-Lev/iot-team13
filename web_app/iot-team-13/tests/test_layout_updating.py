@@ -138,3 +138,44 @@ def test_an_editor_that_still_sends_the_old_setting_is_told(config, saved_the_ol
     steps = save_as_an_editor(create_app(config), saved_the_old_way)
     status, answer = steps["draft"]
     assert status == 400 and "time_mode" in json.dumps(answer)    # a page with a mistake hears of it
+
+
+# ---- A text that the device cannot show ---------------------------------------------------------------
+#
+# A city could be typed in Hebrew before the rules refused it. Such a layout must not be lost.
+
+def with_the_weather_of(layout, city):
+    layout = copy.deepcopy(layout)
+    layout["screens"][0]["widgets"] = [
+        {"type": "weather", "size": "2x1", "col": 0, "row": 0, "settings": {"city": city, "units": "celsius"}}]
+    return layout
+
+
+def city_of(layout):
+    return layout["screens"][0]["widgets"][0]["settings"]["city"]
+
+
+@pytest.mark.parametrize("as_saved, as_read", [
+    ("חיפה", "Haifa"),                  # nothing is left of it: the catalog's city
+    ("Haifa חיפה", "Haifa"),            # what can be shown stays
+    ("Tel Aviv 🌞", "Tel Aviv"),
+    ("Mom\u2019s town", "Mom's town"),   # a curly apostrophe becomes the plain one
+    ("Tel Aviv", "Tel Aviv"),           # and a good city is not touched
+])
+def test_a_city_that_cannot_be_shown_is_put_right_and_the_layout_is_kept(one_clock_layout, catalog, as_saved, as_read):
+    saved = with_the_weather_of(one_clock_layout, as_saved)
+    updated = brought_up_to_the_catalog(saved, catalog)
+    assert city_of(updated) == as_read
+    assert validate_layout(updated, catalog) == []
+    assert city_of(saved) == as_saved    # the one that was handed in is not changed
+
+
+def test_a_layout_saved_with_a_hebrew_city_is_still_the_users_layout_after_a_restart(config, one_clock_layout):
+    config.saved_layout_path.parent.mkdir(parents=True, exist_ok=True)
+    saved = {"layout": with_the_weather_of(one_clock_layout, "חיפה"), "revision": 3, "saved_at": "2026-12-01T10:00:00Z"}
+    config.saved_layout_path.write_text(json.dumps(saved), encoding="utf-8")
+
+    answer = create_app(config).test_client().get("/api/layout").get_json()
+    assert answer["revision"] == 3                    # not the layout the server starts with
+    assert city_of(answer["layout"]) == "Haifa"
+

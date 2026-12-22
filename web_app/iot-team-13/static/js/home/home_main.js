@@ -57,6 +57,7 @@ async function startHomePage() {
   const assistantCard = setUpAssistantCard({
     elements: {
       input: document.getElementById("assistant-input"),
+      problem: document.getElementById("assistant-problem"),
       sendButton: document.getElementById("assistant-send-button"),
       microphoneButton: document.getElementById("microphone-button"),
       conversation: document.getElementById("assistant-conversation"),

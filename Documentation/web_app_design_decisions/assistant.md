@@ -49,6 +49,12 @@ Typing in the box works the same way as speaking.
   starts a new one, to say it again differently. "Yes", "no" and "cancel" may be typed, alone.
 - **A clarifying question can be answered by voice,** and stays in sight meanwhile. If nothing is
   heard, it waits again.
+- **The page follows the conversation, for whoever is taking part in it.** The conversation
+  opens under the box and grows with every step, and on a phone that is below the edge of the
+  screen: the question and its buttons would be hidden until the person scrolled, again after
+  every step. So the page scrolls by itself, by the least that shows all of it, and stays with
+  it when something above changes size, as the list does after a Yes. Only on the page where
+  the person typed, spoke or pressed a button: a page that is only looking on is never moved.
 - **Two seconds with no new words mean that the person has finished.** The browser would decide
   so at the first short pause, and cut off "do sport every day... at 5 am" before the time.
   Pressing the microphone again finishes sooner. What was heard is then sent without pressing
@@ -82,6 +88,20 @@ Typing in the box works the same way as speaking.
   happens in the browser only. The admin can still add reminders by voice.
 - **Only commands that change data are confirmed.** The AI can misunderstand, and a wrong
   reminder is worse than a second's delay. A question changes nothing, so it is not confirmed.
+- **English only.** The device's font has English letters, digits and signs, and the device
+  shows the conversation: what was said, and the answer. So the box erases any other character
+  as it is typed, with "English letters, numbers and signs only." under it, like the
+  reminders form. A sentence that was spoken cannot be erased that way. If it asks for a
+  reminder, the time is kept, the text is refused by the reminders' own rule, and the
+  assistant asks for it again. If it is a question, the answer is "English only." and not
+  the AI's. In both cases "You said: ..." is left out: a sentence that was refused, and that
+  the device would show as squares, is not worth showing.
+- **The AI's own answer is in English letters too.** Its instructions say so. A question in
+  English can still talk it into another letter ("show me the first letter of the Hebrew
+  alphabet"), and it likes curly apostrophes, which the device cannot draw either. So before
+  an answer is shown, what the device cannot show is taken out of it, and the curly signs
+  are made plain. A sentence with a gap in it is good enough for a case that should not
+  happen. Our code judges this, not the AI: one rule in one place, the same every time.
 - **The same rules as the reminders form.** A reminder made by voice is checked by the same
   rules on the server (text up to 25 characters, no time that has passed, and so on). If one is
   broken, the page says why and asks again. The server is the judge, whatever the reminder
@@ -89,8 +109,38 @@ Typing in the box works the same way as speaking.
 - **Once, unless the user says it repeats.** "Every day" or "every Sunday" must be in the
   sentence. A reminder that rings once too few is noticed at once; one that repeats by mistake
   keeps ringing.
+- **The AI chooses the reminder's picture.** A reminder has one of eight icons, and the AI is
+  offered exactly those, taken from the reminders' catalog: "take my pills" gets the pill,
+  "drink water" the water. It is a choice from a closed list by meaning, which is what such a
+  model is good at, and it shows that the sentence was understood and not only written down.
+- **The picture is not asked about.** The Yes is there because a misunderstanding can cost
+  something: a wrong time, or a reminder removed. A picture is only graphics, and the pencil
+  in the list changes it in two taps. So the question stays words only, and the picture
+  comes with the reminder.
+- **A picture that is not one of ours becomes the bell,** the usual one. Models now and then
+  name a thing that is not on the list.
+- **New words get a new picture, and a new time does not.** Renaming "pills" to "call mom"
+  changes the picture with the words. Moving a reminder by an hour leaves the picture alone:
+  the user may have chosen it by hand.
 - **"At nine" is the next nine o'clock,** morning or evening, whichever comes first. The
   confirmation shows the day and the time, so a wrong guess is seen before it is saved.
+- **The AI only says whether the user was explicit about morning or evening.** Its
+  instructions say that a time up to twelve with nothing to show which is meant, such as "at
+  eight" or "at 8:30", does not say it, and that a time such as 17:00 can only be the
+  afternoon. That is all it has to judge; which eight o'clock it is then is decided by our
+  rule above.
+- **What makes the half of the day clear is "a time after twelve", not "a 24-hour time".** The
+  first wording of the instructions listed "a 24-hour time" among the things that make it
+  clear. A spoken "at eight" is written down as "at 8:00", which looks like one. That is the
+  likeliest reason for what was seen: the AI answered that the half was clear, 8:00 was taken
+  as the morning, and at half past five in the afternoon the user was told that the time had
+  passed.
+- **Under that instruction there is a net.** The AI's word that the half of the day was clear
+  counts only when the sentence has something that shows it: am or pm, morning, afternoon,
+  evening, night, tonight, noon, a time after twelve or written with a leading zero (20:00,
+  08:00), or "in ten minutes". The server's log says each time the net was needed, so it can
+  be seen whether the instruction alone is enough. A sentence in another language is left to
+  the AI, because its words for it are not in our list.
 - **Which reminder?** To change or remove a reminder, the assistant finds it by its text. If
   two match, or none, it asks or says so instead of guessing.
 - **A reminder can also be named by its place:** "the second reminder", "the last one". It counts

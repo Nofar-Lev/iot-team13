@@ -89,7 +89,9 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     time_at_the_device = device_clock(clock, config.device_time_zone)
     assistant_commands = AssistantCommands(
         reminders, reminder_catalog, day_closing, item_reports, live_updates, time_at_the_device)
-    brain = brain or GeminiBrain(config.gemini_api_key, config.gemini_model, reminder_catalog.longest_text)
+    brain = brain or GeminiBrain(
+        config.gemini_api_key, config.gemini_model, reminder_catalog.longest_text,
+        icons=reminder_catalog.icon_ids, usual_icon=reminder_catalog.raw["usual_icon"])
 
     # Everything the app serves is under one path (config.app_path). The parts below know
     # their addresses inside the app ("/editor", "/api/layout"); the path is put in front of

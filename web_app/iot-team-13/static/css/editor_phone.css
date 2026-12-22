@@ -656,6 +656,13 @@
   outline-color: var(--danger-soft);
 }
 
+/* What a text box has to say, under it: "English letters, numbers and signs only." */
+.field__problem {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
 /* A choice shown as a row of buttons, one of them chosen. */
 .choice-row {
   display: flex;
