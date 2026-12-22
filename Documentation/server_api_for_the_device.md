@@ -96,11 +96,45 @@ server, which for this project is accepted for now.
 - **Other texts may hold any characters,** Hebrew included. In the JSON they can look like
   `ש`; a JSON library turns them back into letters.
 
+### The values of the widgets
+
+A weather widget shows something that changes by itself in the world. **The device never asks
+a weather service.** The server knows from the layout which cities the device needs, fetches
+their weather when it sees fit, and gives the last values it has with the answer to every
+heartbeat, in `widget_values`.
+
+**What the device does:** when an answer arrives, it takes the values and shows them. If a
+heartbeat fails, or an answer should ever come without `widget_values`, it keeps showing the
+ones it has.
+
+**How a widget finds its values:** by what it is set to. A weather widget whose `city` is
+`Haifa` takes the entry of `weather` whose `city` is `Haifa`. Each city is there once, also
+when two widgets ask for it. A widget with no entry, or with a value that is `null`, shows
+`--`.
+
+| Field | What it means |
+|---|---|
+| `widget_values.weather` | One entry for each city of the layout's weather widgets |
+| `city` | The city, written exactly as in the widget's setting |
+| `found` | `true`: these are its values. `false`: the weather service knows no city of this name. `null`: not known yet |
+| `as_of` | When the server fetched the value, in the device's time. `null` if there is none |
+| `temperature_celsius` | The temperature now, **always in Celsius**. A widget set to `fahrenheit` shows `C × 9 / 5 + 32` |
+| `high_celsius`, `low_celsius` | Today's highest and lowest, in Celsius. The `2x2` size shows them |
+| `condition` | Which picture of the sky to draw: `sunny`, `partly_cloudy`, `cloudy` or `rainy`. Snow and storms come as `rainy`, and fog as `cloudy`, for now |
+| `condition_label` | The sky in words, for the `2x2` size: "Partly cloudy", "Light rain", "Fog", "Snow" |
+
+**A value that is `null`** means "not known": the server has only just started, or the
+weather service does not answer and what the server had is too old to be true (three hours).
+The widget shows `--`, and the next heartbeat may bring the value.
+
+The other widgets of this kind, the exchange rate and the stock, still get nothing from the
+server.
+
 ### How big the answers are
 
 | Answer | Size |
 |---|---|
-| Heartbeat | under 300 bytes |
+| Heartbeat | about 400 bytes, and about 200 more for each city of the layout's weather widgets |
 | Layout | usually 1 to 2 KB; about 10 KB if all five screens are full |
 | Reminders | about 100 bytes, and up to 200 bytes for each reminder |
 | A background picture | 8 to 11 KB |
@@ -184,6 +218,15 @@ knew.
   },
   "layout": { "revision": 1 },
   "reminders": { "complete_up_to": "2026-12-03T13:40:02.000000Z" },
+  "widget_values": {
+    "weather": [
+      {
+        "city": "Haifa", "found": true, "as_of": "2026-12-03T17:43:58",
+        "temperature_celsius": 23.0, "high_celsius": 26.0, "low_celsius": 17.0,
+        "condition": "partly_cloudy", "condition_label": "Partly cloudy"
+      }
+    ]
+  },
   "ask_again_in_seconds": 2
 }
 ```
@@ -198,6 +241,7 @@ knew.
 | `now.server_time` | The server's own time | Nothing |
 | `layout.revision` | A number that grows by one whenever a layout is saved in the web app | If it is not the revision of the layout the device has: fetches the layout (section 4) |
 | `reminders.complete_up_to` | The time of the last change to any reminder. Before any reminder was ever added it is an empty text, `""` | If it is not the one that came with the list the device has: fetches the reminders (section 6) |
+| `widget_values` | What the widgets show that comes from the world. For now: the weather. With every answer, always | Shows it in the weather widgets (below) |
 | `ask_again_in_seconds` | How long to wait before the next heartbeat | Waits that long. The number may have a fraction |
 
 **Compare for "the same", not for "bigger".** The device asks "is this the one I have?",
@@ -252,6 +296,10 @@ has.
         {
           "type": "reminders", "size": "4x2", "col": 0, "row": 2,
           "settings": {}
+        },
+        {
+          "type": "weather", "size": "2x1", "col": 4, "row": 2,
+          "settings": { "city": "Haifa", "units": "celsius" }
         }
       ]
     }
