@@ -129,6 +129,35 @@ def test_it_is_known_whether_the_last_try_failed(it):
     assert not it.keeper.could_not_fetch("Haifa")
 
 
+def test_a_person_can_ask_for_another_try_without_waiting_out_the_minute(it):
+    del it.values["Haifa"]                                 # the service is down
+    it.latest(), it.let_the_fetches_run()
+    it.latest(), it.let_the_fetches_run()
+    assert it.fetched == ["Haifa"]                         # left alone for a minute, as always
+
+    it.values["Haifa"] = 20                                # it is back, and somebody presses "Try again"
+    it.keeper.try_again_now("Haifa")
+    assert not it.keeper.could_not_fetch("Haifa")          # it is on its way again
+    it.latest(), it.let_the_fetches_run()
+    assert it.fetched == ["Haifa", "Haifa"] and it.latest() == 20
+
+
+def test_another_try_that_fails_too_is_a_failure_again(it):
+    del it.values["Haifa"]
+    it.latest(), it.let_the_fetches_run()
+    it.keeper.try_again_now("Haifa")
+    it.latest(), it.let_the_fetches_run()
+    assert it.keeper.could_not_fetch("Haifa") and it.fetched == ["Haifa", "Haifa"]
+
+
+def test_asking_for_another_try_of_what_works_fetches_nothing(it):
+    it.latest(), it.let_the_fetches_run()
+    for _ in range(5):
+        it.keeper.try_again_now("Haifa")
+        it.latest(), it.let_the_fetches_run()
+    assert it.fetched == ["Haifa"]                         # a press of a button is no reason to pester the service
+
+
 def test_each_thing_is_kept_by_itself(it):
     it.values["Tel Aviv"] = 22
     it.latest("Haifa"), it.latest("Tel Aviv"), it.let_the_fetches_run()

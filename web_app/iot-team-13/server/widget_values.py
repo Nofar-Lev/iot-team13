@@ -70,6 +70,13 @@ class WidgetValues:
         """The values for every widget of the layout, each thing once. Answers at once."""
         return self.of(_cities_of(layout), _pairs_of(layout))
 
+    def try_again(self, cities: list[str]) -> None:
+        """A person asked to have these cities checked again now. It changes something only
+        for a city whose last check failed because the weather service did not answer."""
+        if self._weather:
+            for city in cities:
+                self._weather.try_again_now(city)
+
     def of(self, cities: list[str], pairs: list[tuple[str, str]]) -> dict[str, list[dict[str, Any]]]:
         """The values for these cities and pairs of currencies. Answers at once."""
         return {

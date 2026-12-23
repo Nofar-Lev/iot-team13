@@ -101,7 +101,7 @@ export function setUpWidgetSettingsForm(panelElement, state, { widgetValues } = 
    *     box: the box turns red and says why, the widget keeps its last good city, and the box
    *     goes back to it when it is left.
    */
-  function textControl(setting, widget, problem) {
+  function textControl(setting, widget, problem, tryAgainButton) {
     const input = el("input", "field__input");
     input.type = "text";
     input.maxLength = setting.max_length;
@@ -130,6 +130,8 @@ export function setUpWidgetSettingsForm(panelElement, state, { widgetValues } = 
       problem.hidden = !sentence;
       // "Checking..." is no problem: it is said in a calm colour, over a line that moves.
       problem.classList.toggle("field__problem--checking", !aboutWhatWasTyped && state === "checking");
+      // The weather service did not answer: it may answer now.
+      tryAgainButton.hidden = aboutWhatWasTyped !== null || state !== "could_not_check";
       if (isACity) input.classList.toggle("field__input--invalid", input.value.trim() === "" || (state !== null && state !== "checking" && state !== "found"));
     }
 
@@ -173,10 +175,19 @@ export function setUpWidgetSettingsForm(panelElement, state, { widgetValues } = 
       }
       lookAtTheCheck();
     });
-    input.addEventListener("blur", () => {
+    // Pressing "Try again" must not count as leaving the box, or the city would be given up
+    // before it is tried: the press does not take the cursor out of the box.
+    tryAgainButton.addEventListener("pointerdown", (event) => event.preventDefault());
+    tryAgainButton.addEventListener("mousedown", (event) => event.preventDefault());
+    tryAgainButton.addEventListener("click", () => {
+      widgetValues.tryAgain();
+      lookAtTheCheck();
+    });
+
+    input.addEventListener("blur", (event) => {
       // A city that is still being checked stays in the box: its answer is on the way, and
       // Save waits for it. Anything else that was not accepted is given up.
-      if (stateOfTheCity() === "checking") return;
+      if (stateOfTheCity() === "checking" || event.relatedTarget === tryAgainButton) return;
       stopWaiting();
       input.value = widget.settings[setting.key];
       input.classList.remove("field__input--invalid");
@@ -218,11 +229,11 @@ export function setUpWidgetSettingsForm(panelElement, state, { widgetValues } = 
     return input;
   }
 
-  /** problem: the row's line for a problem. Only a text box uses it. */
-  function controlFor(setting, widget, problem) {
+  /** problem, tryAgainButton: the row's line for a problem, and its button. Only a text box uses them. */
+  function controlFor(setting, widget, problem, tryAgainButton) {
     if (setting.kind === "choice") return choiceControl(setting, widget);
     if (setting.kind === "toggle") return toggleControl(setting, widget);
-    if (setting.kind === "text") return textControl(setting, widget, problem);
+    if (setting.kind === "text") return textControl(setting, widget, problem, tryAgainButton);
     return numberControl(setting, widget);
   }
 
@@ -279,9 +290,12 @@ export function setUpWidgetSettingsForm(panelElement, state, { widgetValues } = 
       row.dataset.settingKey = setting.key;
       const problem = el("p", "field__problem");
       problem.hidden = true;
-      const control = controlFor(setting, widget, problem);
+      const tryAgainButton = el("button", "field__try-again", "Try again");
+      tryAgainButton.type = "button";
+      tryAgainButton.hidden = true;
+      const control = controlFor(setting, widget, problem, tryAgainButton);
       row.append(labelFor(setting, control), control);
-      if (setting.kind === "text") row.append(problem);
+      if (setting.kind === "text") row.append(problem, tryAgainButton);
       panelElement.append(row);
       shownRows.push({ setting, row });
     }

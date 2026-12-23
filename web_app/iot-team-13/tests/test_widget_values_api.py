@@ -5,7 +5,7 @@ from reminder_helpers import ClockTheTestSets
 from server.app import create_app
 from server.widget_values import WidgetValues
 from stand_in_values import (
-    CITY_THAT_CANNOT_BE_CHECKED, NO_SUCH_CITY, THE_WEATHER, TheSameWeatherEverywhere, stand_in_widget_values,
+    CITY_THAT_CANNOT_BE_CHECKED, CITY_THAT_COMES_BACK, NO_SUCH_CITY, THE_WEATHER, TheSameWeatherEverywhere, stand_in_widget_values,
 )
 
 NOT_KNOWN_WEATHER = {"temperature_celsius": None, "high_celsius": None, "low_celsius": None,
@@ -73,6 +73,19 @@ def test_a_city_that_could_not_be_checked_is_told_apart_from_one_that_is_not_fou
     assert [entry["found"] for entry in answer["weather"]] == [None, False]
     # The service is tried again after a minute: the page looks in more often than usual.
     assert answer["ask_again_in_seconds"] == 15
+
+
+def test_try_again_has_the_weather_service_asked_now_and_not_after_a_minute(client):
+    address = f"/api/widget-values?city={CITY_THAT_COMES_BACK}"
+    assert client.get(address).get_json()["weather"][0]["state"] == "could_not_check"
+    assert client.get(address).get_json()["weather"][0]["state"] == "could_not_check"      # asking alone changes nothing
+    assert client.get(address + "&try_again=1").get_json()["weather"][0]["state"] == "found"
+
+
+def test_try_again_while_the_service_is_still_down_says_so_again(client):
+    address = f"/api/widget-values?city={CITY_THAT_CANNOT_BE_CHECKED}&try_again=1"
+    assert client.get(address).get_json()["weather"][0]["state"] == "could_not_check"
+    assert client.get(address).get_json()["weather"][0]["state"] == "could_not_check"
 
 
 def test_a_server_with_no_source_says_that_it_could_not_check(config):

@@ -52,6 +52,8 @@ const nameOf = (from, to) => `${from}-${to}`;
  *                     server could not be reached
  *   check(city)       have this city checked too, though no widget has it yet
  *   stopChecking()    the city that was being checked is no longer of interest
+ *   tryAgain()        "Try again" was pressed under a city that could not be checked: ask
+ *                     now, and have the server ask the weather service now
  *   stateOf(city)     "found", "not_found", "checking" or "could_not_check" (the server's
  *                     widget_values.py). "could_not_check" also when our own server could
  *                     not be reached; "checking" while no answer has come yet
@@ -60,6 +62,7 @@ export function createWidgetValuesFeed() {
   let needed = { cities: [], pairs: [] };      // what the layout needs
   let cityToCheck = null;                      // and one city more, that an editor asked about
   let couldNotReachTheServer = false;
+  let isToTryAgain = false;                    // "Try again" was pressed: the next question says so
   let weather = new Map();     // by the city's name
   let rates = new Map();       // by "USD-ILS"
   let nextAsk = null;
@@ -75,7 +78,9 @@ export function createWidgetValuesFeed() {
     const cities = cityToCheck === null || needed.cities.includes(cityToCheck) ? needed.cities : [...needed.cities, cityToCheck];
     if (cities.length === 0 && needed.pairs.length === 0) return;
     try {
-      const answer = await fetchWidgetValues(cities, needed.pairs);
+      const tryAgain = isToTryAgain;
+      isToTryAgain = false;
+      const answer = await fetchWidgetValues(cities, needed.pairs, { tryAgain });
       weather = new Map(answer.weather.map((entry) => [entry.city, entry]));
       rates = new Map(answer.exchange_rates.map((entry) => [nameOf(entry.from, entry.to), entry]));
       couldNotReachTheServer = false;
@@ -117,6 +122,15 @@ export function createWidgetValuesFeed() {
     },
     stopChecking() {
       cityToCheck = null;
+    },
+    tryAgain() {
+      isToTryAgain = true;
+      // Until the answer comes, the city is being checked again, and is said to be.
+      if (cityToCheck !== null) weather.delete(cityToCheck);
+      couldNotReachTheServer = false;
+      for (const listener of listeners) listener();
+      clearTimeout(nextAsk);
+      refresh();
     },
     stateOf(city) {
       const entry = weather.get(city);

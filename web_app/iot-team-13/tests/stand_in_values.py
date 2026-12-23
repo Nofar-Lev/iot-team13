@@ -13,6 +13,8 @@ THE_WEATHER = {"temperature_celsius": 23.0, "high_celsius": 26.0, "low_celsius":
 NO_SUCH_CITY = "Nowhereville"
 # For this city the weather service does not answer at all.
 CITY_THAT_CANNOT_BE_CHECKED = "Unreachable"
+# For this one it does not answer the first time, and does after that.
+CITY_THAT_COMES_BACK = "Comeback"
 # And for this one it takes its time, so that a page can be seen waiting.
 SLOW_CITY = "Slowville"
 SLOW_CITY_TAKES_SECONDS = 1.5
@@ -28,6 +30,8 @@ class TheSameWeatherEverywhere:
         self.asked.append(city)
         if self.is_down or city == CITY_THAT_CANNOT_BE_CHECKED:
             raise OutsideServiceFailed("the stand-in weather service is down")
+        if city == CITY_THAT_COMES_BACK and self.asked.count(city) == 1:
+            raise OutsideServiceFailed("the stand-in weather service is down, this once")
         if city == SLOW_CITY:
             time.sleep(SLOW_CITY_TAKES_SECONDS)
         return None if city == NO_SUCH_CITY else dict(THE_WEATHER)

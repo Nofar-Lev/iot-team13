@@ -21,10 +21,13 @@ export const fetchCatalog = () => readJson("api/catalog");
  * The weather in these cities and these exchange rates, as the server has them now.
  * cities: ["Haifa"]. pairs: [["USD", "ILS"]]. See the server's widget_values_api.py.
  */
-export function fetchWidgetValues(cities, pairs) {
+export function fetchWidgetValues(cities, pairs, { tryAgain = false } = {}) {
   const asked = new URLSearchParams();
   for (const city of cities) asked.append("city", city);
   for (const [from, to] of pairs) asked.append("rate", `${from}-${to}`);
+  // "Try again" was pressed: the server asks the weather service now, and does not wait out
+  // the minute after a failure.
+  if (tryAgain) asked.append("try_again", "1");
   return readJson(`api/widget-values?${asked}`);
 }
 

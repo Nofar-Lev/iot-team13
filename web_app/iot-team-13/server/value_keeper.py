@@ -15,6 +15,8 @@ try waits a while, so that a service that is down is not asked again every two s
     could_not_fetch(key)   whether the last try for this key failed. With no value to hand
                            out, that is the difference between "it is being fetched" and
                            "the service does not answer".
+    try_again_now(key)     a person asked for another try: the wait after a failure is over
+                           for this key, and the next latest(key) fetches.
 """
 from __future__ import annotations
 
@@ -86,6 +88,14 @@ class ValueKeeper:
         """Whether the last try for this key failed, and none has worked since."""
         with self._lock:
             return key in self._failed
+
+    def try_again_now(self, key: Hashable) -> None:
+        """Somebody pressed "Try again": do not wait out the time after a failure. Only for a
+        key whose last try failed: one that works is fetched when it is due, and not sooner."""
+        with self._lock:
+            if key in self._failed:
+                self._last_try.pop(key, None)
+                self._failed.discard(key)      # it is on its way again, until it fails again
 
     def _fetch_and_keep(self, key: Hashable) -> None:
         try:

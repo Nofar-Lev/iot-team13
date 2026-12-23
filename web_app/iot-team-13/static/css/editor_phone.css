@@ -688,6 +688,24 @@
   to { left: 65%; }
 }
 
+/* "Try again", under a city that could not be checked. */
+.field__try-again {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.field__try-again:hover {
+  background: var(--accent-soft);
+}
+
 /* The Save button's place, while a Save waits for the server. */
 .is-waiting {
   position: relative;

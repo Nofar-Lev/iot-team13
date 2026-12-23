@@ -13,7 +13,9 @@ pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import expect  # noqa: E402
 
 from phone_editor_helpers import open_phone_editor, tap_cell  # noqa: E402
-from stand_in_values import CITY_THAT_CANNOT_BE_CHECKED, NO_SUCH_CITY, SLOW_CITY  # noqa: E402
+from stand_in_values import (  # noqa: E402
+    CITY_THAT_CANNOT_BE_CHECKED, CITY_THAT_COMES_BACK, NO_SUCH_CITY, SLOW_CITY,
+)
 
 pytestmark = pytest.mark.device_time("2026-12-02 12:15")
 
@@ -188,6 +190,69 @@ def test_while_a_city_is_being_checked_the_box_says_so_over_a_line_that_moves(op
 
     expect(editor.locator(SHOWN_CITY)).to_have_text(SLOW_CITY)             # found: now it is the widget's city
     expect(problem).to_be_hidden()
+
+
+# ---- "Try again", when the weather service did not answer -------------------------------------------------
+
+TRY_AGAIN = '[data-setting-key="city"] .field__try-again'
+
+
+def test_try_again_is_offered_only_when_the_city_could_not_be_checked(open_page):
+    editor = open_editor(open_page)
+    city = choose_the_weather(editor)
+    button = editor.locator(TRY_AGAIN)
+    expect(button).to_be_hidden()                                # Haifa is fine
+
+    city.fill(NO_SUCH_CITY)
+    expect(editor.locator(CITY_PROBLEM)).to_have_text("City not found")
+    expect(button).to_be_hidden()                                # trying again would find no more
+
+    city.fill(CITY_THAT_CANNOT_BE_CHECKED)
+    expect(editor.locator(CITY_PROBLEM)).to_contain_text("could not be checked")
+    expect(button).to_be_visible()
+    expect(button).to_have_text("Try again")
+
+
+def test_try_again_checks_the_city_once_more_and_takes_it_when_the_service_is_back(open_page):
+    editor = open_editor(open_page)
+    city = choose_the_weather(editor)
+    city.fill(CITY_THAT_COMES_BACK)                              # the stand-in fails once for this city
+    expect(editor.locator(CITY_PROBLEM)).to_contain_text("could not be checked")
+    expect(editor.locator(SHOWN_CITY)).to_have_text("Haifa")
+
+    editor.click(TRY_AGAIN)
+    expect(editor.locator(SHOWN_CITY)).to_have_text(CITY_THAT_COMES_BACK)       # found this time, and taken
+    expect(editor.locator(CITY_PROBLEM)).to_be_hidden()
+    expect(editor.locator(TRY_AGAIN)).to_be_hidden()
+    expect(city).to_have_value(CITY_THAT_COMES_BACK)
+    expect(city).to_be_focused()                                 # the press did not take the cursor out of the box
+
+
+def test_try_again_while_the_service_is_still_down_keeps_the_city_in_the_box_and_offers_it_again(open_page):
+    editor = open_editor(open_page)
+    city = choose_the_weather(editor)
+    city.fill(CITY_THAT_CANNOT_BE_CHECKED)
+    expect(editor.locator(TRY_AGAIN)).to_be_visible()
+
+    editor.click(TRY_AGAIN)
+    editor.wait_for_timeout(600)
+    expect(editor.locator(CITY_PROBLEM)).to_contain_text("could not be checked")
+    expect(editor.locator(TRY_AGAIN)).to_be_visible()
+    expect(city).to_have_value(CITY_THAT_CANNOT_BE_CHECKED)      # not given up: pressing the button is not leaving the box
+    expect(editor.locator(SHOWN_CITY)).to_have_text("Haifa")
+
+
+def test_the_phones_editor_offers_try_again_with_room_for_a_finger(open_page):
+    editor = open_phone_editor(open_page)
+    tap_cell(editor, *THE_WEATHER)
+    editor.locator("#setting-city").fill(CITY_THAT_COMES_BACK)
+    button = editor.locator(TRY_AGAIN)
+    expect(button).to_be_visible()
+    assert button.bounding_box()["height"] >= 44
+
+    button.tap()
+    expect(editor.locator(".preview .weather__city")).to_have_text(CITY_THAT_COMES_BACK)
+    expect(button).to_be_hidden()
 
 
 def test_a_correction_after_a_refusal_is_checked_again(open_page):

@@ -11,6 +11,11 @@ not have yet. The answer has the same two lists as the device gets with a heartb
 
 Like a heartbeat, it is answered at once with what the server has: a value that is not there
 yet is null now, and is there when the page asks again.
+
+    GET /api/widget-values?city=Lisbon&try_again=1
+
+"Try again", pressed under a city that could not be checked: the weather service is asked
+about it now, and not after the minute that the server otherwise waits after a failure.
 """
 from __future__ import annotations
 
@@ -51,6 +56,8 @@ def create_widget_values_api(widget_values: WidgetValues, catalog: WidgetCatalog
         if any(len(pair) != 2 or pair[0] not in currencies_from or pair[1] not in currencies_to for pair in pairs):
             return jsonify({"errors": ['A rate is asked for as "USD-ILS", with currencies that the widget offers.']}), 400
 
+        if request.args.get("try_again") == "1":
+            widget_values.try_again(cities)
         values = widget_values.of(cities, pairs)
         states = {entry["state"] for entry in values["weather"]}
         if CHECKING in states:
