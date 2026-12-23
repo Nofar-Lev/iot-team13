@@ -19,7 +19,7 @@ from .exchange_rate_source import Frankfurter
 from .item_reports_store import ItemReportsStore
 from .layout_api import create_layout_api
 from .layout_store import LayoutStore
-from .layout_updating import brought_up_to_the_catalog
+from .layout_updating import brought_up_to_the_catalog, without_widgets_of_a_kind_that_is_gone
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
 from .device_api import create_device_api
@@ -114,7 +114,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         create_catalog_api(catalog, config.demo_data_path),
         create_widget_values_api(widget_values, catalog),
         create_layout_api(store),
-        create_editing_api(editors),
+        create_editing_api(editors, as_taken_in=lambda layout: without_widgets_of_a_kind_that_is_gone(layout, catalog)),
         create_reminders_api(
             reminders, reminder_catalog, day_closing, device_sync, live_updates, item_reports,
             clock=device_clock(clock, config.device_time_zone),

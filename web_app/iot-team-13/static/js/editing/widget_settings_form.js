@@ -154,7 +154,6 @@ export function setUpWidgetSettingsForm(panelElement, state, { widgetValues } = 
     });
 
     input.addEventListener("input", () => {
-      if (setting.uppercase) input.value = input.value.toUpperCase();
       // While a phone's keyboard is in the middle of a word, the box has not been cleaned yet:
       // the widget is given only what the device can show of it.
       const text = onlyWhatCanBeShown(input.value).text;

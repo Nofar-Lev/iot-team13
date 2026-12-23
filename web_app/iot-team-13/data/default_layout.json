@@ -24,9 +24,7 @@
           "settings": { "format": "24h", "show_seconds": false } },
         { "type": "weather", "size": "2x2", "col": 0, "row": 2,
           "settings": { "city": "Haifa", "units": "celsius" } },
-        { "type": "stock", "size": "2x1", "col": 2, "row": 2,
-          "settings": { "symbol": "NVDA" } },
-        { "type": "exchange_rate", "size": "2x1", "col": 2, "row": 3,
+        { "type": "exchange_rate", "size": "2x1", "col": 2, "row": 2,
           "settings": { "from": "USD", "to": "ILS" } }
       ]
     }

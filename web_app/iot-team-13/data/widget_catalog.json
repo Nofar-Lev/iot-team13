@@ -40,14 +40,6 @@
       ]
     },
     {
-      "type": "stock",
-      "name": "Stock",
-      "sizes": ["2x1"],
-      "settings": [
-        { "key": "symbol", "label": "Symbol", "kind": "text", "default": "NVDA", "max_length": 6, "uppercase": true }
-      ]
-    },
-    {
       "type": "exchange_rate",
       "name": "Exchange rate",
       "sizes": ["2x1"],

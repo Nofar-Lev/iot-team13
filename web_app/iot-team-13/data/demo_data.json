@@ -1,16 +1,11 @@
 {
-  "about": "EXAMPLE DATA ONLY. Nothing in this file is measured or fetched. It stands in for the data sources that do not exist yet (stock prices, the room sensor), and gives the small pictures in the lists of widgets something to show. On a display, the weather and the exchange rates are the real ones (server/widget_values.py), and the reminders are the real list.",
+  "about": "EXAMPLE DATA ONLY. Nothing in this file is measured or fetched. It stands in for the data source that does not exist yet (the room sensor), and gives the small pictures in the lists of widgets something to show. On a display, the weather and the exchange rates are the real ones (server/widget_values.py), and the reminders are the real list.",
   "weather": {
     "condition": "partly_cloudy",
     "condition_label": "Partly cloudy",
     "temperature_celsius": 23,
     "high_celsius": 26,
     "low_celsius": 17
-  },
-  "stock": {
-    "price": 187.42,
-    "change_percent": 1.3,
-    "currency": "USD"
   },
   "exchange_rates_to_usd": {
     "USD": 1.0,

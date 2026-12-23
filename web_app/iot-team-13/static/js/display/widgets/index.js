@@ -15,7 +15,6 @@ import { buildDate } from "./date.js";
 import { buildExchangeRate } from "./exchange_rate.js";
 import { buildReminders } from "./reminders.js";
 import { buildRoomClimate } from "./room_climate.js";
-import { buildStock } from "./stock.js";
 import { buildWeather } from "./weather.js";
 
 // look: "card" sits on a soft see-through panel; "floating" is drawn straight on the background.
@@ -23,7 +22,6 @@ const WIDGET_DRAWINGS = {
   clock: { build: buildClock, look: "floating" },
   date: { build: buildDate, look: "floating" },
   weather: { build: buildWeather, look: "card" },
-  stock: { build: buildStock, look: "card" },
   exchange_rate: { build: buildExchangeRate, look: "card" },
   room_climate: { build: buildRoomClimate, look: "card" },
   reminders: { build: buildReminders, look: "card" },
