@@ -354,6 +354,11 @@ only the bare address, which forwards to the app.
 | `GET /api/demo-data` | The example values, for what has no real source yet |
 | `GET /api/widget-values?city=Haifa&rate=USD-ILS` | The weather in these cities and these exchange rates, as the server has them from the internet |
 
+The weather is from [Open-Meteo](https://open-meteo.com/) (its data is under the CC BY 4.0
+licence), and the exchange rates are the European Central Bank's, through
+[Frankfurter](https://frankfurter.dev/). Neither needs a key. A server that is started with
+`run_server.py` fetches them; the tests never do.
+
 The addresses for reminders. A reminder that breaks a rule is answered with status 400 and the
 problems by field; one that is no longer there with 404. Every change is announced on the live
 channel:

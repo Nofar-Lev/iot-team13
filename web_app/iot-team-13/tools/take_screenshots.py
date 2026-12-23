@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from screenshots import (  # noqa: E402
     one_editor_at_a_time, reminders, reminders_and_the_device, reminders_mockups, what_the_device_has,
+    widget_values,
 )
 from screenshots.studio import Studio  # noqa: E402
 
@@ -43,6 +44,7 @@ SETS = {
     "reminders_and_the_device": reminders_and_the_device,
     "reminders_mockups": reminders_mockups,
     "what_the_device_has": what_the_device_has,
+    "widget_values": widget_values,
 }
 
 
