@@ -8,6 +8,7 @@
 import { el } from "../common/dom.js";
 import { icon } from "../common/icons.js";
 import { createLayoutFollower } from "../common/layout_follower.js";
+import { createWidgetValuesFeed } from "../common/widget_values_feed.js";
 import { createDisplayView, preloadBackgrounds } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { describeSavedTime } from "./saved_time.js";
@@ -29,9 +30,12 @@ const WAIT_FOR_THE_FIRST_NEWS_MS = 6000;
  */
 export function setUpDeviceCard({ catalog, demoData, reminders, preview, screensBar, status, savedText }) {
   preloadBackgrounds(catalog);
-  const display = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
+  // The weather and the exchange rates of the saved layout's widgets, as the device gets them.
+  const widgetValues = createWidgetValuesFeed();
+  const display = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems, widgetValues });
   // When the reminders change, the widget shows it at once, not at the clock's next tick.
   reminders.subscribe(() => display.updateNow());
+  widgetValues.subscribe(() => display.updateNow());
   preview.append(display.frame);
   keepDisplayFitted(display.frame, preview, { margin: CASE_EDGE, largestZoom: LARGEST_ZOOM, useHeight: false });
 
@@ -74,6 +78,7 @@ export function setUpDeviceCard({ catalog, demoData, reminders, preview, screens
   const catchUpWith = createLayoutFollower({
     onLayout(saved) {
       layout = saved.layout;
+      widgetValues.follow(layout);
       showScreen(screenIndex);
       savedText.textContent = describeSavedTime(saved.saved_at, new Date());
       preview.dataset.revision = String(saved.revision);

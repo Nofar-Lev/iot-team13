@@ -16,6 +16,7 @@ import { createLayoutFollower } from "../common/layout_follower.js";
 import { openLiveChannel } from "../common/live_channel.js";
 import { createRemindersFeed } from "../common/reminders_feed.js";
 import { fetchCatalog, fetchDemoData } from "../common/server_api.js";
+import { createWidgetValuesFeed } from "../common/widget_values_feed.js";
 import { createDisplayView, preloadBackgrounds } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { createConnectionIcon } from "./connection_icon.js";
@@ -43,7 +44,10 @@ async function startDevicePage() {
 
   // Today's reminders, for the reminders widget. The widget follows them as they change.
   const reminders = createRemindersFeed();
-  const display = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
+  // The weather and the exchange rates of the layout's widgets.
+  const widgetValues = createWidgetValuesFeed();
+  const display = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems, widgetValues });
+  widgetValues.subscribe(() => display.updateNow());
   // When it has taken a list in, the device tells the server so (says_what_it_has.js).
   const sayWhatItHas = createSayingWhatItHas();
   // And it reports what became of a reminder whose time has passed: on this stand-in,
@@ -200,6 +204,7 @@ async function startDevicePage() {
     onLayout(saved) {
       layout = saved.layout;
       revision = saved.revision;
+      widgetValues.follow(layout);
       drawCurrentScreen();
     },
   });

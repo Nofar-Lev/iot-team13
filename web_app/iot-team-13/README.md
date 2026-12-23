@@ -351,7 +351,8 @@ only the bare address, which forwards to the app.
 | `GET /api/catalog` | The widget catalog: widgets, grid, backgrounds |
 | `GET /api/layout` | The saved layout, its revision number and when it was saved |
 | `GET /api/events?role=device` | The live channel. `role` is `device`, `home` or `editor`. An editor is given its id in the first news |
-| `GET /api/demo-data` | The example values |
+| `GET /api/demo-data` | The example values, for what has no real source yet |
+| `GET /api/widget-values?city=Haifa&rate=USD-ILS` | The weather in these cities and these exchange rates, as the server has them from the internet |
 
 The addresses for reminders. A reminder that breaks a rule is answered with status 400 and the
 problems by field; one that is no longer there with 404. Every change is announced on the live

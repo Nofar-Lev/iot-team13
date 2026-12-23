@@ -1,5 +1,5 @@
 {
-  "about": "EXAMPLE DATA ONLY. Nothing in this file is measured or fetched. It stands in for the real data sources (weather service, stock prices, the room sensor, the reminders list) until they exist.",
+  "about": "EXAMPLE DATA ONLY. Nothing in this file is measured or fetched. It stands in for the data sources that do not exist yet (stock prices, the room sensor), and gives the small pictures in the lists of widgets something to show. On a display, the weather and the exchange rates are the real ones (server/widget_values.py), and the reminders are the real list.",
   "weather": {
     "condition": "partly_cloudy",
     "condition_label": "Partly cloudy",

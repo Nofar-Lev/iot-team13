@@ -16,6 +16,8 @@ import { createWidget } from "./widgets/index.js";
  * todaysItems: a function that gives today's reminders as the page has them now (the page's
  *              feed, common/reminders_feed.js). Left out, the reminders widget shows example
  *              items.
+ * widgetValues: the page's feed of the weather and the exchange rates
+ *              (common/widget_values_feed.js). Left out, those widgets show example values.
  * Returns:
  *   frame          the element to put in the page
  *   overlay        an empty layer above the widgets, for a page's own extras (the editor's
@@ -26,7 +28,7 @@ import { createWidget } from "./widgets/index.js";
  *                        tick: a page calls it when its reminders changed
  *   stop()               stop the clock ticking, when the display is no longer shown
  */
-export function createDisplayView({ catalog, demoData, todaysItems }) {
+export function createDisplayView({ catalog, demoData, todaysItems, widgetValues }) {
   const cellPixels = catalog.grid.cell_pixels;
   const backgroundFiles = new Map(catalog.backgrounds.map((entry) => [entry.id, entry.file]));
 
@@ -50,7 +52,7 @@ export function createDisplayView({ catalog, demoData, todaysItems }) {
     display.style.backgroundImage = backgroundFile ? `url("static/backgrounds/${backgroundFile}")` : "none";
 
     shownWidgets = screen.widgets.map((widget, index) => {
-      const drawn = createWidget(widget, { cellPixels, demoData, todaysItems });
+      const drawn = createWidget(widget, { cellPixels, demoData, todaysItems, widgetValues });
       drawn.element.style.left = `${widget.col * cellPixels}px`;
       drawn.element.style.top = `${widget.row * cellPixels}px`;
       drawn.element.dataset.widgetIndex = String(index);

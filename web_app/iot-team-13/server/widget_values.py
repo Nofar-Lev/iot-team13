@@ -59,9 +59,13 @@ class WidgetValues:
 
     def for_layout(self, layout: Any) -> dict[str, list[dict[str, Any]]]:
         """The values for every widget of the layout, each thing once. Answers at once."""
+        return self.of(_cities_of(layout), _pairs_of(layout))
+
+    def of(self, cities: list[str], pairs: list[tuple[str, str]]) -> dict[str, list[dict[str, Any]]]:
+        """The values for these cities and pairs of currencies. Answers at once."""
         return {
-            "weather": [self._weather_in(city) for city in _cities_of(layout)],
-            "exchange_rates": [self._rate(*pair) for pair in _pairs_of(layout)],
+            "weather": [self._weather_in(city) for city in cities],
+            "exchange_rates": [self._rate(*pair) for pair in pairs],
         }
 
     def _weather_in(self, city: str) -> dict[str, Any]:

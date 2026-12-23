@@ -21,6 +21,7 @@ import { icon } from "../common/icons.js";
 import { fetchCatalog, fetchDemoData, fetchSavedLayout } from "../common/server_api.js";
 import { showToast } from "../common/toast.js";
 import { createRemindersFeed } from "../common/reminders_feed.js";
+import { createWidgetValuesFeed } from "../common/widget_values_feed.js";
 import { createDisplayView } from "../display/display_view.js";
 import { keepDisplayFitted } from "../display/scale_to_fit.js";
 import { createWidget } from "../display/widgets/index.js";
@@ -51,8 +52,13 @@ async function startEditor() {
   // Today's reminders, so that the reminders widget looks in the editor as it will on the
   // display. (The small pictures in the list of widgets show example items.)
   const reminders = createRemindersFeed();
-  const displayView = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems });
+  // The weather and the exchange rates of the layout that is shown: the saved one at first,
+  // and then the one that is being changed, city by city as it is typed.
+  const widgetValues = createWidgetValuesFeed();
+  widgetValues.follow(saved.layout);
+  const displayView = createDisplayView({ catalog, demoData, todaysItems: reminders.todaysItems, widgetValues });
   reminders.subscribe(() => displayView.updateNow());
+  widgetValues.subscribe(() => displayView.updateNow());
   stage.append(displayView.frame);
   keepDisplayFitted(displayView.frame, stage, { margin: ROOM_AROUND_DISPLAY, largestZoom: LARGEST_ZOOM });
   displayView.showScreen(saved.layout.screens[0]);
@@ -77,7 +83,7 @@ async function startEditor() {
       if (situation.name === "editing" && !isEditorBuilt) {
         isEditorBuilt = true;
         buildEditor({
-          catalog, demoData, reminders, displayView, dialog, session, goHome,
+          catalog, demoData, reminders, widgetValues, displayView, dialog, session, goHome,
           savedLayout: situation.saved.layout,
           draftLayout: situation.draft,
           isDeviceOnline: () => deviceIsOnline,
@@ -99,12 +105,15 @@ async function startEditor() {
 }
 
 /** Build the editor itself. Called once, when this page becomes the editor in use. */
-function buildEditor({ catalog, demoData, reminders, displayView, dialog, session, goHome, savedLayout, draftLayout, isDeviceOnline }) {
+function buildEditor({ catalog, demoData, reminders, widgetValues, displayView, dialog, session, goHome, savedLayout, draftLayout, isDeviceOnline }) {
   const state = createEditorState({ catalog, savedLayout, draftLayout });
 
   // Every change of the layout goes to the server's draft. The session sends it only if the
   // layout really differs from what the server has.
   state.subscribe(() => session.layoutChanged(state.layout()));
+  // And the values of its widgets are asked for: a new city's weather, a new pair's rate.
+  widgetValues.follow(state.layout());
+  state.subscribe(() => widgetValues.follow(state.layout()));
 
   // --- The display in the middle --------------------------------------------------------------
 

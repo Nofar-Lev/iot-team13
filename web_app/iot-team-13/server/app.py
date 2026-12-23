@@ -38,6 +38,7 @@ from .timers import RealTimers
 from .weather_source import OpenMeteo
 from .widget_catalog import WidgetCatalog
 from .widget_values import WidgetValues
+from .widget_values_api import create_widget_values_api
 
 # A layout is a few kilobytes. Anything much larger is not a layout.
 LARGEST_REQUEST_BYTES = 64 * 1024
@@ -111,6 +112,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     for part in (
         create_pages(config.static_dir),
         create_catalog_api(catalog, config.demo_data_path),
+        create_widget_values_api(widget_values, catalog),
         create_layout_api(store),
         create_editing_api(editors),
         create_reminders_api(
