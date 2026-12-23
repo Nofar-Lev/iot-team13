@@ -1,7 +1,7 @@
 """Keeping the last value that was fetched from outside, and fetching a newer one beside.
 
-The weather comes from a service on the internet, which is slow now and then, and sometimes
-does not answer. The device must never wait for them: its
+The weather and the exchange rates come from services on the internet, which are slow now and
+then, and sometimes do not answer. The device must never wait for them: its
 screen stands still during every request of its own. So:
 
     latest(key)   answers at once with the last value that was fetched for this key, or with
@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 # Do this beside, without making the caller wait. The tests hand in one that runs it when they say.
 RunAside = Callable[[Callable[[], None]], None]
 
-MOST_KEYS = 200    # cities. Beyond that, the ones not asked for longest are dropped.
+MOST_KEYS = 200    # cities, pairs of currencies. Beyond that, the ones not asked for longest are dropped.
 
 
 def in_a_thread_of_its_own(work: Callable[[], None]) -> None:

@@ -15,6 +15,7 @@ from .day_closing import DayClosing
 from .draft_store import DraftStore
 from .editing_api import create_editing_api
 from .events_api import create_events_api
+from .exchange_rate_source import Frankfurter
 from .item_reports_store import ItemReportsStore
 from .layout_api import create_layout_api
 from .layout_store import LayoutStore
@@ -48,8 +49,8 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     hand in a clock that says what they choose. The device's time (for "today" and for the
     times of reminders) and the technical times are both told from it (local_time.py).
     brain: what understands the sentences of the assistant. Left out, it is the AI model.
-    widget_values: the weather, for the weather widgets. Left out, it is fetched
-    from the internet if the settings say so, and is otherwise not known."""
+    widget_values: the weather and the exchange rates, for the widgets that show them. Left
+    out, they are fetched from the internet if the settings say so, and are otherwise not known."""
     config = config or ServerConfig()
     clock = clock or real_clock
 
@@ -99,7 +100,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         icons=reminder_catalog.icon_ids, usual_icon=reminder_catalog.raw["usual_icon"])
 
     if widget_values is None:
-        from_the_internet = {"weather": OpenMeteo()} if config.fetch_widget_values else {}
+        from_the_internet = {"weather": OpenMeteo(), "exchange_rates": Frankfurter()} if config.fetch_widget_values else {}
         widget_values = WidgetValues(clock, config.device_time_zone, **from_the_internet)
 
     # Everything the app serves is under one path (config.app_path). The parts below know

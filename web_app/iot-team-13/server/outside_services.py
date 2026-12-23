@@ -1,7 +1,7 @@
-"""Asking a service on the internet for JSON: the weather.
+"""Asking a service on the internet for JSON: the weather, an exchange rate.
 
-Nothing about the user goes out with a request: only what is asked for (a city's name), and a
-general name for this program.
+Nothing about the user goes out with a request: only what is asked for (a city's name, two
+currencies), and a general name for this program.
 """
 from __future__ import annotations
 

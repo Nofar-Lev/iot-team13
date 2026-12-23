@@ -102,7 +102,7 @@ def create_device_api(
     widget_values: WidgetValues,
 ) -> Blueprint:
     """clock: the moment it is now, in world time.
-    widget_values: the weather, for the weather widgets of the layout."""
+    widget_values: the weather and the exchange rates, for the widgets of the layout."""
     device_api = Blueprint("device_api", __name__)
 
     def keep_what_the_device_has(layout_revision: Optional[int], reminders_up_to: Optional[str]) -> None:

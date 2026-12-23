@@ -58,7 +58,7 @@ class ServerConfig:
     # passed are all told on this clock (local_time.py), whatever clock the server's machine keeps.
     device_time_zone: str = "Asia/Jerusalem"
 
-    # Whether the weather is fetched from a service on the internet
+    # Whether the weather and the exchange rates are fetched from services on the internet
     # (widget_values.py). Off here, so that nothing that builds the app, the tests above all,
     # asks a real service without meaning to. run_server.py switches it on.
     fetch_widget_values: bool = False
