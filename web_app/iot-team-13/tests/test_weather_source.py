@@ -3,10 +3,9 @@
 These tests say what is asked, and what becomes of each kind of answer. They never ask a real
 service: tools/try_the_widget_values.py does that, by hand.
 """
-from urllib.parse import parse_qs, urlparse
-
 import pytest
 
+from pretend_service import PretendService
 from server.outside_services import OutsideServiceFailed
 from server.weather_source import OpenMeteo
 
@@ -16,26 +15,6 @@ HAIFA_IS_HERE = {"results": [{"name": "Haifa", "latitude": 32.81303, "longitude"
 def the_weather(code=2, is_day=1, now=18.2, high=21.5, low=12.7):
     return {"current": {"temperature_2m": now, "weather_code": code, "is_day": is_day},
             "daily": {"temperature_2m_max": [high], "temperature_2m_min": [low]}}
-
-
-class PretendService:
-    """Answers each address with what the test chose for it, and keeps what it was asked."""
-
-    def __init__(self, **answers):
-        self.answers = answers       # a word of the address -> the JSON to answer with
-        self.asked = []
-
-    def __call__(self, address):
-        self.asked.append(address)
-        for word, answer in self.answers.items():
-            if word in address:
-                if isinstance(answer, Exception):
-                    raise answer
-                return answer
-        raise AssertionError(f"Nobody expected {address}")
-
-    def asked_for(self, word):
-        return [parse_qs(urlparse(address).query) for address in self.asked if word in address]
 
 
 # ---- The weather -------------------------------------------------------------------------------------

@@ -5,7 +5,7 @@ from live_channel import save_as_an_editor
 from reminder_helpers import ClockTheTestSets
 from server.app import create_app
 from server.widget_values import WidgetValues
-from stand_in_values import NO_SUCH_CITY, THE_WEATHER, TheSameWeatherEverywhere, at_once
+from stand_in_values import NO_SUCH_CITY, THE_WEATHER, TheSameRatesAlways, TheSameWeatherEverywhere, at_once
 
 NOT_KNOWN_WEATHER = {"temperature_celsius": None, "high_celsius": None, "low_celsius": None,
                      "condition": None, "condition_label": None}
@@ -15,6 +15,10 @@ def weather(city, units="celsius"):
     return {"type": "weather", "size": "2x1", "col": 0, "row": 0, "settings": {"city": city, "units": units}}
 
 
+def rate(from_currency, to_currency):
+    return {"type": "exchange_rate", "size": "2x1", "col": 2, "row": 0, "settings": {"from": from_currency, "to": to_currency}}
+
+
 def layout_of(*screens):
     return {"version": 1, "screens": [{"background": "soft-hills", "widgets": list(widgets)} for widgets in screens]}
 
@@ -22,8 +26,8 @@ def layout_of(*screens):
 class Everything:
     def __init__(self, with_a_source=True):
         self.clock = ClockTheTestSets("2026-12-02 12:15")
-        self.weather = TheSameWeatherEverywhere()
-        sources = {"weather": self.weather} if with_a_source else {}
+        self.weather, self.rates = TheSameWeatherEverywhere(), TheSameRatesAlways()
+        sources = {"weather": self.weather, "exchange_rates": self.rates} if with_a_source else {}
         self.values = WidgetValues(self.clock, "Asia/Jerusalem", run_aside=at_once, **sources)
 
     def of(self, *screens):
@@ -37,13 +41,53 @@ def it():
 
 def test_a_weather_widget_gets_the_weather_of_its_city(it):
     assert it.of([weather("Haifa")]) == {
-        "weather": [{"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER}]}
+        "weather": [{"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER}],
+        "exchange_rates": []}
+
+
+def test_an_exchange_rate_widget_gets_the_rate_of_its_two_currencies(it):
+    assert it.of([rate("USD", "ILS")]) == {
+        "weather": [],
+        "exchange_rates": [{"from": "USD", "to": "ILS", "as_of": "2026-12-02T12:15:00", "rate": 3.7037}]}
+
+
+def test_the_same_pair_on_two_screens_is_one_entry_and_one_question(it):
+    values = it.of([rate("USD", "ILS"), rate("EUR", "ILS")], [rate("USD", "ILS")])
+    assert [(entry["from"], entry["to"]) for entry in values["exchange_rates"]] == [("USD", "ILS"), ("EUR", "ILS")]
+    assert it.rates.asked == [("USD", "ILS"), ("EUR", "ILS")]
+
+
+def test_the_two_directions_of_a_pair_are_two_rates(it):
+    values = it.of([rate("USD", "EUR"), rate("EUR", "USD")])
+    assert [entry["rate"] for entry in values["exchange_rates"]] == [0.9259, 1.08]
+
+
+def test_a_rate_is_asked_for_again_after_an_hour_and_not_before(it):
+    for minute in (15, 30, 45, 59):
+        it.clock.set(f"2026-12-02 12:{minute}")
+        it.of([rate("USD", "ILS")])
+    it.clock.set("2026-12-02 13:14")
+    it.of([rate("USD", "ILS")])
+    assert it.rates.asked == [("USD", "ILS")]
+    it.clock.set("2026-12-02 13:15")
+    it.of([rate("USD", "ILS")])
+    assert it.rates.asked == [("USD", "ILS")] * 2
+
+
+def test_a_rate_lasts_over_the_weekend_and_not_for_ever(it):
+    """The bank sets none on a Saturday or a Sunday: Friday's is still the rate on Monday."""
+    it.of([rate("USD", "ILS")])
+    it.rates.is_down = True
+    it.clock.set("2026-12-05 12:15")          # three days later
+    assert it.of([rate("USD", "ILS")])["exchange_rates"][0]["rate"] == 3.7037
+    it.clock.set("2026-12-06 12:15")          # four days: too old to be true
+    assert it.of([rate("USD", "ILS")])["exchange_rates"] == [{"from": "USD", "to": "ILS", "as_of": None, "rate": None}]
 
 
 def test_a_layout_without_such_widgets_needs_nothing(it):
     clock = {"type": "clock", "size": "4x2", "col": 0, "row": 0, "settings": {"format": "24h", "show_seconds": False}}
-    assert it.of([clock]) == {"weather": []}
-    assert it.weather.asked == []
+    assert it.of([clock]) == {"weather": [], "exchange_rates": []}
+    assert it.weather.asked == [] and it.rates.asked == []
 
 
 def test_the_same_city_on_two_screens_is_one_entry_and_one_question(it):
@@ -61,9 +105,10 @@ def test_a_city_that_the_service_does_not_know_is_said_so(it):
         {"city": NO_SUCH_CITY, "found": False, "as_of": "2026-12-02T12:15:00", **NOT_KNOWN_WEATHER}]
 
 
-def test_without_a_source_the_weather_is_not_known():
-    values = Everything(with_a_source=False).of([weather("Haifa")])
+def test_without_a_source_nothing_is_known():
+    values = Everything(with_a_source=False).of([weather("Haifa"), rate("USD", "ILS")])
     assert values["weather"] == [{"city": "Haifa", "found": None, "as_of": None, **NOT_KNOWN_WEATHER}]
+    assert values["exchange_rates"] == [{"from": "USD", "to": "ILS", "as_of": None, "rate": None}]
 
 
 def test_the_weather_is_asked_for_again_after_a_quarter_of_an_hour_and_not_before(it):
@@ -86,20 +131,24 @@ def test_when_the_service_is_down_the_last_weather_stays_with_its_time_until_it_
 
 
 @pytest.mark.parametrize("layout", [None, "a layout", {}, {"screens": "none"}, {"screens": [None, {"widgets": [None, {"type": "weather"}]}]},
-                                    {"screens": [{"widgets": [{"type": "weather", "settings": {"city": 7}}]}]}])
+                                    {"screens": [{"widgets": [{"type": "weather", "settings": {"city": 7}}]}]},
+                                    {"screens": [{"widgets": [{"type": "exchange_rate", "settings": {"from": "USD"}}]}]}])
 def test_something_that_is_not_a_layout_needs_nothing(it, layout):
-    assert it.values.for_layout(layout) == {"weather": []}
+    assert it.values.for_layout(layout) == {"weather": [], "exchange_rates": []}
 
 
 # ---- In the answer to a heartbeat -------------------------------------------------------------------------
 
-def test_every_heartbeat_carries_the_weather_of_the_saved_layout(config):
+def test_every_heartbeat_carries_the_values_of_the_saved_layout(config):
     clock = ClockTheTestSets("2026-12-02 12:15")
-    values = WidgetValues(clock, "Asia/Jerusalem", weather=TheSameWeatherEverywhere(), run_aside=at_once)
+    values = WidgetValues(clock, "Asia/Jerusalem", weather=TheSameWeatherEverywhere(),
+                          exchange_rates=TheSameRatesAlways(), run_aside=at_once)
     client = create_app(config, clock=clock, widget_values=values).test_client()
 
     first = client.post("/api/device/heartbeat").get_json()["widget_values"]
-    assert first == {"weather": [{"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER}]}
+    assert first == {
+        "weather": [{"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER}],
+        "exchange_rates": [{"from": "USD", "to": "ILS", "as_of": "2026-12-02T12:15:00", "rate": 3.7037}]}
     assert client.post("/api/device/heartbeat").get_json()["widget_values"] == first      # and the next one too
 
 
@@ -107,6 +156,7 @@ def test_a_server_that_was_not_told_to_fetch_asks_nobody_and_says_not_known(conf
     assert config.fetch_widget_values is False       # so that no test asks a real service by accident
     values = create_app(config).test_client().post("/api/device/heartbeat").get_json()["widget_values"]
     assert values["weather"] == [{"city": "Haifa", "found": None, "as_of": None, **NOT_KNOWN_WEATHER}]
+    assert values["exchange_rates"] == [{"from": "USD", "to": "ILS", "as_of": None, "rate": None}]
 
 
 def test_the_values_follow_the_layout_that_is_saved(config, one_clock_layout):
