@@ -90,51 +90,11 @@ server, which for this project is accepted for now.
 - **The fields of an answer may come in any order.** Read them by name.
 - **Ignore a field you do not know.** A later version of the server may add fields. It will
   not remove or rename the ones described here (section 11).
-- **A reminder's text and a widget's text (the weather's city, the stock's symbol) hold
+- **A reminder's text and a widget's text (the weather's city) hold
   English letters, digits and the signs of a keyboard only** (the characters from the space
   to `~`). The server refuses any other, because the device's font has no picture for them.
 - **Other texts may hold any characters,** Hebrew included. In the JSON they can look like
   `ש`; a JSON library turns them back into letters.
-
-### The values of the widgets
-
-Two kinds of widget show something that changes by itself in the world: the weather in a
-city, and an exchange rate. **The device never asks a weather service or a bank.** The server
-knows from the layout which cities and which currencies the device needs, fetches them when it
-sees fit, and gives the last values it has with the answer to every heartbeat, in
-`widget_values`.
-
-**What the device does:** when an answer arrives, it takes the values and shows them. If a
-heartbeat fails, or an answer should ever come without `widget_values`, it keeps showing the
-ones it has.
-
-**How a widget finds its values:** by what it is set to. A weather widget whose `city` is
-`Haifa` takes the entry of `weather` whose `city` is `Haifa`, and an exchange rate widget takes
-the entry of `exchange_rates` with its `from` and its `to`. Each thing is there once, also
-when two widgets ask for it. A widget with no entry, or with a value that is `null`, shows
-`--`.
-
-| Field | What it means |
-|---|---|
-| `widget_values.weather` | One entry for each city of the layout's weather widgets |
-| `city` | The city, written exactly as in the widget's setting |
-| `found` | `true`: these are its values. `false`: the weather service knows no city of this name. `null`: not known |
-| `state` | The same in more detail, for the web app's editors: `found`, `not_found`, `checking` (it is being fetched right now) or `could_not_check` (the weather service does not answer). The device does not need it: `found` and the values are enough |
-| `as_of` | When the server fetched the value, in the device's time. `null` if there is none |
-| `temperature_celsius` | The temperature now, **always in Celsius**. A widget set to `fahrenheit` shows `C × 9 / 5 + 32` |
-| `high_celsius`, `low_celsius` | Today's highest and lowest, in Celsius. The `2x2` size shows them |
-| `condition` | Which picture of the sky to draw: `sunny`, `partly_cloudy`, `cloudy` or `rainy`. Snow and storms come as `rainy`, and fog as `cloudy`, for now |
-| `condition_label` | The sky in words, for the `2x2` size: "Partly cloudy", "Light rain", "Fog", "Snow" |
-| `widget_values.exchange_rates` | One entry for each pair of currencies of the layout's exchange rate widgets |
-| `from`, `to` | The two currencies, as in the widget's settings |
-| `rate` | How many of `to` one of `from` is worth: the number the widget shows. It is the European Central Bank's rate, which is set once on every working day |
-
-**A value that is `null`** means "not known": the server has only just started, or the
-outside service does not answer and what the server had is too old to be true (the weather
-after three hours, a rate after four days). The widget shows `--`, and the next heartbeat may
-bring the value.
-
-The stock widget still gets nothing from the server.
 
 ### How big the answers are
 
@@ -276,6 +236,44 @@ has in the heartbeat after the one in which it fetched.
 nothing: opening a new `https` connection can take a second or more on an ESP32. The Arduino
 library `HTTPClient` has `setReuse(true)` for it.
 
+### The values of the widgets
+
+Two kinds of widget show something that changes by itself in the world: the weather in a
+city, and an exchange rate. **The device never asks a weather service or a bank.** The server
+knows from the layout which cities and which currencies the device needs, fetches them when it
+sees fit, and gives the last values it has with the answer to every heartbeat, in
+`widget_values`.
+
+**What the device does:** when an answer arrives, it takes the values and shows them. If a
+heartbeat fails, or an answer should ever come without `widget_values`, it keeps showing the
+ones it has.
+
+**How a widget finds its values:** by what it is set to. A weather widget whose `city` is
+`Haifa` takes the entry of `weather` whose `city` is `Haifa`, and an exchange rate widget takes
+the entry of `exchange_rates` with its `from` and its `to`. Each thing is there once, also
+when two widgets ask for it. A widget with no entry, or with a value that is `null`, shows
+`--`.
+
+| Field | What it means |
+|---|---|
+| `widget_values.weather` | One entry for each city of the layout's weather widgets |
+| `city` | The city, written exactly as in the widget's setting |
+| `found` | `true`: these are its values. `false`: the weather service knows no city of this name. `null`: not known |
+| `state` | The same in more detail, for the web app's editors: `found`, `not_found`, `checking` (it is being fetched right now) or `could_not_check` (the weather service does not answer). The device does not need it: `found` and the values are enough |
+| `as_of` | When the server fetched the value, in the device's time. `null` if there is none |
+| `temperature_celsius` | The temperature now, **always in Celsius**. A widget set to `fahrenheit` shows `C × 9 / 5 + 32` |
+| `high_celsius`, `low_celsius` | Today's highest and lowest, in Celsius. The `2x2` size shows them |
+| `condition` | Which picture of the sky to draw: `sunny`, `partly_cloudy`, `cloudy` or `rainy`. Snow and storms come as `rainy`, and fog as `cloudy`, for now |
+| `condition_label` | The sky in words, for the `2x2` size: "Partly cloudy", "Light rain", "Fog", "Snow" |
+| `widget_values.exchange_rates` | One entry for each pair of currencies of the layout's exchange rate widgets |
+| `from`, `to` | The two currencies, as in the widget's settings |
+| `rate` | How many of `to` one of `from` is worth: the number the widget shows. It is the European Central Bank's rate, which is set once on every working day |
+
+**A value that is `null`** means "not known": the server has only just started, or the
+outside service does not answer and what the server had is too old to be true (the weather
+after three hours, a rate after four days). The widget shows `--`, and the next heartbeat may
+bring the value.
+
 ## 4. The layout
 
 ```text
@@ -341,14 +339,13 @@ has.
 | `clock` | `2x1`, `4x2` | `format`: `"24h"` or `"12h"`. `show_seconds`: `true` or `false`. The clock has no setting for the time itself: it always shows the device's own clock, which the heartbeat sets |
 | `date` | `2x1` | `style`: `"short"` is one line, "Thu 3 Dec"; `"long"` is two lines, "Thursday" above "3 December" |
 | `weather` | `2x1`, `2x2` | `city`: a name of up to 24 characters. `units`: `"celsius"` or `"fahrenheit"` |
-| `stock` | `2x1` | `symbol`: up to 6 capital letters, like `"NVDA"` |
 | `exchange_rate` | `2x1` | `from`: `"USD"`, `"EUR"` or `"GBP"`. `to`: `"ILS"`, `"USD"` or `"EUR"` |
 | `room_climate` | `2x1` | `units`: `"celsius"` or `"fahrenheit"` |
 | `reminders` | `4x2` | None. It shows today's reminders (sections 6 and 7) |
 
 The layout says where a widget is and how it is set. It does not say what the widget shows:
-the temperature, the price of the stock. The server does not provide those values yet
-(section 10).
+the temperature, the exchange rate. Those values come with the answer to every heartbeat
+(section 3, "The values of the widgets").
 
 ## 5. A background picture
 
@@ -631,8 +628,6 @@ board is plugged in, then reading the JSON.
 
 ## 10. What the server does not provide yet
 
-- **What the widgets show:** the weather, the price of a stock, an exchange rate. The layout
-  says which city and which symbol; the values themselves have no address yet.
 - **The room's temperature and humidity** come from a sensor on the device. If the web app is
   to show them, the device will report them, and that has no address yet either.
 - **Which device is which.** Today there is one device, and nobody is asked who they are.

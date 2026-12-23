@@ -37,12 +37,12 @@ def test_add_widget_opens_the_list_of_widgets(open_page):
     editor.locator("#add-widget-button").tap()
 
     expect(panel(editor)).to_have_attribute("data-showing", "add-widget")
-    expect(editor.locator(".widget-row")).to_have_count(7)
+    expect(editor.locator(".widget-row")).to_have_count(6)
     expect(editor.locator(".widget-row__name")).to_have_text(
-        ["Clock", "Date", "Weather", "Stock", "Exchange rate", "Room climate", "Today's reminders"]
+        ["Clock", "Date", "Weather", "Exchange rate", "Room climate", "Today's reminders"]
     )
     # Every row carries a small picture of the widget.
-    expect(editor.locator(".widget-row .widget-picture")).to_have_count(7)
+    expect(editor.locator(".widget-row .widget-picture")).to_have_count(6)
 
     editor.locator("#panel-back-button").tap()
     expect(panel(editor)).to_have_attribute("data-showing", "main-menu")
@@ -62,12 +62,12 @@ def test_a_tap_on_a_widget_with_one_size_adds_it_at_the_first_free_place(open_pa
 def test_after_adding_the_panel_shows_the_new_widgets_options(open_page):
     editor = open_phone_editor(open_page)
     editor.locator("#add-widget-button").tap()
-    row_of(editor, "stock").tap()
+    row_of(editor, "exchange_rate").tap()
 
     expect(panel(editor)).to_have_attribute("data-showing", "widget-options")
-    expect(editor.locator(".panel__back-title")).to_have_text("Stock")
+    expect(editor.locator(".panel__back-title")).to_have_text("Exchange rate")
     expect(editor.locator(".panel__top-note")).to_have_text("2 × 1")
-    expect(editor.locator("#setting-symbol")).to_have_value("NVDA")
+    expect(editor.locator('[data-setting-key="from"]')).to_be_visible()
 
 
 def test_a_widget_with_several_sizes_asks_for_the_size_first(open_page):
@@ -307,7 +307,7 @@ def test_a_screen_with_widgets_is_removed_only_after_a_second_tap(open_page):
 
     remove.tap()
     expect(editor.locator(".screen-dots__dot")).to_have_count(1)
-    expect(widgets_on_preview(editor)).to_have_count(5)            # what was the second screen
+    expect(widgets_on_preview(editor)).to_have_count(4)            # what was the second screen
     # The only screen left cannot be removed.
     expect(remove).to_have_text("Remove this screen")
     expect(remove).to_be_disabled()
@@ -518,7 +518,7 @@ def test_a_box_that_is_typed_in_is_at_the_top_of_the_panel(open_page):
     editor = open_phone_editor(open_page)
     places = [
         [(3, 1), (3, 2.5), (1, 3.5), (5, 3.5)],                    # screen 1: clock, date, weather, room
-        [(2, 1), (5, 0.5), (1, 3), (3, 2.5), (3, 3.5)],            # screen 2: reminders, clock, weather, stock, rate
+        [(2, 1), (5, 0.5), (1, 3), (3, 2.5)],                      # screen 2: reminders, clock, weather, rate
     ]
     widgets_with_a_typing_box = 0
     for screen, cells in enumerate(places):
@@ -536,7 +536,7 @@ def test_a_box_that_is_typed_in_is_at_the_top_of_the_panel(open_page):
             if typed:
                 widgets_with_a_typing_box += 1
                 assert not others or max(typed) < min(others), cell
-    assert widgets_with_a_typing_box == 3                          # the two weathers and the stock
+    assert widgets_with_a_typing_box == 2                          # the two weathers
 
 
 def test_the_form_can_be_asked_to_put_a_typing_box_first_even_when_the_catalog_does_not(open_page):

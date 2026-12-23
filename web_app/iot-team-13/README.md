@@ -32,11 +32,11 @@ What is real and what is not:
 - **Real:** the two editors, the draft and saving, taking over from another editor, the live
   update of the device page, the connection state, the clock and the date, and the reminders:
   on the home page and in the display's reminders widget.
-- **Example data:** the weather, the stock price, the exchange rates, and the room's
-  temperature and humidity. All of it comes from one file, `data/demo_data.json`. The
-  settings are real: the city, the stock symbol and the units that the user picks are saved
-  and shown. The same file holds example reminders, which only the small pictures of the
-  reminders widget in the editors' lists of widgets show.
+- **Example data:** the room's temperature and humidity, which only the device measures.
+  They come from one file, `data/demo_data.json`. The same file holds an example weather,
+  example exchange rates and example reminders, which only the small pictures in the
+  editors' lists of widgets show: on a display, the weather and the exchange rates are the
+  real ones, and the reminders are the real list.
 - **The device's side:** a reminder rings on the device, and Done is pressed there. The web
   app does not ring: it shows what the device reports (see "Reminders" below). The server's
   side of that is built; the ESP32's program is not written yet.

@@ -209,7 +209,7 @@ def test_a_widget_held_in_the_list_is_carried_to_the_place_where_it_is_dropped(o
     editor.locator("#add-widget-button").tap()
     finger = Finger(editor)
 
-    finger.down(middle_of(row_of(editor, "stock")))
+    finger.down(middle_of(row_of(editor, "exchange_rate")))
     finger.rest(LONG_ENOUGH_TO_HOLD)
     # Lifted: its small picture is under the finger.
     expect(editor.locator(".carry-floating")).to_be_visible()
@@ -224,7 +224,7 @@ def test_a_widget_held_in_the_list_is_carried_to_the_place_where_it_is_dropped(o
     expect(widgets_on_preview(editor)).to_have_count(5)
     new_widget = widgets_on_preview(editor).nth(4)
     assert place_of(new_widget) == ["320px", "160px"]              # columns 4-5 of the third row, not the first free place
-    expect(new_widget).to_have_class("widget widget--stock widget--2x1 widget--selected")
+    expect(new_widget).to_have_class("widget widget--exchange_rate widget--2x1 widget--selected")
     expect(panel(editor)).to_have_attribute("data-showing", "widget-options")
     expect(editor.locator(".carry-floating")).to_have_count(0)
 
@@ -233,7 +233,7 @@ def test_a_new_widget_dropped_on_another_widget_is_not_added(open_page):
     editor = open_phone_editor(open_page)
     editor.locator("#add-widget-button").tap()
     finger = Finger(editor)
-    finger.down(middle_of(row_of(editor, "stock")))
+    finger.down(middle_of(row_of(editor, "exchange_rate")))
     finger.rest(LONG_ENOUGH_TO_HOLD)
     finger.move_to(at(editor, THE_ROOM))
     expect(ghost(editor)).to_have_class("carry-ghost carry-ghost--blocked")
@@ -248,7 +248,7 @@ def test_a_widget_that_is_held_and_let_go_over_the_list_is_not_added(open_page):
     editor = open_phone_editor(open_page)
     editor.locator("#add-widget-button").tap()
     finger = Finger(editor)
-    finger.down(middle_of(row_of(editor, "stock")))
+    finger.down(middle_of(row_of(editor, "exchange_rate")))
     finger.rest(LONG_ENOUGH_TO_HOLD)
     finger.up()
 
@@ -260,7 +260,7 @@ def test_a_widget_that_is_held_and_let_go_over_the_list_is_not_added(open_page):
 def test_a_tap_on_a_row_still_adds_at_the_first_free_place(open_page):
     editor = open_phone_editor(open_page)
     editor.locator("#add-widget-button").tap()
-    row_of(editor, "stock").tap()
+    row_of(editor, "exchange_rate").tap()
 
     expect(widgets_on_preview(editor)).to_have_count(5)
     assert place_of(widgets_on_preview(editor).nth(4)) == ["0px", "160px"]
@@ -307,7 +307,7 @@ def test_a_finger_moving_on_the_list_scrolls_it_and_adds_nothing(open_page):
     body = editor.locator(".panel__body")
     assert body.evaluate("element => element.scrollHeight > element.clientHeight")   # the list is longer than the panel
 
-    start = middle_of(row_of(editor, "stock"))
+    start = middle_of(row_of(editor, "exchange_rate"))
     finger_swipe(editor, start, (start[0], start[1] - 120))        # upward, at once
     editor.wait_for_timeout(300)
 

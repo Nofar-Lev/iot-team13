@@ -120,7 +120,7 @@ keyboard's suggestions alike. A phone's keyboard holds the word that is being ty
 changing the box in the middle of that doubles letters, so there the word is erased when it
 is done. The server's check stays: the assistant, and any program that calls the server, do
 not go through the box. The same is done in every box whose text goes to the device: a
-widget's text in the editor (the weather's city, the stock's symbol), and the assistant's box.
+widget's text in the editor (the weather's city), and the assistant's box.
 
 **Signs that a phone puts in by itself are not refused.** A phone turns the apostrophe of "Mom's"
 into a curly one, and two dashes into a long one. Nobody means anything by them, so they are

@@ -62,7 +62,7 @@ def phone_with_unsaved_changes(open_page, server):
 def laptop_with_unsaved_changes(open_page, server):
     laptop = open_page("/editor", DESKTOP)
     laptop.wait_for_selector("body[data-ready]")
-    laptop.click('.palette-entry[data-widget-type="stock"]')
+    laptop.click('.palette-entry[data-widget-type="exchange_rate"]')
     eventually(server.read_draft)
     return laptop
 

@@ -11,7 +11,7 @@ import pytest
 from server.app import create_app
 from server.draft_store import DraftStore
 from server.layout_store import LayoutStore
-from server.layout_updating import brought_up_to_the_catalog
+from server.layout_updating import brought_up_to_the_catalog, without_widgets_of_a_kind_that_is_gone
 from server.layout_validation import validate_layout
 from server.widget_catalog import WidgetCatalog
 
@@ -74,10 +74,55 @@ def test_every_widget_on_every_screen_is_brought_up_to_date(default_layout, cata
 
 
 def test_what_updating_cannot_mend_is_left_for_the_rules(one_clock_layout, catalog):
-    one_clock_layout["screens"][0]["widgets"][0]["type"] = "a_widget_that_was_removed"
+    one_clock_layout["screens"][0]["widgets"][0]["size"] = "9x9"       # a size that was never there
     updated = brought_up_to_the_catalog(one_clock_layout, catalog)
     assert updated == one_clock_layout
     assert validate_layout(updated, catalog) != []
+
+
+# ---- A widget of a kind that the catalog no longer has ------------------------------------------------
+#
+# The stand-in for it here is "sundial". A layout that has one is kept, without it.
+
+A_SUNDIAL = {"type": "sundial", "size": "2x1", "col": 4, "row": 3, "settings": {"shadow": "long"}}
+
+
+def test_a_widget_of_a_kind_that_is_gone_is_dropped_and_the_rest_stays(one_clock_layout, catalog):
+    the_clock = copy.deepcopy(one_clock_layout["screens"][0]["widgets"][0])
+    one_clock_layout["screens"][0]["widgets"].append(dict(A_SUNDIAL))
+    assert validate_layout(one_clock_layout, catalog) != []            # as it is, the rules refuse it whole
+
+    updated = brought_up_to_the_catalog(one_clock_layout, catalog)
+    assert updated["screens"][0]["widgets"] == [the_clock]
+    assert validate_layout(updated, catalog) == []
+    assert len(one_clock_layout["screens"][0]["widgets"]) == 2         # the one that was handed in is not changed
+
+
+def test_it_is_dropped_from_every_screen_and_a_screen_may_be_left_empty(one_clock_layout, catalog):
+    one_clock_layout["screens"].append({"background": "calm-sea", "widgets": [dict(A_SUNDIAL), dict(A_SUNDIAL, col=0)]})
+    one_clock_layout["screens"][0]["widgets"].insert(0, dict(A_SUNDIAL))
+    updated = brought_up_to_the_catalog(one_clock_layout, catalog)
+    assert [len(screen["widgets"]) for screen in updated["screens"]] == [1, 0]
+    assert validate_layout(updated, catalog) == []
+
+
+def test_the_place_it_leaves_is_free_for_another_widget(one_clock_layout, catalog):
+    """Dropping is all that happens: nothing is moved into the place, and nothing overlaps."""
+    one_clock_layout["screens"][0]["widgets"].append(dict(A_SUNDIAL))
+    updated = brought_up_to_the_catalog(one_clock_layout, catalog)
+    updated["screens"][0]["widgets"].append(
+        {"type": "weather", "size": "2x1", "col": 4, "row": 3, "settings": {"city": "Haifa", "units": "celsius"}})
+    assert validate_layout(updated, catalog) == []
+
+
+def test_a_layout_that_an_editor_sends_loses_only_such_a_widget(one_clock_layout, catalog):
+    one_clock_layout["screens"][0]["widgets"].append(dict(A_SUNDIAL))
+    one_clock_layout["screens"][0]["widgets"][0]["settings"]["an_old_setting"] = True
+    kept = without_widgets_of_a_kind_that_is_gone(one_clock_layout, catalog)
+    assert [widget["type"] for widget in kept["screens"][0]["widgets"]] == ["clock"]
+    # Nothing else is mended for it: what else is wrong, the rules say, and the page hears of it.
+    assert kept["screens"][0]["widgets"][0]["settings"]["an_old_setting"] is True
+    assert validate_layout(kept, catalog) != []
 
 
 @pytest.mark.parametrize("not_a_layout", [None, "a layout", 12, [], {}, {"screens": "two"}, {"screens": [None, 5]},
@@ -101,7 +146,9 @@ def test_a_layout_saved_the_old_way_is_still_the_saved_layout_after_the_change(c
         updater=lambda layout: brought_up_to_the_catalog(layout, catalog),
     )
     current = store.current()
-    assert current.revision == 7                         # the same layout, not the one the app starts with
+    # The user's layout, not the one the app starts with. It was mended, which makes it a new
+    # layout for the device: the next revision.
+    assert current.revision == 8
     assert settings_of_the_clock(current.layout) == {"format": "12h", "show_seconds": True}
 
 
@@ -125,12 +172,60 @@ def test_the_whole_server_keeps_a_layout_that_was_saved_the_old_way(config, save
     client = create_app(config).test_client()
 
     for_the_pages = client.get("/api/layout").get_json()
-    assert for_the_pages["revision"] == 7
+    assert for_the_pages["revision"] == 8                # mended: a new layout for the device
     assert settings_of_the_clock(for_the_pages["layout"]) == {"format": "12h", "show_seconds": True}
 
     for_the_device = client.get("/api/device/layout").get_json()
-    assert for_the_device["revision"] == 7
+    assert for_the_device["revision"] == 8
     assert for_the_device["screens"][0]["widgets"][0]["settings"] == {"format": "12h", "show_seconds": True}
+
+
+# ---- A layout that was mended is a new layout for the device -------------------------------------------
+
+def with_a_sundial(layout):
+    layout = copy.deepcopy(layout)
+    layout["screens"][0]["widgets"].append(dict(A_SUNDIAL))
+    return layout
+
+
+def test_the_device_is_told_of_a_layout_that_lost_a_widget_and_fetches_it(config, one_clock_layout):
+    """The device has revision 7, with the sundial. After the server starts without sundials,
+    the heartbeat's answer names another revision, so the device fetches, and the sundial is gone."""
+    write_as_saved(config, with_a_sundial(one_clock_layout))
+    client = create_app(config).test_client()
+
+    answer = client.post("/api/device/heartbeat", json={"has": {"layout_revision": 7}}).get_json()
+    assert answer["layout"] == {"revision": 8}
+    fetched = client.get("/api/device/layout").get_json()
+    assert fetched["revision"] == 8
+    assert [widget["type"] for widget in fetched["screens"][0]["widgets"]] == ["clock"]
+
+
+def test_the_mended_layout_is_written_back_and_is_not_mended_again_at_every_start(config, one_clock_layout):
+    write_as_saved(config, with_a_sundial(one_clock_layout))
+    create_app(config)
+    on_disk = json.loads(config.saved_layout_path.read_text(encoding="utf-8"))
+    assert on_disk["revision"] == 8
+    assert [widget["type"] for widget in on_disk["layout"]["screens"][0]["widgets"]] == ["clock"]
+    assert on_disk["saved_at"] == "2026-12-01T10:00:00+00:00"      # the user did not save: that time stays
+
+    for _ in range(3):                                           # the server starts again, and again
+        assert create_app(config).test_client().get("/api/layout").get_json()["revision"] == 8
+
+
+def test_a_layout_that_needs_no_mending_keeps_its_revision(config, one_clock_layout):
+    write_as_saved(config, one_clock_layout)
+    assert create_app(config).test_client().get("/api/layout").get_json()["revision"] == 7
+    assert json.loads(config.saved_layout_path.read_text(encoding="utf-8"))["revision"] == 7
+
+
+def test_an_editor_page_that_still_has_such_a_widget_can_save_and_the_widget_is_left_out(config, one_clock_layout):
+    from live_channel import save_as_an_editor
+    app = create_app(config)
+    steps = save_as_an_editor(app, with_a_sundial(one_clock_layout))
+    assert steps["draft"][0] == 200 and steps["save"][0] == 200
+    saved = app.test_client().get("/api/layout").get_json()["layout"]
+    assert [widget["type"] for widget in saved["screens"][0]["widgets"]] == ["clock"]
 
 
 def test_an_editor_that_still_sends_the_old_setting_is_told(config, saved_the_old_way):
@@ -176,6 +271,6 @@ def test_a_layout_saved_with_a_hebrew_city_is_still_the_users_layout_after_a_res
     config.saved_layout_path.write_text(json.dumps(saved), encoding="utf-8")
 
     answer = create_app(config).test_client().get("/api/layout").get_json()
-    assert answer["revision"] == 3                    # not the layout the server starts with
+    assert answer["revision"] == 4                    # the user's layout, mended: the revision after 3
     assert city_of(answer["layout"]) == "Haifa"
 
