@@ -18,13 +18,16 @@ from flask import Blueprint, jsonify, request
 
 from .display_characters import can_be_shown
 from .widget_catalog import WidgetCatalog
-from .widget_values import WidgetValues
+from .widget_values import CHECKING, COULD_NOT_CHECK, WidgetValues
 
 # A display has room for 12 small widgets on a screen. More than this is no display.
 MOST_OF_EACH = 30
 ASK_AGAIN_IN_SECONDS = 60
 # The first answer may have nothing yet: the value is being fetched. The page comes back soon.
 ASK_AGAIN_SOON_SECONDS = 2
+# A service that did not answer is tried again after a minute (value_keeper.py). A page that
+# waits for it looks in more often than usual, to know as soon as it is back.
+ASK_AGAIN_WHILE_A_SERVICE_IS_DOWN_SECONDS = 15
 
 
 def create_widget_values_api(widget_values: WidgetValues, catalog: WidgetCatalog) -> Blueprint:
@@ -49,9 +52,14 @@ def create_widget_values_api(widget_values: WidgetValues, catalog: WidgetCatalog
             return jsonify({"errors": ['A rate is asked for as "USD-ILS", with currencies that the widget offers.']}), 400
 
         values = widget_values.of(cities, pairs)
-        is_waiting = any(entry["found"] is None for entry in values["weather"]) \
-            or any(entry["rate"] is None for entry in values["exchange_rates"])
-        return jsonify({**values, "ask_again_in_seconds": ASK_AGAIN_SOON_SECONDS if is_waiting else ASK_AGAIN_IN_SECONDS})
+        states = {entry["state"] for entry in values["weather"]}
+        if CHECKING in states:
+            ask_again_in = ASK_AGAIN_SOON_SECONDS
+        elif COULD_NOT_CHECK in states or any(entry["rate"] is None for entry in values["exchange_rates"]):
+            ask_again_in = ASK_AGAIN_WHILE_A_SERVICE_IS_DOWN_SECONDS
+        else:
+            ask_again_in = ASK_AGAIN_IN_SECONDS
+        return jsonify({**values, "ask_again_in_seconds": ask_again_in})
 
     return widget_values_api
 

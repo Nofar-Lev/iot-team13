@@ -18,7 +18,11 @@ export function setUpSaveBar({ saveButton, discardButton, unsavedMark }, state, 
   async function run(saveOrDiscard) {
     const whenDone = saveOrDiscard();
     refresh();
+    // A line moves under the buttons while the server is asked: a Save may be waiting for a
+    // city to be checked, which takes a moment.
+    saveButton.parentElement.classList.add("is-waiting");
     await whenDone;
+    saveButton.parentElement.classList.remove("is-waiting");
     refresh();
   }
 

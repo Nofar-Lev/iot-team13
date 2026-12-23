@@ -201,7 +201,12 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
 
   // --- Saving, discarding, and leaving ------------------------------------------------------------
 
-  const saving = createSaving({ state, session, isDeviceOnline });
+  // Save waits for a city that the widget's options are still having checked. The options
+  // screen is made further down, so it is looked up when Save is pressed.
+  let widgetOptionsScreen = null;
+  const saving = createSaving({
+    state, session, isDeviceOnline, whenChecked: () => (widgetOptionsScreen ? widgetOptionsScreen.settled() : true),
+  });
   // Home was pressed. With unsaved changes, the user chooses what happens to them first.
   const leave = createLeaving({ state, saving, dialog, goHome });
 
@@ -213,6 +218,7 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
   let router = null;
   const backToMainMenu = () => router.backToMainMenu();
 
+  widgetOptionsScreen = createWidgetOptionsScreen({ panel, state, widgetValues, onBack: backToMainMenu });
   router = createPanelRouter({
     state,
     screens: {
@@ -237,7 +243,7 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
       widgetSizes: createWidgetSizesScreen({
         panel, state, catalog, demoData, makeCarriable, onBack: () => router.openAddWidget(),
       }),
-      widgetOptions: createWidgetOptionsScreen({ panel, state, onBack: backToMainMenu }),
+      widgetOptions: widgetOptionsScreen,
       backgrounds: createBackgroundsScreen({ panel, state, catalog, onBack: backToMainMenu }),
     },
   });

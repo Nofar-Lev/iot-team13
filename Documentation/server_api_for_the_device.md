@@ -118,7 +118,8 @@ when two widgets ask for it. A widget with no entry, or with a value that is `nu
 |---|---|
 | `widget_values.weather` | One entry for each city of the layout's weather widgets |
 | `city` | The city, written exactly as in the widget's setting |
-| `found` | `true`: these are its values. `false`: the weather service knows no city of this name. `null`: not known yet |
+| `found` | `true`: these are its values. `false`: the weather service knows no city of this name. `null`: not known |
+| `state` | The same in more detail, for the web app's editors: `found`, `not_found`, `checking` (it is being fetched right now) or `could_not_check` (the weather service does not answer). The device does not need it: `found` and the values are enough |
 | `as_of` | When the server fetched the value, in the device's time. `null` if there is none |
 | `temperature_celsius` | The temperature now, **always in Celsius**. A widget set to `fahrenheit` shows `C × 9 / 5 + 32` |
 | `high_celsius`, `low_celsius` | Today's highest and lowest, in Celsius. The `2x2` size shows them |
@@ -226,7 +227,7 @@ knew.
   "widget_values": {
     "weather": [
       {
-        "city": "Haifa", "found": true, "as_of": "2026-12-03T17:43:58",
+        "city": "Haifa", "found": true, "state": "found", "as_of": "2026-12-03T17:43:58",
         "temperature_celsius": 23.0, "high_celsius": 26.0, "low_celsius": 17.0,
         "condition": "partly_cloudy", "condition_label": "Partly cloudy"
       }

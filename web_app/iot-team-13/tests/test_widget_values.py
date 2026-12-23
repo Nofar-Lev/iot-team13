@@ -41,7 +41,7 @@ def it():
 
 def test_a_weather_widget_gets_the_weather_of_its_city(it):
     assert it.of([weather("Haifa")]) == {
-        "weather": [{"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER}],
+        "weather": [{"city": "Haifa", "found": True, "state": "found", "as_of": "2026-12-02T12:15:00", **THE_WEATHER}],
         "exchange_rates": []}
 
 
@@ -102,12 +102,12 @@ def test_temperatures_are_in_celsius_whatever_the_widget_is_set_to(it):
 
 def test_a_city_that_the_service_does_not_know_is_said_so(it):
     assert it.of([weather(NO_SUCH_CITY)])["weather"] == [
-        {"city": NO_SUCH_CITY, "found": False, "as_of": "2026-12-02T12:15:00", **NOT_KNOWN_WEATHER}]
+        {"city": NO_SUCH_CITY, "found": False, "state": "not_found", "as_of": "2026-12-02T12:15:00", **NOT_KNOWN_WEATHER}]
 
 
 def test_without_a_source_nothing_is_known():
     values = Everything(with_a_source=False).of([weather("Haifa"), rate("USD", "ILS")])
-    assert values["weather"] == [{"city": "Haifa", "found": None, "as_of": None, **NOT_KNOWN_WEATHER}]
+    assert values["weather"] == [{"city": "Haifa", "found": None, "state": "could_not_check", "as_of": None, **NOT_KNOWN_WEATHER}]
     assert values["exchange_rates"] == [{"from": "USD", "to": "ILS", "as_of": None, "rate": None}]
 
 
@@ -125,9 +125,47 @@ def test_when_the_service_is_down_the_last_weather_stays_with_its_time_until_it_
     it.of([weather("Haifa")])
     it.weather.is_down = True
     it.clock.set("2026-12-02 14:00")
-    assert it.of([weather("Haifa")])["weather"][0] == {"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER}
+    assert it.of([weather("Haifa")])["weather"][0] == {"city": "Haifa", "found": True, "state": "found", "as_of": "2026-12-02T12:15:00", **THE_WEATHER}
     it.clock.set("2026-12-02 15:15")          # three hours old
-    assert it.of([weather("Haifa")])["weather"][0] == {"city": "Haifa", "found": None, "as_of": None, **NOT_KNOWN_WEATHER}
+    assert it.of([weather("Haifa")])["weather"][0] == {"city": "Haifa", "found": None, "state": "could_not_check", "as_of": None, **NOT_KNOWN_WEATHER}
+
+
+# ---- Which of four things is true of a city ------------------------------------------------------------
+
+def state_of(values, city="Haifa"):
+    return values.for_layout(layout_of([weather(city)]))["weather"][0]["state"]
+
+
+def test_a_city_is_being_checked_until_the_fetch_comes_back():
+    clock, waiting = ClockTheTestSets("2026-12-02 12:15"), []
+    values = WidgetValues(clock, "Asia/Jerusalem", weather=TheSameWeatherEverywhere(), run_aside=waiting.append)
+    assert state_of(values) == "checking"
+    assert state_of(values) == "checking"          # and still, while nothing came back
+    waiting.pop()()                                # the fetch comes back
+    assert state_of(values) == "found"
+
+
+def test_a_city_that_the_service_does_not_know_is_not_found(it):
+    assert state_of(it.values, NO_SUCH_CITY) == "not_found"
+
+
+def test_when_the_service_does_not_answer_the_city_could_not_be_checked(it):
+    it.weather.is_down = True
+    assert state_of(it.values) == "could_not_check"
+    it.clock.set("2026-12-02 12:16")               # it is tried again after a minute
+    it.weather.is_down = False
+    assert state_of(it.values) == "found"
+
+
+def test_a_city_that_was_found_stays_found_while_the_service_is_down(it):
+    assert state_of(it.values) == "found"
+    it.weather.is_down = True
+    it.clock.set("2026-12-02 13:00")
+    assert state_of(it.values) == "found"          # its weather is 45 minutes old, and still handed out
+
+
+def test_with_no_source_nobody_can_check():
+    assert state_of(Everything(with_a_source=False).values) == "could_not_check"
 
 
 @pytest.mark.parametrize("layout", [None, "a layout", {}, {"screens": "none"}, {"screens": [None, {"widgets": [None, {"type": "weather"}]}]},
@@ -147,7 +185,7 @@ def test_every_heartbeat_carries_the_values_of_the_saved_layout(config):
 
     first = client.post("/api/device/heartbeat").get_json()["widget_values"]
     assert first == {
-        "weather": [{"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER}],
+        "weather": [{"city": "Haifa", "found": True, "state": "found", "as_of": "2026-12-02T12:15:00", **THE_WEATHER}],
         "exchange_rates": [{"from": "USD", "to": "ILS", "as_of": "2026-12-02T12:15:00", "rate": 3.7037}]}
     assert client.post("/api/device/heartbeat").get_json()["widget_values"] == first      # and the next one too
 
@@ -155,7 +193,7 @@ def test_every_heartbeat_carries_the_values_of_the_saved_layout(config):
 def test_a_server_that_was_not_told_to_fetch_asks_nobody_and_says_not_known(config):
     assert config.fetch_widget_values is False       # so that no test asks a real service by accident
     values = create_app(config).test_client().post("/api/device/heartbeat").get_json()["widget_values"]
-    assert values["weather"] == [{"city": "Haifa", "found": None, "as_of": None, **NOT_KNOWN_WEATHER}]
+    assert values["weather"] == [{"city": "Haifa", "found": None, "state": "could_not_check", "as_of": None, **NOT_KNOWN_WEATHER}]
     assert values["exchange_rates"] == [{"from": "USD", "to": "ILS", "as_of": None, "rate": None}]
 
 

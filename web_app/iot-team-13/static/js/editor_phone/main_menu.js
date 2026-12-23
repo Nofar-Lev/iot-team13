@@ -48,7 +48,12 @@ export function createMainMenuScreen({ panel, state, onAddWidget, onBackgrounds,
 
   addWidget.button.addEventListener("click", onAddWidget);
   backgrounds.button.addEventListener("click", onBackgrounds);
-  saveButton.addEventListener("click", onSave);
+  saveButton.addEventListener("click", async () => {
+    // A line moves under the button while the server is asked.
+    saveButton.classList.add("is-waiting");
+    await onSave();
+    saveButton.classList.remove("is-waiting");
+  });
 
   home.button.addEventListener("click", onGoHome);
 

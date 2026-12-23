@@ -3,12 +3,19 @@
 Their values are the example values the pages always showed (data/demo_data.json): 23 degrees
 and partly cloudy, whatever the city, and the same rates every day.
 """
+import time
+
 from server.outside_services import OutsideServiceFailed
 from server.widget_values import WidgetValues
 
 THE_WEATHER = {"temperature_celsius": 23.0, "high_celsius": 26.0, "low_celsius": 17.0,
                "condition": "partly_cloudy", "condition_label": "Partly cloudy"}
 NO_SUCH_CITY = "Nowhereville"
+# For this city the weather service does not answer at all.
+CITY_THAT_CANNOT_BE_CHECKED = "Unreachable"
+# And for this one it takes its time, so that a page can be seen waiting.
+SLOW_CITY = "Slowville"
+SLOW_CITY_TAKES_SECONDS = 1.5
 WORTH_IN_DOLLARS = {"USD": 1.0, "EUR": 1.08, "GBP": 1.27, "ILS": 0.27}
 
 
@@ -19,8 +26,10 @@ class TheSameWeatherEverywhere:
 
     def weather_in(self, city):
         self.asked.append(city)
-        if self.is_down:
+        if self.is_down or city == CITY_THAT_CANNOT_BE_CHECKED:
             raise OutsideServiceFailed("the stand-in weather service is down")
+        if city == SLOW_CITY:
+            time.sleep(SLOW_CITY_TAKES_SECONDS)
         return None if city == NO_SUCH_CITY else dict(THE_WEATHER)
 
 

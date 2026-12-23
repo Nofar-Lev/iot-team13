@@ -11,6 +11,10 @@ screen stands still during every request of its own. So:
 
 A fetch that fails changes nothing: the last value stays until it is too old, and the next
 try waits a while, so that a service that is down is not asked again every two seconds.
+
+    could_not_fetch(key)   whether the last try for this key failed. With no value to hand
+                           out, that is the difference between "it is being fetched" and
+                           "the service does not answer".
 """
 from __future__ import annotations
 
@@ -56,6 +60,7 @@ class ValueKeeper:
         self._kept: dict[Hashable, Kept] = {}
         self._last_try: dict[Hashable, datetime] = {}
         self._being_fetched: set[Hashable] = set()
+        self._failed: set[Hashable] = set()      # the keys whose last try failed
 
     def latest(self, key: Hashable) -> Optional[Kept]:
         """The last value for this key and when it was fetched. None: not known, or too old."""
@@ -77,6 +82,11 @@ class ValueKeeper:
             return None
         return kept
 
+    def could_not_fetch(self, key: Hashable) -> bool:
+        """Whether the last try for this key failed, and none has worked since."""
+        with self._lock:
+            return key in self._failed
+
     def _fetch_and_keep(self, key: Hashable) -> None:
         try:
             value = self._fetch(key)
@@ -84,12 +94,15 @@ class ValueKeeper:
             log.warning("A value could not be fetched (%r): %s", key, problem)
             with self._lock:
                 self._being_fetched.discard(key)
+                self._failed.add(key)
             return
         with self._lock:
             self._kept.pop(key, None)                 # so that the newest is last
             self._kept[key] = Kept(value, self._clock())
             self._being_fetched.discard(key)
+            self._failed.discard(key)
             while len(self._kept) > MOST_KEYS:
                 oldest = next(iter(self._kept))
                 del self._kept[oldest]
                 self._last_try.pop(oldest, None)
+                self._failed.discard(oldest)

@@ -3,7 +3,10 @@ import pytest
 
 from reminder_helpers import ClockTheTestSets
 from server.app import create_app
-from stand_in_values import NO_SUCH_CITY, THE_WEATHER, stand_in_widget_values
+from server.widget_values import WidgetValues
+from stand_in_values import (
+    CITY_THAT_CANNOT_BE_CHECKED, NO_SUCH_CITY, THE_WEATHER, TheSameWeatherEverywhere, stand_in_widget_values,
+)
 
 NOT_KNOWN_WEATHER = {"temperature_celsius": None, "high_celsius": None, "low_celsius": None,
                      "condition": None, "condition_label": None}
@@ -21,8 +24,8 @@ def test_a_page_asks_for_the_cities_and_the_rates_that_it_shows(client):
     assert answer.headers["Cache-Control"] == "no-store"
     assert answer.get_json() == {
         "weather": [
-            {"city": "Haifa", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER},
-            {"city": "Tel Aviv", "found": True, "as_of": "2026-12-02T12:15:00", **THE_WEATHER},
+            {"city": "Haifa", "found": True, "state": "found", "as_of": "2026-12-02T12:15:00", **THE_WEATHER},
+            {"city": "Tel Aviv", "found": True, "state": "found", "as_of": "2026-12-02T12:15:00", **THE_WEATHER},
         ],
         "exchange_rates": [
             {"from": "USD", "to": "ILS", "as_of": "2026-12-02T12:15:00", "rate": 3.7037},
@@ -48,15 +51,34 @@ def test_the_same_thing_asked_twice_is_answered_once(client):
 
 def test_a_city_that_is_not_found_is_said_so_and_is_no_reason_to_hurry(client):
     answer = client.get(f"/api/widget-values?city={NO_SUCH_CITY}").get_json()
-    assert answer["weather"] == [{"city": NO_SUCH_CITY, "found": False, "as_of": "2026-12-02T12:15:00", **NOT_KNOWN_WEATHER}]
+    assert answer["weather"] == [{"city": NO_SUCH_CITY, "found": False, "state": "not_found", "as_of": "2026-12-02T12:15:00", **NOT_KNOWN_WEATHER}]
     assert answer["ask_again_in_seconds"] == 60
 
 
-def test_while_a_value_is_still_being_fetched_the_page_is_told_to_come_back_soon(config):
-    without_sources = create_app(config).test_client()       # nothing is ever fetched here
-    answer = without_sources.get("/api/widget-values?city=Haifa&rate=USD-ILS").get_json()
-    assert answer["weather"][0]["found"] is None and answer["exchange_rates"][0]["rate"] is None
-    assert answer["ask_again_in_seconds"] == 2
+def test_while_a_city_is_being_checked_the_page_is_told_to_come_back_soon(config):
+    clock, waiting = ClockTheTestSets("2026-12-02 12:15"), []
+    values = WidgetValues(clock, "Asia/Jerusalem", weather=TheSameWeatherEverywhere(), run_aside=waiting.append)
+    client = create_app(config, clock=clock, widget_values=values).test_client()
+
+    answer = client.get("/api/widget-values?city=Haifa").get_json()
+    assert (answer["weather"][0]["state"], answer["ask_again_in_seconds"]) == ("checking", 2)
+    waiting.pop()()                                # the fetch comes back
+    answer = client.get("/api/widget-values?city=Haifa").get_json()
+    assert (answer["weather"][0]["state"], answer["ask_again_in_seconds"]) == ("found", 60)
+
+
+def test_a_city_that_could_not_be_checked_is_told_apart_from_one_that_is_not_found(client):
+    answer = client.get(f"/api/widget-values?city={CITY_THAT_CANNOT_BE_CHECKED}&city={NO_SUCH_CITY}").get_json()
+    assert [entry["state"] for entry in answer["weather"]] == ["could_not_check", "not_found"]
+    assert [entry["found"] for entry in answer["weather"]] == [None, False]
+    # The service is tried again after a minute: the page looks in more often than usual.
+    assert answer["ask_again_in_seconds"] == 15
+
+
+def test_a_server_with_no_source_says_that_it_could_not_check(config):
+    answer = create_app(config).test_client().get("/api/widget-values?city=Haifa&rate=USD-ILS").get_json()
+    assert answer["weather"][0]["state"] == "could_not_check" and answer["exchange_rates"][0]["rate"] is None
+    assert answer["ask_again_in_seconds"] == 15
 
 
 @pytest.mark.parametrize("asked, words", [

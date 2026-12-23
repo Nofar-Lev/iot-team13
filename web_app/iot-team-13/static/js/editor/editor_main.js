@@ -175,10 +175,11 @@ function buildEditor({ catalog, demoData, reminders, widgetValues, displayView, 
     onPointerDown: dragging.pressOnPaletteEntry,
   });
   setUpScreensBar(document.getElementById("screens-bar"), state);
-  setUpWidgetSettingsForm(document.getElementById("settings-panel"), state);
+  const settingsForm = setUpWidgetSettingsForm(document.getElementById("settings-panel"), state, { widgetValues });
   setUpBackgroundPicker(document.getElementById("background-picker"), state, catalog);
 
-  const saving = createSaving({ state, session, isDeviceOnline });
+  // Save waits for a city that the settings form is still having checked.
+  const saving = createSaving({ state, session, isDeviceOnline, whenChecked: settingsForm.settled });
   setUpSaveBar(
     {
       saveButton: document.getElementById("save-button"),

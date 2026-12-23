@@ -19,6 +19,14 @@ the city, or the two currencies. A value that is not known is null, and the widg
 yet, the service does not answer and what was kept is too old, or there is no source for it.
 "found" is false when the service knows no such city.
 
+A city's entry also says, in "state", which of four things is true of it. An editor needs
+all four, to accept a city only when it is one, and to say why when it does not:
+
+    "found"             these are its values
+    "not_found"         the weather service was asked, and knows no city of this name
+    "checking"          it is being fetched right now: ask again in a moment
+    "could_not_check"   the weather service does not answer, so nobody knows
+
 Temperatures are in Celsius. A widget that is set to Fahrenheit turns them itself.
 """
 from __future__ import annotations
@@ -37,6 +45,7 @@ A_RATE_IS_FRESH_FOR, A_RATE_IS_TOO_OLD_AFTER = timedelta(hours=1), timedelta(day
 
 NOT_KNOWN_WEATHER = {"temperature_celsius": None, "high_celsius": None, "low_celsius": None,
                      "condition": None, "condition_label": None}
+FOUND, NOT_FOUND, CHECKING, COULD_NOT_CHECK = "found", "not_found", "checking", "could_not_check"
 
 
 class WidgetValues:
@@ -71,10 +80,13 @@ class WidgetValues:
     def _weather_in(self, city: str) -> dict[str, Any]:
         kept = self._weather.latest(city) if self._weather else None
         if kept is None:
-            return {"city": city, "found": None, "as_of": None, **NOT_KNOWN_WEATHER}
+            # With no source at all, nobody will ever know: that is "could not check" too.
+            is_on_its_way = self._weather is not None and not self._weather.could_not_fetch(city)
+            return {"city": city, "found": None, "state": CHECKING if is_on_its_way else COULD_NOT_CHECK,
+                    "as_of": None, **NOT_KNOWN_WEATHER}
         if kept.value is None:    # the service knows no such city
-            return {"city": city, "found": False, "as_of": self._as_of(kept), **NOT_KNOWN_WEATHER}
-        return {"city": city, "found": True, "as_of": self._as_of(kept), **kept.value}
+            return {"city": city, "found": False, "state": NOT_FOUND, "as_of": self._as_of(kept), **NOT_KNOWN_WEATHER}
+        return {"city": city, "found": True, "state": FOUND, "as_of": self._as_of(kept), **kept.value}
 
     def _rate(self, from_currency: str, to_currency: str) -> dict[str, Any]:
         kept = self._rates.latest((from_currency, to_currency)) if self._rates else None

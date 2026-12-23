@@ -112,6 +112,23 @@ def test_when_the_service_is_back_the_value_is_too(it):
     assert it.latest() == 12
 
 
+def test_it_is_known_whether_the_last_try_failed(it):
+    assert not it.keeper.could_not_fetch("Haifa")          # nothing was tried yet
+    it.latest()
+    assert not it.keeper.could_not_fetch("Haifa")          # it is on its way
+    it.let_the_fetches_run()
+    assert not it.keeper.could_not_fetch("Haifa")          # it worked
+
+    del it.values["Haifa"]                                 # the service goes down
+    it.later(15)
+    it.latest(), it.let_the_fetches_run()
+    assert it.keeper.could_not_fetch("Haifa")
+    it.values["Haifa"] = 20                                # and comes back
+    it.later(1)
+    it.latest(), it.let_the_fetches_run()
+    assert not it.keeper.could_not_fetch("Haifa")
+
+
 def test_each_thing_is_kept_by_itself(it):
     it.values["Tel Aviv"] = 22
     it.latest("Haifa"), it.latest("Tel Aviv"), it.let_the_fetches_run()

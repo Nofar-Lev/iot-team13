@@ -57,7 +57,7 @@ def test_a_heartbeat_is_answered_with_the_time_and_what_is_newest(client):
         # For the widgets of the layout the server starts with. Nothing is fetched in the
         # tests, so nothing is known (test_widget_values.py has the rest).
         "widget_values": {
-            "weather": [{"city": "Haifa", "found": None, "as_of": None, "temperature_celsius": None,
+            "weather": [{"city": "Haifa", "found": None, "state": "could_not_check", "as_of": None, "temperature_celsius": None,
                          "high_celsius": None, "low_celsius": None, "condition": None, "condition_label": None}],
             "exchange_rates": [{"from": "USD", "to": "ILS", "as_of": None, "rate": None}],
         },

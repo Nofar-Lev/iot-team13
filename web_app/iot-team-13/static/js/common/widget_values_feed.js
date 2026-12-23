@@ -11,6 +11,9 @@
 //   - again after as long as the server says: a minute, or two seconds while a value is still
 //     being fetched;
 //   - when the page comes back to the front: a phone puts a page to sleep, timers included.
+//
+// An editor also has it check a city that is not in the layout yet: the one that is being
+// typed, which becomes the widget's city only if the weather service knows it.
 
 import { oneAtATime } from "./one_at_a_time.js";
 import { fetchWidgetValues } from "./server_api.js";
@@ -45,10 +48,18 @@ const nameOf = (from, to) => `${from}-${to}`;
  *   weatherIn(city)   the weather's entry for this city as the server gave it, or null if
  *                     there is none yet
  *   rate(from, to)    the entry of this exchange rate, or null
- *   subscribe(onChange)   onChange() is called whenever new values arrived
+ *   subscribe(onChange)   onChange() is called whenever new values arrived, and when the
+ *                     server could not be reached
+ *   check(city)       have this city checked too, though no widget has it yet
+ *   stopChecking()    the city that was being checked is no longer of interest
+ *   stateOf(city)     "found", "not_found", "checking" or "could_not_check" (the server's
+ *                     widget_values.py). "could_not_check" also when our own server could
+ *                     not be reached; "checking" while no answer has come yet
  */
 export function createWidgetValuesFeed() {
-  let needed = { cities: [], pairs: [] };
+  let needed = { cities: [], pairs: [] };      // what the layout needs
+  let cityToCheck = null;                      // and one city more, that an editor asked about
+  let couldNotReachTheServer = false;
   let weather = new Map();     // by the city's name
   let rates = new Map();       // by "USD-ILS"
   let nextAsk = null;
@@ -61,17 +72,20 @@ export function createWidgetValuesFeed() {
 
   const refresh = oneAtATime(async () => {
     clearTimeout(nextAsk);
-    if (needed.cities.length === 0 && needed.pairs.length === 0) return;
+    const cities = cityToCheck === null || needed.cities.includes(cityToCheck) ? needed.cities : [...needed.cities, cityToCheck];
+    if (cities.length === 0 && needed.pairs.length === 0) return;
     try {
-      const answer = await fetchWidgetValues(needed.cities, needed.pairs);
+      const answer = await fetchWidgetValues(cities, needed.pairs);
       weather = new Map(answer.weather.map((entry) => [entry.city, entry]));
       rates = new Map(answer.exchange_rates.map((entry) => [nameOf(entry.from, entry.to), entry]));
-      for (const listener of listeners) listener();
+      couldNotReachTheServer = false;
       askAgainIn(answer.ask_again_in_seconds);
     } catch (problem) {
       console.error(problem);     // what the page has stays
+      couldNotReachTheServer = true;
       askAgainIn(TRY_AGAIN_SECONDS);
     }
+    for (const listener of listeners) listener();
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -93,6 +107,21 @@ export function createWidgetValuesFeed() {
     rate: (from, to) => rates.get(nameOf(from, to)) ?? null,
     subscribe(onChange) {
       listeners.push(onChange);
+    },
+    check(city) {
+      if (city === cityToCheck) return;
+      cityToCheck = city;
+      // A moment after the last letter, like a change of the layout.
+      clearTimeout(nextAsk);
+      nextAsk = setTimeout(refresh, AFTER_THE_LAST_CHANGE_MS);
+    },
+    stopChecking() {
+      cityToCheck = null;
+    },
+    stateOf(city) {
+      const entry = weather.get(city);
+      if (entry) return entry.state;
+      return couldNotReachTheServer ? "could_not_check" : "checking";
     },
   };
 }
