@@ -8,7 +8,7 @@ internet connection.
 
 | Folder | What it is |
 |---|---|
-| [`smart_screen/`](smart_screen/) | **The device's program:** `smart_screen.ino`. `secrets_example.h` is the pattern for `secrets.h`, which holds the Wi-Fi name, its password and the server's address and is never committed |
+| [`smart_screen/`](smart_screen/) | **The device's program:** `smart_screen.ino`, with the Voice page in `voice_page.h/.cpp` (the page and its buttons), `voice_net.h/.cpp` (requests to the server in the background, one at a time) and `voice_mic.h/.cpp` (recording from the microphone). `secrets_example.h` is the pattern for `secrets.h`, which holds the Wi-Fi name, its password and the server's address and is never committed. `#define POC_DEMO 1` near the top gives short ringing times for a demonstration (rings 10 s, snooze 20 s); `0` gives the real ones (60 s, 5 min). `secrets_example.h` is the pattern for `secrets.h`, which holds the Wi-Fi name, its password and the server's address and is never committed |
 | [`ESP32_development_steps/`](ESP32_development_steps/) | The steps the program was built in, each a program that runs by itself and adds one part to the one before: the first heartbeat, the heartbeat loop, the screen lying on its side, the reminders, ringing and reports, and the layout in four pieces |
 
 ## Where it is described
@@ -17,7 +17,6 @@ internet connection.
   the time with no internet, what is saved, ringing and its reports, drawing the layout.
 - [How to build it and upload it](../Documentation/arduino_setup.md): the board package, the
   libraries and their versions, the Tools menu, `secrets.h`, and the problems met on the way.
-- [The wiring](../Documentation/connection%20diagram/README.md): the clock unit and the room
-  sensor, with every wire.
+- [The wiring](../Documentation/connection%20diagram/README.md): : the clock unit on P3, the room sensor on P1 and the microphone on P2, with every wire.
 - [What the server gives the device](../Documentation/server_api_for_the_device.md): every
   address the program calls, and what comes back.
