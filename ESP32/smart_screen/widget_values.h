@@ -16,6 +16,15 @@
 #pragma once
 #include <ArduinoJson.h>
 
+// 1: everything about the widgets' values is told on the Serial Monitor, in lines that start with
+// "  widgets:". For the first runs on the board. 0: nothing is printed.
+#define WIDGETS_DEBUG 1
+#if WIDGETS_DEBUG
+  #define WIDGETS_SAY(...) Serial.printf(__VA_ARGS__)
+#else
+  #define WIDGETS_SAY(...) do {} while (0)
+#endif
+
 static const int MOST_CITIES = 12;   // more than a layout is likely to have; the rest are left out
 static const int MOST_RATES  = 9;    // every pair that the editor offers
 
@@ -41,5 +50,5 @@ bool widgetValuesTake(JsonVariantConst values);
 const WeatherValue *weatherIn(const char *city);
 const RateValue *rateOf(const char *from, const char *to);
 
-// One line on the Serial Monitor with everything that is kept
+// One line on the Serial Monitor with everything that is kept (only with WIDGETS_DEBUG)
 void widgetValuesPrint();

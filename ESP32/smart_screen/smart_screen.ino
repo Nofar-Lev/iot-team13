@@ -1581,6 +1581,8 @@ void finishHeartbeat() {
 
   // WIDGETS: the weather and the exchange rates come with every answer (widget_values.cpp).
   // For now they are kept and printed; the widgets do not show them yet.
+  WIDGETS_SAY("  widgets: the answer is %u bytes long; free memory %u bytes, the largest piece %u\n",
+              (unsigned)answer.size(), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
   widgetValuesTake(doc["widget_values"]);
   widgetValuesPrint();
 

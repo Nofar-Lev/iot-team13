@@ -34,7 +34,10 @@ static void readRate(JsonObjectConst entry, RateValue &r) {
 }
 
 bool widgetValuesTake(JsonVariantConst values) {
-  if (values.isNull()) return false;                       // an answer without them: keep what there is
+  if (values.isNull()) {                                   // an answer without them: keep what there is
+    WIDGETS_SAY("  widgets: NOT in this answer. The server does not send \"widget_values\": is it the newest server?\n");
+    return false;
+  }
 
   // Read into new lists first, and compare: the widgets are drawn again only for something new
   static WeatherValue newCities[MOST_CITIES];
@@ -49,11 +52,13 @@ bool widgetValuesTake(JsonVariantConst values) {
     if (newRateCount < MOST_RATES) readRate(entry, newRates[newRateCount++]);
     else leftOut++;
   }
-  if (leftOut > 0) Serial.printf("  widgets: %d values were left out, there is no room for them\n", leftOut);
+  if (leftOut > 0) WIDGETS_SAY("  widgets: %d values were left out, there is no room for them\n", leftOut);
 
   bool same = newCityCount == cityCount && newRateCount == rateCount
               && memcmp(newCities, cities, cityCount * sizeof(WeatherValue)) == 0
               && memcmp(newRates, rates, rateCount * sizeof(RateValue)) == 0;
+  WIDGETS_SAY("  widgets: in this answer, %d cities and %d rates: %s\n", newCityCount, newRateCount,
+              same ? "the same as before" : "SOMETHING NEW");
   if (same) return false;
 
   memcpy(cities, newCities, newCityCount * sizeof(WeatherValue));   cityCount = newCityCount;
@@ -80,9 +85,10 @@ static String shown(bool has, float number) {
   return has ? String(number, 1) : String("--");
 }
 
-// Such as:   widgets: Haifa: partly_cloudy "Partly cloudy" 23.4 C (high 26.1, low 17.0) | USD>ILS 3.3500
+// Such as:   widgets: kept: Haifa: partly_cloudy "Partly cloudy" 23.4 C (high 26.1, low 17.0) | USD>ILS 3.3500
 void widgetValuesPrint() {
-  Serial.print("  widgets:");
+  if (!WIDGETS_DEBUG) return;
+  Serial.print("  widgets: kept:");
   if (cityCount == 0 && rateCount == 0) Serial.print(" none");
   for (int i = 0; i < cityCount; i++) {
     const WeatherValue &w = cities[i];
