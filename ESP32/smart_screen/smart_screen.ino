@@ -52,6 +52,7 @@
 #include "voice_page.h"   // VOICE:
 #include "voice_net.h"    // VOICE: its requests, made in the background
 #include "voice_mic.h"    // VOICE: the microphone
+#include "widget_values.h" // WIDGETS: the weather and the exchange rates, as the server sends them
 
 // ---------- The ringing rules (step 5) ----------
 // POC_DEMO 1: short times for the presentation, so a whole ring -> snooze -> ... -> missed
@@ -1577,6 +1578,11 @@ void finishHeartbeat() {
   int newestLayout = doc["layout"]["revision"] | -1;
   Serial.printf("  took %lu ms, clock set to %s %s, layout revision %d (have %d), next in %.1f s\n",
                 took, date, timeOfDay, newestLayout, haveLayout ? layoutRevision : -1, waitSeconds);
+
+  // WIDGETS: the weather and the exchange rates come with every answer (widget_values.cpp).
+  // For now they are kept and printed; the widgets do not show them yet.
+  widgetValuesTake(doc["widget_values"]);
+  widgetValuesPrint();
 
   String newestReminders = doc["reminders"]["complete_up_to"] | "";
   if (!haveLayout || newestLayout != layoutRevision) fetchLayout();                 // 5.3

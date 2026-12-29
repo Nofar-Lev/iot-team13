@@ -121,7 +121,7 @@ drawn at x = col × 80, y = row × 80, 5 px inside its cells.
 | `date` | Floating; short (`Wed 16 Dec`) or long (`WEDNESDAY` over `16 December`); smaller font when too wide |
 | `reminders` | A card: `Today`, how many are to come, and up to 5 rows in order of time; passed ones in grey |
 | `room_climate` | A card: `Room` and the DHT11's values, like `19.8°C  53%`; °F when its `units` say so |
-| `weather`, `exchange_rate` | A card with its title and `--`: the program does not yet read the values that the server sends with every heartbeat |
+| `weather`, `exchange_rate` | A card with its title and `--`. The program takes the values that the server sends with every heartbeat (`widget_values.h/.cpp`), keeps them and prints them on the Serial Monitor; the widgets do not show them yet |
 | An unknown type | An empty card |
 
 **Background pictures.** Each JPEG (480 × 320, about 8.5 KB) is downloaded once, decoded once
@@ -148,7 +148,8 @@ stay on the device; the server knows nothing about them.
 ## Known limits
 
 - Weather and exchange rate show `--`: the server sends their values with every heartbeat
-  (`server_api_for_the_device.md`, section 3), and the program does not read them yet.
+  (`server_api_for_the_device.md`, section 3), and the program keeps them and prints them, but
+  the widgets do not show them yet.
 - Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters. The
   server therefore refuses a reminder's text that is not in English letters, digits and signs.
 - Pictures and waiting reports are kept in memory only, not across a restart.
