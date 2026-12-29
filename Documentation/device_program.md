@@ -122,7 +122,7 @@ drawn at x = col × 80, y = row × 80, 5 px inside its cells.
 | `reminders` | A card: `Today`, how many are to come, and up to 5 rows in order of time; passed ones in grey |
 | `room_climate` | A card: `Room` and the DHT11's values, like `19.8°C  53%`; °F when its `units` say so |
 | `exchange_rate` | A card with its two currencies and the rate, with two digits after the point, or `--` when the server has none. The rate is the one the server sent with the last heartbeat (`widget_values.h/.cpp`, `exchange_rate_widget.h/.cpp`) |
-| `weather` | A card with its title and `--`: the program keeps the weather that the server sends, and the widget does not show it yet |
+| `weather` | A card with the picture of the sky, the temperature and the city; the `2x2` size also has the sky in words and the day's highest and lowest. All of it is what the server sent with the last heartbeat: the server names the picture and the words, and the program only draws them (`weather_widget.h/.cpp`). The eleven pictures are inside the program (`sky_pictures.h/.cpp`), so one is there at once. A temperature the server did not send shows `--`; until the first answer, the picture is the one of "loading" |
 | An unknown type | An empty card |
 
 **Background pictures.** Each JPEG (480 × 320, about 8.5 KB) is downloaded once, decoded once
@@ -148,9 +148,10 @@ stay on the device; the server knows nothing about them.
 
 ## Known limits
 
-- The weather widget shows `--`: the server sends the weather with every heartbeat
-  (`server_api_for_the_device.md`, section 3), and the program keeps it, but the widget does
-  not show it yet.
+- The weather and the exchange rate are not kept over a restart: after one, their widgets
+  show `--` and the picture of "loading" until the first heartbeat is answered. The large
+  weather widget writes the temperature in the big font only when it fits: three digits, or a
+  temperature below zero, are written in the middle one.
 - Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters. The
   server therefore refuses a reminder's text that is not in English letters, digits and signs.
 - Pictures and waiting reports are kept in memory only, not across a restart.
