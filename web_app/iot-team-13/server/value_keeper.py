@@ -17,6 +17,8 @@ try waits a while, so that a service that is down is not asked again every two s
                            "the service does not answer".
     try_again_now(key)     a person asked for another try: the wait after a failure is over
                            for this key, and the next latest(key) fetches.
+    first_asked_at(key)    when this key was first asked for (or tried again): how long the
+                           first answer has been on its way.
 """
 from __future__ import annotations
 
@@ -63,11 +65,13 @@ class ValueKeeper:
         self._last_try: dict[Hashable, datetime] = {}
         self._being_fetched: set[Hashable] = set()
         self._failed: set[Hashable] = set()      # the keys whose last try failed
+        self._first_asked: dict[Hashable, datetime] = {}
 
     def latest(self, key: Hashable) -> Optional[Kept]:
         """The last value for this key and when it was fetched. None: not known, or too old."""
         now = self._clock()
         with self._lock:
+            self._first_asked.setdefault(key, now)
             kept = self._kept.get(key)
             is_due = kept is None or now - kept.fetched_at >= self._fresh_for
             was_just_tried = key in self._last_try and now - self._last_try[key] < self._try_again_after
@@ -96,6 +100,12 @@ class ValueKeeper:
             if key in self._failed:
                 self._last_try.pop(key, None)
                 self._failed.discard(key)      # it is on its way again, until it fails again
+                self._first_asked[key] = self._clock()
+
+    def first_asked_at(self, key: Hashable) -> Optional[datetime]:
+        """When this key was first asked for, or tried again at a person's wish. None if never."""
+        with self._lock:
+            return self._first_asked.get(key)
 
     def _fetch_and_keep(self, key: Hashable) -> None:
         try:
@@ -116,3 +126,4 @@ class ValueKeeper:
                 del self._kept[oldest]
                 self._last_try.pop(oldest, None)
                 self._failed.discard(oldest)
+                self._first_asked.pop(oldest, None)

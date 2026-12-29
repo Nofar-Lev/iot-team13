@@ -10,6 +10,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable
 
+# A widget says "Unknown" when its first answer has not come in ten seconds (widget_values.py),
+# but the question is not given up then: an answer that comes later is taken, and shown.
 LONGEST_WAIT_SECONDS = 8.0
 WHO_ASKS = "smart-screen-server"
 
