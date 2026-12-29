@@ -8,8 +8,9 @@ from stand_in_values import (
     CITY_THAT_CANNOT_BE_CHECKED, CITY_THAT_COMES_BACK, NO_SUCH_CITY, THE_WEATHER, TheSameWeatherEverywhere, stand_in_widget_values,
 )
 
-NOT_KNOWN_WEATHER = {"temperature_celsius": None, "high_celsius": None, "low_celsius": None,
-                     "condition": None, "condition_label": None}
+NOT_KNOWN_WEATHER = {"temperature_celsius": None, "high_celsius": None, "low_celsius": None}
+NOT_FOUND = {**NOT_KNOWN_WEATHER, "condition": "unknown", "condition_label": "City not found"}
+NOBODY_KNOWS = {**NOT_KNOWN_WEATHER, "condition": "unknown", "condition_label": "Unknown"}
 
 
 @pytest.fixture
@@ -51,7 +52,7 @@ def test_the_same_thing_asked_twice_is_answered_once(client):
 
 def test_a_city_that_is_not_found_is_said_so_and_is_no_reason_to_hurry(client):
     answer = client.get(f"/api/widget-values?city={NO_SUCH_CITY}").get_json()
-    assert answer["weather"] == [{"city": NO_SUCH_CITY, "found": False, "state": "not_found", "as_of": "2026-12-02T12:15:00", **NOT_KNOWN_WEATHER}]
+    assert answer["weather"] == [{"city": NO_SUCH_CITY, "found": False, "state": "not_found", "as_of": "2026-12-02T12:15:00", **NOT_FOUND}]
     assert answer["ask_again_in_seconds"] == 60
 
 

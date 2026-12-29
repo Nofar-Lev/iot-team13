@@ -258,21 +258,66 @@ when two widgets ask for it. A widget with no entry, or with a value that is `nu
 |---|---|
 | `widget_values.weather` | One entry for each city of the layout's weather widgets |
 | `city` | The city, written exactly as in the widget's setting |
-| `found` | `true`: these are its values. `false`: the weather service knows no city of this name. `null`: not known |
-| `state` | The same in more detail, for the web app's editors: `found`, `not_found`, `checking` (it is being fetched right now) or `could_not_check` (the weather service does not answer). The device does not need it: `found` and the values are enough |
-| `as_of` | When the server fetched the value, in the device's time. `null` if there is none |
-| `temperature_celsius` | The temperature now, **always in Celsius**. A widget set to `fahrenheit` shows `C × 9 / 5 + 32` |
-| `high_celsius`, `low_celsius` | Today's highest and lowest, in Celsius. The `2x2` size shows them |
-| `condition` | Which picture of the sky to draw: `sunny`, `partly_cloudy`, `cloudy` or `rainy`. Snow and storms come as `rainy`, and fog as `cloudy`, for now |
-| `condition_label` | The sky in words, for the `2x2` size: "Partly cloudy", "Light rain", "Fog", "Snow" |
+| `found` | `true`: the weather service knows this city. `false`: it knows no city of this name. `null`: not known |
+| `state` | The same in more detail, for the web app's editors: `found`, `not_found`, `checking` (the first answer is on its way) or `could_not_check` (the weather service does not answer). The device does not need it |
+| `as_of` | When the server fetched the weather, in the device's time. `null` if there is none |
+| `temperature_celsius` | The temperature now, **always in Celsius**, or `null`. A widget set to `fahrenheit` shows `C × 9 / 5 + 32` |
+| `high_celsius`, `low_celsius` | Today's highest and lowest, in Celsius, or `null`. The `2x2` size shows them |
+| `condition` | **Which picture to draw.** Always there, never `null`. One of the eleven names below |
+| `condition_label` | **The words to write** in the `2x2` size, as they are: "Partly cloudy", "Light rain", "Uncertain", "Unknown". Always there |
 | `widget_values.exchange_rates` | One entry for each pair of currencies of the layout's exchange rate widgets |
 | `from`, `to` | The two currencies, as in the widget's settings |
 | `rate` | How many of `to` one of `from` is worth: the number the widget shows. It is the European Central Bank's rate, which is set once on every working day |
 
-**A value that is `null`** means "not known": the server has only just started, or the
-outside service does not answer and what the server had is too old to be true (the weather
-after three hours, a rate after four days). The widget shows `--`, and the next heartbeat may
-bring the value.
+#### The weather: draw the picture, write the words, show the numbers
+
+**The server decides everything about the weather, and the device only draws.** For each city
+it sends the name of a picture, the words, and three temperatures. The device does not work
+out whether it is day or night, how old the weather is, or what to say when there is none.
+
+| `condition` | The picture |
+|---|---|
+| `sunny` | A sun with rays |
+| `clear_night` | A thin crescent moon |
+| `partly_cloudy` | A sun behind a cloud |
+| `partly_cloudy_night` | A moon behind a smaller cloud |
+| `cloudy` | A cloud |
+| `foggy` | A cloud over two lines of mist |
+| `rainy` | A cloud with drops of rain |
+| `snowy` | A cloud with dots of snow |
+| `stormy` | A cloud with a bolt of lightning |
+| `loading` | A cloud with three dots in it: the first answer for this city is on its way |
+| `unknown` | A cloud with a question mark in it: nobody knows the weather there |
+
+The drawings of the web app are in `web_app/iot-team-13/static/js/common/icons.js`, each as
+a few shapes on a 48 by 48 square: the same shapes can be drawn on the device.
+
+**A `condition` that the device has no picture for is drawn as `cloudy`.** The server may
+name a new picture one day, and a device that was programmed before then must not break, or
+show nothing: a cloud, and the words that came with it.
+
+**A temperature that is `null` shows `--`.** With `loading` and `unknown` all three are
+`null`. They are also `null`, with a picture of the sky and the words "Uncertain", when the
+weather service has not answered for three hours: the sky of three hours ago is still a fair
+guess, and a number of three hours ago is not. When `high_celsius` or `low_celsius` is
+`null`, the `2x2` size leaves the line of the high and the low empty.
+
+**Day and night come from the server.** The same clear sky is `sunny` until the sun sets in
+that city and `clear_night` after it. The device never has to know when that is.
+
+| What the server knows | `condition` | `condition_label` | Temperatures |
+|---|---|---|---|
+| The weather, less than 3 hours old | the sky, by day or by night | the sky's words | numbers |
+| The weather, 3 hours to a day old | the same | "Uncertain" | `null` |
+| No weather for a day or more, or none in the first 10 seconds | `unknown` | "Unknown" | `null` |
+| The first answer is on its way (up to 10 seconds) | `loading` | "Loading..." | `null` |
+| No city of this name | `unknown` | "City not found" | `null` |
+
+#### An exchange rate
+
+**A `rate` that is `null`** means "not known": the server has only just started, or the bank's
+service does not answer and the rate that the server had is more than four days old. The
+widget shows `--`, and the next heartbeat may bring the rate.
 
 ## 4. The layout
 

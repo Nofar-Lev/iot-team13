@@ -58,11 +58,8 @@ minute, and a table-side screen has no use for the second.
 **What goes out to a service:** the name of a city, or two currencies. Nothing about the
 user, and no name of the project.
 
-**The sky comes as a number,** one of about thirty on the list of the World Meteorological
-Organization. The widget has four pictures: sunny, partly cloudy, cloudy and rainy. Each
-number is brought to the nearest of the four, and keeps its own words for the widget's large
-size: fog is drawn as a cloud and says "Fog", snow is drawn as rain and says "Snow". More
-pictures can be added without changing how the values travel.
+**The sky comes as a number,** one of 29 on the weather service's list. What becomes of it
+has a section of its own, below.
 
 ## Nobody waits for the outside world
 
@@ -72,18 +69,97 @@ A request from the device or from a page never waits for a service.
 - **A value is kept with the time it is from.** The weather is fetched again when it is 15
   minutes old, and a rate when it is an hour old. Until the new one arrives, the old one is
   handed out.
-- **The first time, there is nothing yet.** The answer says "not known", the widget shows
-  `--`, and the value is there a moment later.
-- **When a service does not answer, the last value stays,** until it is too old to be true:
-  three hours for the weather, four days for a rate. Then the answer is "not known" again.
-  Four days, because the bank sets no rate at the weekend: Friday's rate is still the rate on
-  Monday morning.
+- **The first time, there is nothing yet.** The answer says so, and the value is there a
+  moment later.
+- **When a service does not answer, the last value stays.** A rate stays for four days,
+  because the bank sets none at the weekend: Friday's rate is still the rate on Monday
+  morning. What becomes of a weather that grows old is in the next section.
 - **A service that is down is left alone for a minute** before it is tried again. The device
   sends a heartbeat every two seconds, and a service in trouble must not be asked that often.
 - **Each thing is fetched once,** however many widgets, pages or devices ask for it.
 
 **What we did not choose: fetching when asked, and answering when it arrives.** It is the
 simplest to write, and it hands every slowness of a service on to the device.
+
+## The sky: a picture for every weather, and an old weather says so
+
+<img src="screenshots/widget_values/the_pictures_of_the_sky.jpg" width="760" alt="The eleven pictures, each in the small and in the large weather widget: sunny, clear at night, partly cloudy by day and by night, cloudy, foggy, rainy, snowy, stormy, loading, unknown. The twelfth is a rainy sky of hours ago: its picture, the word Uncertain, and no number">
+
+The eleven pictures, each in the widget's two sizes. The twelfth, at the bottom right, is no
+picture of its own: it is a weather of hours ago, which keeps its picture and loses its
+numbers.
+
+**There is a picture for every sky the weather service can name.** Its list has 29 skies. Nine
+pictures cover all of them:
+
+| The service says | By day | At night |
+|---|---|---|
+| Clear sky, mainly clear | a sun with rays | a thin moon |
+| Partly cloudy | a sun behind a cloud | a moon behind a smaller cloud |
+| Overcast | a cloud | the same |
+| Fog | a cloud over mist | the same |
+| Drizzle, rain, showers, freezing rain | a cloud with rain | the same |
+| Snowfall, snow grains, snow showers | a cloud with snow | the same |
+| Thunderstorm, with or without hail | a cloud with lightning | the same |
+
+- **Skies that look alike in a small picture share one, and keep their own words.** "Light
+  rain" and "Heavy rain" are the same cloud with drops; the widget's large size says which.
+- **A test holds our table against the service's list.** A sky that is on their list and not
+  in ours fails the test. Before that test, one sky ("Heavy thunderstorm") was missing, and
+  would have been drawn as a plain cloud.
+- **A sky that is on nobody's list is not guessed at.** The service gives a number and no
+  words, so there would be nothing true to draw or to write. The whole answer is thrown
+  away, the last weather that was understood stays, and the number is written to the
+  server's log.
+
+**Day or night is the clock's to say, never the last answer's.** The server keeps what kind of
+sky it is, and when the sun rises and sets in that city, today and tomorrow. Which side of
+sunset it is, it works out from the clock with every answer.
+
+- **So a sun is never shown at night, or a moon by day,** however old the weather is, and
+  also when the weather service cannot be reached for hours.
+- **It also ends a small daily mistake.** The weather is fetched every 15 minutes, so a sun
+  could outlast the sunset by a quarter of an hour.
+- **The sun and the moon are drawn to be told apart at a glance:** the sun has rays, the moon
+  is a thin crescent, and the cloud that goes with the moon is smaller, so that the moon
+  shows.
+
+**A weather that grows old says that it is old, in steps:**
+
+| The last good answer of the weather service | Picture | Words | Temperatures |
+|---|---|---|---|
+| Less than 3 hours ago | the sky, by day or by night | the sky's words | shown |
+| 3 hours to a day ago | the same | "Uncertain" | `--` |
+| A day ago or more | a cloud with a question mark | "Unknown" | `--` |
+
+- **Three hours as it is.** The weather does not change by a lot in a few hours, and a
+  forecast is not that exact to begin with. It is a meaningful guess, and is shown as one.
+- **After that the picture stays, and says that it is a guess.** The sky of four hours ago is
+  still more likely than not. But the user is told that we are less sure.
+- **The numbers go before the picture does.** "23°" from four hours ago can be ten degrees
+  off, and looks exactly as certain as a fresh one. A picture of a cloud does not claim that
+  much.
+- **After a day it is no guess any more.** The cloud with the question mark says "we do not
+  know", which is true. An empty widget would say "something is broken".
+
+**The first answer may take ten seconds.** A city that was just chosen, or a server that has
+just started, has no weather yet. For up to ten seconds the widget shows a cloud with three
+dots, "Loading...". If no good answer came in that time, it shows the cloud with the question
+mark, and the weather as soon as an answer does come. The question is not given up at ten
+seconds: only what the widget says while it waits changes.
+
+**What we did not choose:** fading the picture of an old weather. Nobody knows what a faded
+cloud means; the word "Uncertain" says it.
+
+**The server decides all of this, and whoever draws only draws.** For each city it sends the
+name of a picture, the words, and the temperatures. The pages and the device show them as
+they come, and neither has to know what time the sun sets in Haifa.
+
+- **A picture that a device has no drawing for is drawn as a cloud.** So the server can name a
+  new picture one day without breaking a device that was programmed before it.
+- **A device with no internet keeps the last picture it got,** a sun included. Having it turn
+  that into a moon by itself would mean sending it the sunset and having its program do the
+  sum. It is the one place where a sun can still be seen at night.
 
 ## The values travel inside the heartbeat
 
@@ -174,8 +250,11 @@ no city. Its widget shows `--`, on the pages and on the device.
 
 | What happens | What the user sees |
 |---|---|
-| The weather service does not answer | The last weather stays for up to three hours, then `--`. Nothing else in the app is touched |
-| The server has just started | `--` for a moment, then the values. The device shows what it had until its next heartbeat brings them |
+| The weather service does not answer | The last weather stays as it is for three hours. Then its picture stays, with "Uncertain" and `--`. After a day: the cloud with the question mark. Nothing else in the app is touched |
+| The server has just started, or a city was just chosen | The cloud with three dots, "Loading...", for up to ten seconds, then the weather |
+| No good answer in those ten seconds | The cloud with the question mark, "Unknown", and the weather when an answer comes |
+| The sun sets while the widget is on the screen | The sun becomes a moon, with no new answer from the weather service |
+| The weather service names a sky that is on nobody's list | That answer is thrown away, and the last weather stays |
 | The device has no internet | It keeps showing the values it has |
 | A city that is no city is typed | The box turns red with "City not found", and the widget keeps its city |
 | A city is typed while the weather service is down | The box says that the city could not be checked, and offers "Try again" |
@@ -185,7 +264,7 @@ no city. Its widget shows `--`, on the pages and on the device.
 | It is the weekend | Friday's rate, since the bank sets none on a Saturday or a Sunday |
 | A currency against itself | 1, and no service is asked |
 | A city is typed in Hebrew | The letters are erased as they are typed: the device's font has English letters only |
-| The sky is one we have no picture for | The nearest of the four pictures, with its own words |
+| A device is given the name of a picture that it has no drawing for | It draws a cloud, with the words that came |
 
 ## How it is tested without the internet
 
@@ -206,7 +285,6 @@ no city. Its widget shows `--`, on the pages and on the device.
 
 - **The room's temperature and humidity on the web pages.** They are measured on the device,
   and the server does not have them.
-- **Pictures for more skies:** night, snow, fog, a storm. Each is the nearest of the four for
-  now.
+- **Day and night on a device that has no internet.** It keeps the last picture it got.
 - **Drawing the values on the device.** The server sends them; the device's program shows
   them.

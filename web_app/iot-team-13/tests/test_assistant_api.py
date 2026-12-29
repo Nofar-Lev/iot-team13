@@ -136,6 +136,26 @@ def test_yes_no_and_cancel_may_be_said_as_a_sentence(client, word, stage, saved)
     assert texts(client) == saved
 
 
+@pytest.mark.parametrize("word", ["yes", "Yes.", "no", "No!", "cancel"])
+def test_with_no_question_waiting_such_a_word_is_a_sentence_like_any_other(client, word):
+    """Nothing is asked, so there is nothing to say yes to: the word goes to the brain, which
+    answers it. It is not refused as an answer that came too late, and it changes nothing."""
+    sent = client.post("/api/assistant", json={"text": word})
+    assert sent.status_code == 200
+    answered = sent.get_json()
+    assert (answered["stage"], answered["message"]) == ("done", "I can't answer questions yet.")
+    assert answered["heard"] == word
+    assert texts(client) == []
+
+
+def test_after_a_question_was_answered_a_second_yes_is_a_sentence_again(client):
+    say(client, "remind me to take my pills at nine")
+    assert say(client, "yes")["stage"] == "done"
+    again = say(client, "yes")                           # the question is over: this "yes" is about nothing
+    assert again["message"] == "I can't answer questions yet."
+    assert texts(client) == ["Take my pills"]            # and not added twice
+
+
 def test_cancel_drops_a_question(client):
     say(client, "remind me to take my pills")
     assert say(client, "cancel")["stage"] == "cancelled"

@@ -355,3 +355,98 @@ def test_the_phones_editor_refuses_a_city_the_same_way(open_page):
     expect(editor.locator(CITY_PROBLEM)).to_have_text("Checking the city...")
     expect(editor.locator(".preview .weather__city")).to_have_text(SLOW_CITY)
     expect(editor.locator(CITY_PROBLEM)).to_be_hidden()
+
+
+# ---- The picture of the sky -------------------------------------------------------------------------------
+#
+# The stand-in's sky is "partly cloudy", and its sun rises at six and sets at six in the evening.
+
+THE_WEATHER_WIDGET = ".display .weather"
+
+
+def home_page(open_page):
+    home = open_page("/", DESKTOP)
+    home.wait_for_selector("body[data-ready]")
+    return home
+
+
+def test_by_day_the_sun_is_behind_the_cloud(open_page):
+    home = home_page(open_page)                               # the server's clock says 12:15
+    expect(home.locator(THE_WEATHER_WIDGET).first).to_have_attribute("data-condition", "partly_cloudy")
+
+
+@pytest.mark.device_time("2026-12-02 20:00")
+def test_at_night_it_is_the_moon(open_page):
+    home = home_page(open_page)
+    expect(home.locator(THE_WEATHER_WIDGET).first).to_have_attribute("data-condition", "partly_cloudy_night")
+    expect(home.locator(".display .weather__temperature").first).to_have_text("23°")
+
+
+def test_the_picture_changes_at_sunset_on_a_page_that_stays_open(open_page, server):
+    home = home_page(open_page)
+    expect(home.locator(THE_WEATHER_WIDGET).first).to_have_attribute("data-condition", "partly_cloudy")
+    server.set_device_time("2026-12-02 18:00")                # the stand-in's sunset
+    home.evaluate("document.dispatchEvent(new Event('visibilitychange'))")    # the page asks again, as it does every minute
+    expect(home.locator(THE_WEATHER_WIDGET).first).to_have_attribute("data-condition", "partly_cloudy_night")
+
+
+def answer_the_page_with(page, **weather):
+    """Have the page hear this about Haifa's weather, whatever the server would say."""
+    entry = {"city": "Haifa", "found": True, "state": "found", "as_of": "2026-12-02T09:00:00",
+             "temperature_celsius": 23.0, "high_celsius": 26.0, "low_celsius": 17.0,
+             "condition": "partly_cloudy", "condition_label": "Partly cloudy", **weather}
+    answer = {"weather": [entry], "exchange_rates": [], "ask_again_in_seconds": 60}
+    page.route("**/api/widget-values*", lambda route: route.fulfill(json=answer))
+
+
+def open_the_editor_with_a_large_weather(open_page, **weather):
+    """The second screen of the starting layout has the weather in its large size, with its words."""
+    editor = open_page("/editor", DESKTOP, prepare=lambda page: answer_the_page_with(page, **weather))
+    editor.wait_for_selector("body[data-ready]")
+    editor.get_by_role("button", name="Next screen").click()
+    return editor.locator(".display__widgets .weather--2x2")
+
+
+def test_a_weather_of_hours_ago_keeps_its_picture_says_uncertain_and_shows_no_number(open_page):
+    large = open_the_editor_with_a_large_weather(
+        open_page, condition="rainy", condition_label="Uncertain", temperature_celsius=None, high_celsius=None, low_celsius=None)
+    expect(large).to_have_attribute("data-condition", "rainy")
+    expect(large.locator(".weather__description")).to_have_text("Uncertain")
+    expect(large.locator(".weather__temperature")).to_have_text("--")
+    expect(large.locator(".weather__range")).to_have_text("")            # no "High --  Low --"
+
+
+def test_a_weather_that_nobody_knows_is_a_cloud_with_a_question_mark(open_page):
+    large = open_the_editor_with_a_large_weather(
+        open_page, found=None, state="could_not_check", as_of=None, condition="unknown", condition_label="Unknown",
+        temperature_celsius=None, high_celsius=None, low_celsius=None)
+    expect(large).to_have_attribute("data-condition", "unknown")
+    expect(large.locator(".weather__description")).to_have_text("Unknown")
+    expect(large.locator(".weather__temperature")).to_have_text("--")
+
+
+def test_a_weather_that_is_on_its_way_says_loading(open_page):
+    large = open_the_editor_with_a_large_weather(
+        open_page, found=None, state="checking", as_of=None, condition="loading", condition_label="Loading...",
+        temperature_celsius=None, high_celsius=None, low_celsius=None)
+    expect(large).to_have_attribute("data-condition", "loading")
+    expect(large.locator(".weather__description")).to_have_text("Loading...")
+
+
+@pytest.mark.parametrize("condition", ["sunny", "clear_night", "partly_cloudy", "partly_cloudy_night", "cloudy",
+                                       "foggy", "rainy", "snowy", "stormy", "loading", "unknown"])
+def test_every_picture_is_drawn_as_itself_and_not_as_the_cloud_of_a_picture_that_is_missing(open_page, condition):
+    large = open_the_editor_with_a_large_weather(open_page, condition=condition)
+    expect(large).to_have_attribute("data-condition", condition)
+    drawn = large.locator(".weather__icon svg").inner_html()
+    plain_cloud = open_page("/editor", DESKTOP).evaluate(
+        """async () => (await import("./static/js/common/icons.js")).icon("weather_cloudy").querySelector("svg").innerHTML""")
+    assert (drawn == plain_cloud) == (condition == "cloudy")
+
+
+def test_a_sky_that_the_page_has_no_picture_for_is_drawn_as_a_cloud(open_page):
+    """The rule for the device too: a name it does not know is "cloudy", and nothing breaks."""
+    large = open_the_editor_with_a_large_weather(open_page, condition="raining_frogs", condition_label="Frogs")
+    expect(large.locator(".weather__description")).to_have_text("Frogs")
+    expect(large.locator(".weather__icon svg")).to_be_visible()
+
