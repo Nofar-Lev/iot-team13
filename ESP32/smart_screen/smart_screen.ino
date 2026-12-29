@@ -53,6 +53,7 @@
 #include "voice_net.h"    // VOICE: its requests, made in the background
 #include "voice_mic.h"    // VOICE: the microphone
 #include "widget_values.h" // WIDGETS: the weather and the exchange rates, as the server sends them
+#include "exchange_rate_widget.h" // WIDGETS: the widget that shows a rate
 
 // ---------- The ringing rules (step 5) ----------
 // POC_DEMO 1: short times for the presentation, so a whole ring -> snooze -> ... -> missed
@@ -1173,11 +1174,16 @@ static void drawWidget(JsonObject w, const char *type, int columns, int rows, in
     return;
   }
 
-  // The three with no data (section 10): title and "--"
+  // WIDGETS: an exchange rate, with the rate that the server sent (exchange_rate_widget.cpp)
+  if (strcmp(type, "exchange_rate") == 0) {
+    lv_obj_t *area = makeArea(layout_root, x, y, width, height, true);        // card
+    exchangeRateWidgetMake(area, s["from"] | "?", s["to"] | "?", width);
+    return;
+  }
+
+  // The weather has no data yet (section 10): title and "--"
   String title = "";
   if (strcmp(type, "weather") == 0)            title = String(s["city"] | "Weather");
-  else if (strcmp(type, "stock") == 0)         title = String(s["symbol"] | "Stock");
-  else if (strcmp(type, "exchange_rate") == 0) title = String(s["from"] | "?") + " > " + String(s["to"] | "?");
   else if (strcmp(type, "room_climate") == 0)  title = "Room";
 
   lv_obj_t *area = makeArea(layout_root, x, y, width, height, true);          // card
@@ -1195,6 +1201,7 @@ void drawLayout() {
   if (!layout_root) return;
   lv_obj_clean(layout_root);
   clockCount = 0; dateCount = 0; reminderWidgetCount = 0; roomCount = 0;
+  exchangeRateWidgetsForget();                                             // WIDGETS:
   lv_obj_set_style_bg_color(layout_root, lv_color_hex(0x26324A), 0);   // no picture: this colour (7.2)
 
   if (!haveLayout) { showMessage("Waiting for the layout..."); return; }
@@ -1263,6 +1270,7 @@ void drawLayout() {
   updateClocks();
   updateDates();
   updateRoom();
+  exchangeRateWidgetsShowValues();                                         // WIDGETS:
   drawList();
 }
 
@@ -1580,11 +1588,12 @@ void finishHeartbeat() {
                 took, date, timeOfDay, newestLayout, haveLayout ? layoutRevision : -1, waitSeconds);
 
   // WIDGETS: the weather and the exchange rates come with every answer (widget_values.cpp).
-  // For now they are kept and printed; the widgets do not show them yet.
+  // The exchange rate widgets show theirs; the weather widgets do not yet.
   WIDGETS_SAY("  widgets: the answer is %u bytes long; free memory %u bytes, the largest piece %u\n",
               (unsigned)answer.size(), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
-  widgetValuesTake(doc["widget_values"]);
+  bool somethingNew = widgetValuesTake(doc["widget_values"]);
   widgetValuesPrint();
+  if (somethingNew) exchangeRateWidgetsShowValues();
 
   String newestReminders = doc["reminders"]["complete_up_to"] | "";
   if (!haveLayout || newestLayout != layoutRevision) fetchLayout();                 // 5.3
