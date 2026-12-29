@@ -15,6 +15,7 @@ from fake_brain import recording_of
 from server import assistant_gemini
 from server.assistant_brain import Answer, BrainFailed, Command, Unfinished
 from server.assistant_gemini import GeminiBrain
+from server.time_of_day_words import says_which_half_of_the_day
 
 NOW = datetime(2026, 12, 2, 12, 15)   # a Wednesday
 PILLS_WITHOUT_A_TIME = Unfinished("add_reminder", {"text": "Take my pills"}, "time", "At what time?")
@@ -234,8 +235,8 @@ def test_am_after_any_minutes_in_words_is_the_morning(google, minutes):
 @pytest.mark.parametrize("words", ["in the morning", "in the afternoon", "this afternoon", "in the evening", "at night",
                                    "tonight", "am", "pm", "a.m.", "p.m.", "AM", "PM"])
 def test_every_word_for_a_half_of_the_day_is_known(words):
-    assert assistant_gemini._says_which_half(f"remind me to stretch at three {words}")
-    assert assistant_gemini._says_which_half(f"{words} at three remind me to stretch".capitalize())
+    assert says_which_half_of_the_day(f"remind me to stretch at three {words}")
+    assert says_which_half_of_the_day(f"{words} at three remind me to stretch".capitalize())
 
 
 def test_three_in_the_afternoon_is_three_in_the_afternoon(google):
