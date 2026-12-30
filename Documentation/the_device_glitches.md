@@ -17,6 +17,12 @@ writes to the computer, and saw a third thing:
 
 - **C. The device sometimes restarts by itself.**
 
+**What was there before.** The missing backgrounds (A) were known before the widgets' values
+were added to the device's program. Whether the glitches (B) and the restarts (C) were there
+before is **not known.** In this investigation they were first seen on 30 December 2026, when
+the device's text was read for another reason; whether they had been noticed earlier, we
+cannot say.
+
 **We suspect that the three are connected.** They may also be separate bugs. If they are, all
 three are to be solved. So this document keeps them apart: what is seen of each, what is
 known, and what the connection between them could be.
@@ -27,8 +33,8 @@ known, and what the connection between them could be.
 
 Seen by watching the device for about half an hour on 30 December 2026:
 
-- The backgrounds are **either all there or all gone.** No screen was seen with its picture
-  while another was without.
+- The backgrounds were at first seen **either all there or all gone.** Later the same day
+  one screen had its picture (the first screen's, "calm sea") while the others were without.
 - They **come back by themselves:** sometimes a few seconds after a glitch, sometimes much
   later, and sometimes with no glitch before it.
 - After some glitches they **do not come back** for a while.
@@ -116,9 +122,11 @@ None of this is proven. For each connection: what speaks for it, and what would 
 | **A causes C: the way pictures are fetched leads to the restart** | In the text of 13:04 the restart comes right after a picture failed. See section 5 | Section 7: the change, and whether the restarts stop |
 | **They are separate bugs** | Nothing so far. It cannot be excluded: one restart was read closely and one glitch was filmed, and they are not the same event | A glitch with no restart in the text; a restart with no picture being fetched near it; backgrounds that go with neither |
 
-What does not fit yet: the program fetches the pictures one at a time, so there should be
-moments with some screens' backgrounds and not others. None was seen. It may be too short to
-notice, or it may point to something these explanations miss.
+The program fetches the pictures one at a time, the first screen's first, and after a
+failure it waits 30 seconds and tries the same one again. So there should be times with the
+first screen's background and not the others. At first none was seen, which did not fit.
+Later one was: only "calm sea" was there. In the device's text, too, "calm sea" is the only
+picture that ever arrived.
 
 ## 4. What is known, and how
 
@@ -132,7 +140,9 @@ notice, or it may point to something these explanations miss.
 | The backgrounds can be missing on all four screens at once | A second clip, eleven seconds long, swiping through the four screens. It says nothing about how often |
 | The chip has memory for one secure (https) connection at a time. A second one at the same moment fails at once, with `-1` | Found when the Voice page was added, and written in `voice_net.h`. Since then every request waits for its turn before it goes out |
 | **One request does not wait for its turn: the one that fetches a background picture** | We read every request in the program. The heartbeat, the Voice page's question, a recording, the layout, the reminders and the reports all take the turn first. `fetchPicture()` does not |
-| The widgets' values are not the cause of any of the three | A and B were seen before the widgets' values existed. Their code runs in the main loop on core 1, not in the task that was stuck. The free memory is the same at every heartbeat (about 79 KB), so nothing is leaking |
+| The missing backgrounds (A) do not come from the widgets' values | They were known before those existed, and they fail the same with and without the widgets (section 8, step 2) |
+| The widgets' own code on the device is not where the program gets stuck | It runs in the main loop on core 1; the task that is stuck is the heartbeat's, on core 0. The free memory is the same at every heartbeat (about 79 KB), so nothing is leaking |
+| Whether the widgets' values have a part in the restarts (C) | **Not ruled out.** The server's answer to a heartbeat is longer since it carries them, and it is read in the task that gets stuck. Section 8, step 2 |
 
 **Not known:** whether every glitch is a restart; whether every loss of the backgrounds
 follows one; how often each of the three happens; why the heartbeat's task got stuck.
@@ -178,7 +188,7 @@ may solve A and leave C and B as they are.
 |---|---|---|
 | 30 December | The device's text was read, for the widgets' values | A restart was found in it (C) |
 | 30 December | Every request in the program was checked for waiting its turn | All do, except `fetchPicture()` |
-| 30 December | The widgets' values were checked as a cause | Ruled out (section 4) |
+| 30 December | The widgets' own code on the device was checked as the place where the program gets stuck | It is not (section 4). The length of the answer was not thought of yet |
 | 30 December | A glitch and the missing backgrounds were filmed, and the clips looked at frame by frame | Section 2, B; and all four screens without a background in the second clip |
 | 30 December | A change was prepared (below). It is not on the device yet | - |
 
@@ -257,13 +267,42 @@ every half second.
 | **C. The restarts** | Suspected: they follow from the same thing | **Not supported.** A stuck heartbeat is not at the same moment as a picture. Why the heartbeat's task holds its core is open, and is now the main question |
 | **B. The glitches** | Suspected: a glitch is a restart | Shown for the one that was filmed |
 
-**One more thing that has to be said.** Section 4 says that the widgets' values are not the
-cause: the problem was there before them, and their own code is not in the task that gets
-stuck. That holds. But the answer to a heartbeat is longer since the server sends those
-values with it, about 1,800 bytes, and that answer is read inside the task that gets stuck.
-Whether a longer answer makes the restarts more frequent is not known. It can be found out
+**One more thing that has to be said.** The widgets' own code is not in the task that gets
+stuck. But the answer to a heartbeat is longer since the server sends the widgets' values
+with it, about 1,800 bytes, and that answer is read inside the task that gets stuck. Whether
+the longer answer is what brings the restarts is not known. It can be found out
 with no change to the program: a layout with no weather and no exchange rate widget makes
 the answer short again, and the restarts can be counted with it.
+
+### Step 2, a first and short run: the layout without the weather and the exchange rate
+
+The same program, later the same day. The text begins with the widgets still on the display;
+then they were taken off in the editor, and the device fetched the new layout.
+
+| | With the widgets | Without them |
+|---|---|---|
+| The answer to a heartbeat | 1,807 bytes | **332 bytes** |
+| How long this was watched | 2.5 minutes (and the 34 of step 1) | 3 minutes 10 seconds, 92 heartbeats, until the text ends |
+| Restarts by the watchdog | 4 (and the 16 of step 1) | **none** |
+| How long the program ran each time | 23 to 73 seconds here; 18 to 149 in step 1 | 190 seconds, and still running when the text ends |
+| Background pictures | none arrived, 6 failed | 1 arrived ("calm sea"), 6 failed (all "soft hills") |
+
+**What this shows, and what it does not.** With the short answer the program ran longer than
+it did in any of the twenty runs with the long one. That points to the length of the answer.
+It is one run of three minutes: if the restarts came at random, about one run in fifteen
+would last this long by chance.
+
+**So it is not counted as known yet. The device is being watched for longer with the widgets
+off,** and its text will be read in the same way. Only then is it written here as a result.
+
+**If it holds,** the restarts come with our own change: the server sends the widgets'
+values with every heartbeat, and the answer went from one network packet to two. It would
+not mean that the widgets' values are wrong. It would mean that the way the device reads a
+longer answer has a fault that a short answer hides. Whether there were restarts before
+that change, more rarely, is not known (section 1).
+
+**The backgrounds failed with and without the widgets,** which fits their being a separate
+matter (A).
 
 ### What comes next, changed
 
