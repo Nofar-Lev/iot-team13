@@ -1,0 +1,31 @@
+# The device's program, tried on a computer
+
+Parts of the device's program that need no board: they are plain logic, with no screen, no
+network and no chip in them. Each is tried here by a small program that is compiled for the
+computer and run.
+
+**It does not replace a run on the board.** It finds mistakes in the logic before a program
+is put on the device, which takes long.
+
+| Test | What it tries | Of the program |
+|---|---|---|
+| `answer_reading_test.cpp` | Reading the server's answer: whole at once; in two pieces with the second late; a piece that never comes; a connection that ends in the middle; bytes that trickle in; the clock going round to zero. It checks that the reader **sleeps while it waits and never spins**, and that it gives up at its limit of time | `smart_screen/answer_reading.cpp` |
+
+## To run them
+
+From the repository's folder, all of them:
+
+```
+python3 -m pytest ESP32/smart_screen_tests
+```
+
+Or one by hand:
+
+```
+cd ESP32/smart_screen_tests
+g++ -std=c++17 -I ../smart_screen answer_reading_test.cpp ../smart_screen/answer_reading.cpp -o answer_reading_test
+./answer_reading_test
+```
+
+It needs `g++` and, for the first way, Python with `pytest`. Where there is no `g++`, the
+tests are skipped.
