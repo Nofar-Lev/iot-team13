@@ -202,13 +202,75 @@ Nothing was changed on the device yet.
 
 | | Solved when |
 |---|---|
-| A. The backgrounds | No picture fails with `-1` in the text, and the backgrounds are there on every screen, also after a start |
+| A. The backgrounds | No picture fails with `-1` in the text (43 of 45 did before), and the backgrounds are there on every screen, also after a start |
 | B. The glitches | None is seen in a run that showed several before |
-| C. The restarts | The text shows no start other than the first, in the same run |
+| C. The restarts | The text shows no start other than the first, in a run as long as the one that showed 16 |
 
 If one of them remains while the others are gone, it is a bug of its own, and it gets its own
 section here.
 
 ## 8. What was found
 
-*To be written when the steps of section 7 have been done.*
+### Step 1: the device's text of the run in which the glitch was filmed
+
+The text covers 34 minutes, from 13:04:24 to 13:38:44 on 30 December, with the program as it
+was: nothing changed yet. It breaks off twice, for five and for nine minutes, and begins
+again with a start of the program and no restart written before it; why is not known (the
+cable, or the window that shows the text).
+
+| What was counted | |
+|---|---|
+| Starts of the program | 19 |
+| Restarts by the watchdog | **16.** In every one of them the task that was running on core 0 was the heartbeat's |
+| Crashes, or a restart for lack of power | none in the text |
+| How long the program ran before the watchdog restarted it | between 18 and 149 seconds |
+| Heartbeats that were answered | 534, and none that failed. A usual one takes 0.9 s; eight took more than 2 s, the slowest 3.9 s |
+| Background pictures that arrived | **2** |
+| Background pictures that could not be fetched (`-1`) | **43** |
+| Free memory | about 79 KB at most heartbeats, once as low as 43 KB |
+
+**The filmed glitch is in the text, and it is a watchdog restart.** The last heartbeat before
+it was answered at 13:32:40. The next one was sent, and no answer to it is written: the
+watchdog's lines follow, and the program starts again; its first heartbeat is answered at
+13:32:52. On the film the clock stops at 13:32:46 and the screen is back at 13:32:49.
+
+So for this one glitch, **B is C.** That is one glitch; the others were not filmed.
+
+**One of the two pictures that arrived came right after that restart,** which is what was
+seen on the device: the background appeared a few seconds after the glitch.
+
+**A restart does not come right after a failed picture.** Between the last picture that
+failed and the watchdog there are from 2 to 32 seconds. The one case of section 2, where the
+two are next to each other, is not the rule.
+
+**And a picture cannot be what the stuck heartbeat collides with.** A picture is fetched from
+the main loop, when a heartbeat's answer has been handled, and the next heartbeat is sent by
+the same loop only after that. So no heartbeat is on its way while a picture is being
+fetched. What a picture can meet is the Voice page's question, which goes out by itself
+every half second.
+
+### What this changes
+
+| | Before step 1 | After it |
+|---|---|---|
+| **A. The backgrounds** | Suspected: a picture is fetched at the same moment as another request | Stands, and is stronger: 43 of 45 failed, with the answer that a second connection gives. The other request is the Voice page's question |
+| **C. The restarts** | Suspected: they follow from the same thing | **Not supported.** A stuck heartbeat is not at the same moment as a picture. Why the heartbeat's task holds its core is open, and is now the main question |
+| **B. The glitches** | Suspected: a glitch is a restart | Shown for the one that was filmed |
+
+**One more thing that has to be said.** Section 4 says that the widgets' values are not the
+cause: the problem was there before them, and their own code is not in the task that gets
+stuck. That holds. But the answer to a heartbeat is longer since the server sends those
+values with it, about 1,800 bytes, and that answer is read inside the task that gets stuck.
+Whether a longer answer makes the restarts more frequent is not known. It can be found out
+with no change to the program: a layout with no weather and no exchange rate widget makes
+the answer short again, and the restarts can be counted with it.
+
+### What comes next, changed
+
+1. **Find where the heartbeat's task is when it gets stuck.** The task will write a mark on
+   the Serial Monitor at each part of a request: connecting, sending, waiting for the answer,
+   reading it. The last mark before the watchdog's lines names the part.
+2. **Count the restarts with a layout that has no weather and no exchange rate widget,**
+   against the 16 in 34 minutes of this run.
+3. The change for the pictures (section 7) goes on the device with the marks, and A is judged
+   by itself: how many pictures arrive, how many fail.
