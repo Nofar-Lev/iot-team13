@@ -6,6 +6,8 @@ second answer, and nothing that only a web page would use.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import datetime
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
@@ -59,6 +61,35 @@ def layout_for_the_device(saved: SavedLayout, catalog: WidgetCatalog) -> dict[st
             for screen in saved.layout["screens"]
         ],
     }
+
+
+# What a widget on the device draws from: the picture's name, the words and the numbers. Not when
+# the value was fetched, and not what only the web app's editors use.
+WHAT_THE_DEVICE_SHOWS_OF_THE_WEATHER = (
+    "city", "condition", "condition_label", "temperature_celsius", "high_celsius", "low_celsius")
+WHAT_THE_DEVICE_SHOWS_OF_A_RATE = ("from", "to", "rate")
+
+
+def widget_values_for_the_device(values: dict[str, Any]) -> dict[str, Any]:
+    """The widgets' values as the device gets them: what it shows, and the version of that.
+
+    values: as WidgetValues gives them. The device asks for these only when its own version
+    is another one than the heartbeat's, so the version must change when something on the
+    screen would change, and only then."""
+    shown = {
+        "weather": [{name: entry[name] for name in WHAT_THE_DEVICE_SHOWS_OF_THE_WEATHER}
+                    for entry in values["weather"]],
+        "exchange_rates": [{name: entry[name] for name in WHAT_THE_DEVICE_SHOWS_OF_A_RATE}
+                           for entry in values["exchange_rates"]],
+    }
+    return {"version": version_of(shown), **shown}
+
+
+def version_of(shown: Any) -> str:
+    """A short mark of the data itself: the same data gives the same mark, whenever it was
+    fetched, and any other data gives another one."""
+    as_text = json.dumps(shown, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(as_text.encode("ascii")).hexdigest()[:12]
 
 
 def reminder_for_the_device(reminder: dict[str, Any]) -> dict[str, Any]:

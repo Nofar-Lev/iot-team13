@@ -44,6 +44,7 @@ from flask import Blueprint, jsonify, request
 from .day_closing import DayClosing
 from .device_answers import (
     API_VERSION, layout_for_the_device, reminder_for_the_device, seconds_as_a_number, the_time_now,
+    widget_values_for_the_device,
 )
 from .device_heartbeats import DeviceHeartbeats
 from .widget_values import WidgetValues
@@ -60,6 +61,8 @@ from .widget_catalog import WidgetCatalog
 
 # More reports than this in one request is not a queue that built up, it is a mistake.
 MOST_REPORTS_AT_ONCE = 100
+# A version is a short text that the server made. Longer than this is something else.
+LONGEST_VERSION = 40
 
 
 def json_of_the_request():
@@ -92,7 +95,15 @@ def what_the_device_has(raw_body: bytes, body: Any) -> dict[str, Any]:
     up_to = has.get("reminders_up_to")
     if up_to is not None and not is_a_stamp(up_to):
         raise NotUnderstood('"reminders_up_to" must be the "complete_up_to" that came with the reminders, as it is.')
-    return {"layout_revision": revision, "reminders_up_to": up_to}
+    # A device that names "widget_values_version" at all, also with null for "I have none yet",
+    # is one that fetches the values by their version. One that does not name it gets the
+    # values with the heartbeat, as every device did before there were versions.
+    version = has.get("widget_values_version")
+    if version is not None and not (isinstance(version, str) and 0 < len(version) <= LONGEST_VERSION):
+        raise NotUnderstood('"widget_values_version" must be the "version" that came with the widgets\' values, '
+                            'as it is, or null for none.')
+    return {"layout_revision": revision, "reminders_up_to": up_to,
+            "follows_widget_values_by_version": "widget_values_version" in has}
 
 
 def create_device_api(
@@ -115,6 +126,15 @@ def create_device_api(
                 # device is no longer shown as waiting.
                 live_updates.announce("device_reminders", {"has_up_to": kept})
 
+    def widget_values_in_a_heartbeat(device_follows_by_version: bool) -> dict[str, Any]:
+        """Only the version, for a device that fetches the values itself when its own version
+        is another one: the answer to a heartbeat then stays short, whatever is on the display.
+        The values in full, as before, for a device that does not say a version."""
+        values = widget_values.for_layout(layouts.current().layout)
+        if device_follows_by_version:
+            return {"version": widget_values_for_the_device(values)["version"]}
+        return values
+
     @device_api.post("/api/device/heartbeat")
     def heartbeat():
         # Whatever it says, it came: the device is there.
@@ -130,8 +150,7 @@ def create_device_api(
             "now": the_time_now(clock(), device_time_zone),
             "layout": {"revision": layouts.current().revision},
             "reminders": {"complete_up_to": device_sync.complete_up_to()},
-            # Always, with every answer: a few numbers. The device uses them when it has to.
-            "widget_values": widget_values.for_layout(layouts.current().layout),
+            "widget_values": widget_values_in_a_heartbeat(has.get("follows_widget_values_by_version", False)),
             "ask_again_in_seconds": seconds_as_a_number(heartbeat_seconds),
         })
 
@@ -143,6 +162,11 @@ def create_device_api(
     @device_api.get("/api/device/layout")
     def layout():
         return jsonify(layout_for_the_device(layouts.current(), catalog))
+
+    @device_api.get("/api/device/widget-values")
+    def the_widget_values():
+        # What the widgets of the saved layout show, with the version the heartbeat names.
+        return jsonify(widget_values_for_the_device(widget_values.for_layout(layouts.current().layout)))
 
     @device_api.get("/api/device/reminders")
     def all_reminders():
