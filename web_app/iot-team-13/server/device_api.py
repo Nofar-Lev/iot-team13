@@ -43,8 +43,8 @@ from flask import Blueprint, jsonify, request
 
 from .day_closing import DayClosing
 from .device_answers import (
-    API_VERSION, layout_for_the_device, reminder_for_the_device, seconds_as_a_number, the_time_now,
-    widget_values_for_the_device,
+    API_VERSION, backgrounds_for_the_device, layout_for_the_device, reminder_for_the_device, seconds_as_a_number,
+    the_time_now, widget_values_for_the_device,
 )
 from .device_heartbeats import DeviceHeartbeats
 from .widget_values import WidgetValues
@@ -98,12 +98,20 @@ def what_the_device_has(raw_body: bytes, body: Any) -> dict[str, Any]:
     # A device that names "widget_values_version" at all, also with null for "I have none yet",
     # is one that fetches the values by their version. One that does not name it gets the
     # values with the heartbeat, as every device did before there were versions.
-    version = has.get("widget_values_version")
-    if version is not None and not (isinstance(version, str) and 0 < len(version) <= LONGEST_VERSION):
-        raise NotUnderstood('"widget_values_version" must be the "version" that came with the widgets\' values, '
-                            'as it is, or null for none.')
+    a_version_or_none(has, "widget_values_version", "the widgets' values")
+    # The same for the background pictures: a device that names "backgrounds_version" keeps the
+    # pictures itself, and is told with every heartbeat which list is the newest.
+    a_version_or_none(has, "backgrounds_version", "the list of backgrounds")
     return {"layout_revision": revision, "reminders_up_to": up_to,
-            "follows_widget_values_by_version": "widget_values_version" in has}
+            "follows_widget_values_by_version": "widget_values_version" in has,
+            "keeps_the_backgrounds": "backgrounds_version" in has}
+
+
+def a_version_or_none(has: dict[str, Any], name: str, came_with: str) -> None:
+    """A version is a short text that the server made, sent back as it is; null says "none yet"."""
+    version = has.get(name)
+    if version is not None and not (isinstance(version, str) and 0 < len(version) <= LONGEST_VERSION):
+        raise NotUnderstood(f'"{name}" must be the "version" that came with {came_with}, as it is, or null for none.')
 
 
 def create_device_api(
@@ -145,14 +153,18 @@ def create_device_api(
             return jsonify({"errors": [str(problem)]}), 400
         keep_what_the_device_has(has.get("layout_revision"), has.get("reminders_up_to"))
 
-        return jsonify({
+        answer = {
             "api_version": API_VERSION,
             "now": the_time_now(clock(), device_time_zone),
             "layout": {"revision": layouts.current().revision},
             "reminders": {"complete_up_to": device_sync.complete_up_to()},
             "widget_values": widget_values_in_a_heartbeat(has.get("follows_widget_values_by_version", False)),
             "ask_again_in_seconds": seconds_as_a_number(heartbeat_seconds),
-        })
+        }
+        if has.get("keeps_the_backgrounds", False):
+            # Only for a device that keeps the pictures: which list of them is the newest.
+            answer["backgrounds"] = {"version": backgrounds_for_the_device(catalog)["version"]}
+        return jsonify(answer)
 
     @device_api.get("/api/device/heartbeat")
     def heartbeat_asked_the_wrong_way():
@@ -167,6 +179,11 @@ def create_device_api(
     def the_widget_values():
         # What the widgets of the saved layout show, with the version the heartbeat names.
         return jsonify(widget_values_for_the_device(widget_values.for_layout(layouts.current().layout)))
+
+    @device_api.get("/api/device/backgrounds")
+    def the_backgrounds():
+        # Every background picture there is, for a device that keeps them all.
+        return jsonify(backgrounds_for_the_device(catalog))
 
     @device_api.get("/api/device/reminders")
     def all_reminders():

@@ -63,6 +63,18 @@ def layout_for_the_device(saved: SavedLayout, catalog: WidgetCatalog) -> dict[st
     }
 
 
+def backgrounds_for_the_device(catalog: WidgetCatalog) -> dict[str, Any]:
+    """Every background picture there is, with where it is: not only the ones the layout uses.
+
+    The device keeps them all in its storage, so that a background is there at once when it is
+    chosen, and with no internet. A picture never changes in place (a changed one is a new
+    file with a new name), so the device only has to compare names: one it has is good for
+    ever, and one it does not have is one to fetch. The version changes when the list does."""
+    pictures = [{"id": background["id"], "address": BACKGROUNDS_ADDRESS + background["file"]}
+                for background in catalog.raw["backgrounds"]]
+    return {"version": version_of(pictures), "backgrounds": pictures}
+
+
 # What a widget on the device draws from: the picture's name, the words and the numbers. Not when
 # the value was fetched, and not what only the web app's editors use.
 WHAT_THE_DEVICE_SHOWS_OF_THE_WEATHER = (
