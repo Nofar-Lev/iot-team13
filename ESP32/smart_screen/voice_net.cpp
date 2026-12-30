@@ -7,6 +7,7 @@
 #include <atomic>
 #include <esp_heap_caps.h>
 #include "secrets.h"
+#include "server_connection.h"   // the device's header, and reading an answer by sleeping
 
 static SemaphoreHandle_t serverTurn = nullptr;   // one request to the server at a time
 
@@ -22,6 +23,9 @@ static const int LONG_CONNECT_MS = 3000, LONG_ANSWER_MS = 4000;
 static const int LOST_BEFORE_LONG_WAIT = 3;
 // The server answers a recording when Gemini has written it down (15 s at most) and understood it (10 s)
 static const int SOUND_ANSWER_MS = 30000;
+// Our own status, next to the library's negative ones: the server answered, and its answer did
+// not arrive whole in time.
+static const int ANSWER_NOT_WHOLE = -20;
 
 // Who may touch the request and the answer of a line. Only one side at a time, so nothing is ever
 // read while the other core is writing it:
@@ -50,13 +54,23 @@ static void makeTheRequest(Line &line) {
   http.setConnectTimeout(isShort ? SHORT_WAIT_MS : LONG_CONNECT_MS);
   http.setTimeout(isShort ? SHORT_WAIT_MS : LONG_ANSWER_MS);
   if (!http.begin(String(SERVER_ADDRESS) + line.path.c_str())) { line.status = -1000; serverTurnGive(); return; }
+  sayItIsTheDevice(http);
   if (line.method == "POST") {
     http.addHeader("Content-Type", "application/json");
     line.status = http.POST((uint8_t *)line.body.data(), line.body.size());
   } else {
     line.status = http.GET();
   }
-  if (line.status > 0) line.answer = http.getString().c_str();
+  // The answer is read by sleeping while it waits, and with a limit of time. The library's
+  // getString() waited for the rest of a long answer without sleeping: the chip's idle task
+  // got no turn, and the watchdog restarted the device (Documentation/the_device_glitches.md).
+  if (line.status > 0) {
+    uint32_t quietMs = isShort ? SHORT_WAIT_MS : LONG_ANSWER_MS;
+    if (readAnswerOf(http, line.answer, quietMs, line.name) != ANSWER_WHOLE) {
+      line.status = ANSWER_NOT_WHOLE;          // as a request that failed: the caller tries again
+      line.answer.clear();
+    }
+  }
   http.end();
   serverTurnGive();
 }
@@ -128,9 +142,12 @@ int voiceNetSendSound(uint8_t *file, size_t bytes) {
   http.setConnectTimeout(LONG_CONNECT_MS);
   http.setTimeout(SOUND_ANSWER_MS);
   if (!http.begin(String(SERVER_ADDRESS) + "api/assistant/sound")) { serverTurnGive(); return -1000; }
+  sayItIsTheDevice(http);
   http.addHeader("Content-Type", "audio/wav");
   int status = http.POST(file, bytes);
-  String answer = status > 0 && status != 200 ? http.getString() : String();
+  std::string whatIsWrong;                     // the server says it in a sentence
+  if (status > 0 && status != 200) readAnswerOf(http, whatIsWrong, LONG_ANSWER_MS, "mic");
+  String answer = whatIsWrong.c_str();
   http.end();
   serverTurnGive();
   Serial.printf("[mic] sent %u KB -> %d in %lu ms %s\n", (unsigned)(bytes / 1024), status,

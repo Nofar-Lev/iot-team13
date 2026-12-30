@@ -1,0 +1,68 @@
+// server_connection.cpp - see server_connection.h
+
+#include "server_connection.h"
+#include <Arduino.h>
+
+static const char *DEVICE_HEADER = "X-Smart-Screen-Device";
+
+// However the bytes come, a whole answer may take this long and no longer
+static const uint32_t WHOLE_ANSWER_MS = 15000;
+
+void sayItIsTheDevice(HTTPClient &http) {
+  http.addHeader(DEVICE_HEADER, "yes");
+}
+
+// The connection of a request, as the reader wants it: something that hands over what has
+// arrived, and never waits.
+class ConnectionAsSource : public AnswerSource {
+ public:
+  explicit ConnectionAsSource(NetworkClient *connection) : connection(connection) {}
+  int takeWhatArrived(uint8_t *into, size_t most) override {
+    return connection ? connection->read(into, most) : -1;      // below 1: nothing has arrived yet
+  }
+  bool isOpen() override {
+    return connection && connection->connected();
+  }
+ private:
+  NetworkClient *connection;
+};
+
+static uint32_t nowMs() { return millis(); }
+static void sleepMs(uint32_t ms) { delay(ms); }                 // lets every other task run meanwhile
+static const AnswerClock THE_BOARDS_CLOCK = {nowMs, sleepMs};
+
+static void say(const char *who, AnswerRead how, size_t got, size_t length, uint32_t tookMs) {
+  if (how != ANSWER_WHOLE) {
+    Serial.printf("  [%s] the answer was not read: %s (%u of %u bytes, after %lu ms)\n", who, answerReadInWords(how),
+                  (unsigned)got, (unsigned)length, (unsigned long)tookMs);
+  } else if (SERVER_DEBUG && tookMs > 300) {                    // only the ones that had to wait
+    Serial.printf("  [%s] the answer of %u bytes was waited for: %lu ms, sleeping\n", who, (unsigned)length,
+                  (unsigned long)tookMs);
+  }
+}
+
+AnswerRead readAnswerOf(HTTPClient &http, uint8_t *into, size_t length, size_t &got, uint32_t quietMs, const char *who) {
+  ConnectionAsSource source(http.getStreamPtr());
+  AnswerLimits limits = {quietMs, WHOLE_ANSWER_MS};
+  uint32_t startedAt = millis();
+  AnswerRead how = readAnswer(source, into, length, limits, THE_BOARDS_CLOCK, got);
+  say(who, how, got, length, millis() - startedAt);
+  return how;
+}
+
+AnswerRead readAnswerOf(HTTPClient &http, std::string &text, uint32_t quietMs, const char *who) {
+  int length = http.getSize();
+  if (length < 0) {
+    // The server did not say how long the answer is. Ours always does; if this is ever seen,
+    // the answer is read the library's way, which works and may wait without sleeping.
+    Serial.printf("  [%s] the server gave no length for its answer: read the library's way\n", who);
+    text = http.getString().c_str();
+    return ANSWER_WHOLE;
+  }
+  ConnectionAsSource source(http.getStreamPtr());
+  AnswerLimits limits = {quietMs, WHOLE_ANSWER_MS};
+  uint32_t startedAt = millis();
+  AnswerRead how = readAnswerAsText(source, (size_t)length, limits, THE_BOARDS_CLOCK, text);
+  say(who, how, text.size(), (size_t)length, millis() - startedAt);
+  return how;
+}

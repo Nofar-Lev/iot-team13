@@ -56,6 +56,7 @@
 #include "exchange_rate_widget.h" // WIDGETS: the widget that shows a rate
 #include "weather_widget.h" // WIDGETS: the widget that shows the weather, with its picture of the sky
 #include "start_reason.h"  // says on the Serial Monitor why the board started: switched on, or a restart
+#include "server_connection.h"  // the device's header on every request, and reading an answer by sleeping
 
 // ---------- The ringing rules (step 5) ----------
 // POC_DEMO 1: short times for the presentation, so a whole ring -> snooze -> ... -> missed
@@ -279,6 +280,7 @@ int askServer(const char *method, const String &path, const String &body, String
     Serial.printf("%s %s: the address could not be opened\n", method, path.c_str());
     return -1000;
   }
+  sayItIsTheDevice(http);
   int status;
   if (strcmp(method, "POST") == 0) {
     http.addHeader("Content-Type", "application/json");
@@ -286,7 +288,13 @@ int askServer(const char *method, const String &path, const String &body, String
   } else {
     status = http.GET();
   }
-  answer = (status > 0) ? http.getString() : "";
+  // Read by sleeping, with a limit of time: not with the library's getString() (server_connection.h)
+  answer = "";
+  if (status > 0) {
+    std::string text;
+    if (readAnswerOf(http, text, 5000, path.c_str()) == ANSWER_WHOLE) answer = text.c_str();
+    else status = -20;                           // answered, and the answer did not arrive whole
+  }
   http.end();
   serverTurnGive();                              // VOICE:
   Serial.printf("%s %s -> %d\n", method, path.c_str(), status);
@@ -560,6 +568,7 @@ uint8_t *fetchPicture(const String &address, int &length) {
   // page's question was on its way, and failed (-1).
   serverTurnTake();
   if (!http.begin(String(SERVER_ADDRESS) + address)) { serverTurnGive(); return nullptr; }
+  sayItIsTheDevice(http);
   int status = http.GET();
   length = http.getSize();                       // the server always gives the length
   if (status != 200 || length <= 0) {
@@ -569,16 +578,13 @@ uint8_t *fetchPicture(const String &address, int &length) {
     return nullptr;
   }
   uint8_t *bytes = (uint8_t *)ps_malloc(length);
-  int got = 0;
-  unsigned long startedAt = millis();
-  WiFiClient *stream = http.getStreamPtr();
-  while (bytes && got < length && millis() - startedAt < 10000) {
-    int n = stream->readBytes(bytes + got, length - got);
-    if (n > 0) got += n;
-  }
+  size_t got = 0;
+  // Read by sleeping, with a limit of time (server_connection.h). The loop that was here asked
+  // the connection again and again with no pause, for up to ten seconds.
+  bool whole = bytes && readAnswerOf(http, bytes, (size_t)length, got, 4000, address.c_str()) == ANSWER_WHOLE;
   http.end();
   serverTurnGive();
-  if (got != length) { free(bytes); return nullptr; }
+  if (!whole) { free(bytes); return nullptr; }   // free(nullptr) does nothing
   return bytes;
 }
 
