@@ -54,6 +54,19 @@ A failed request changes nothing: the board keeps what it has and tries again at
 heartbeat. Every request prints its status to the Serial Monitor, and the answer when the
 status is not 200.
 
+**How an answer is read.** Every request reads its answer through one place
+(`server_connection.h/.cpp`): it asks the connection for what has arrived, and when nothing
+has, it sleeps for a few milliseconds and asks again, until the answer is whole or a limit
+of time has passed (`answer_reading.h/.cpp`). An answer that did not arrive whole counts as
+a request that failed. The library's own `getString()` is not used: it waits for the rest of
+an answer in a loop that never sleeps, and with an answer that came in two pieces the chip's
+watchdog restarted the board ([the investigation](the_device_glitches.md)). The reader knows
+nothing of the network, so it is also tried on a computer, against an answer that comes late
+or never (`ESP32/smart_screen_tests/`).
+
+Every request also carries the header `X-Smart-Screen-Device`, by which the server knows that
+it is the device's and takes it as a sign that the device is there.
+
 ## Time without internet
 
 On start, before Wi-Fi, the board reads the **DS3231** clock (on its own I2C bus, `Wire1`,
