@@ -55,6 +55,7 @@
 #include "widget_values.h" // WIDGETS: the weather and the exchange rates, as the server sends them
 #include "exchange_rate_widget.h" // WIDGETS: the widget that shows a rate
 #include "weather_widget.h" // WIDGETS: the widget that shows the weather, with its picture of the sky
+#include "start_reason.h"  // says on the Serial Monitor why the board started: switched on, or a restart
 
 // ---------- The ringing rules (step 5) ----------
 // POC_DEMO 1: short times for the presentation, so a whole ring -> snooze -> ... -> missed
@@ -554,10 +555,19 @@ void sendReportsThatAreWaiting() {
 uint8_t *fetchPicture(const String &address, int &length) {
   HTTPClient http;
   http.setTimeout(10000);
-  if (!http.begin(String(SERVER_ADDRESS) + address)) return nullptr;
+  // One request to the server at a time, as everywhere else (voice_net.h): the chip has memory for
+  // one secure connection. Without the turn, a picture was fetched while a heartbeat or the Voice
+  // page's question was on its way, and failed (-1).
+  serverTurnTake();
+  if (!http.begin(String(SERVER_ADDRESS) + address)) { serverTurnGive(); return nullptr; }
   int status = http.GET();
   length = http.getSize();                       // the server always gives the length
-  if (status != 200 || length <= 0) { Serial.printf("picture %s -> %d\n", address.c_str(), status); http.end(); return nullptr; }
+  if (status != 200 || length <= 0) {
+    Serial.printf("picture %s -> %d\n", address.c_str(), status);
+    http.end();
+    serverTurnGive();
+    return nullptr;
+  }
   uint8_t *bytes = (uint8_t *)ps_malloc(length);
   int got = 0;
   unsigned long startedAt = millis();
@@ -567,6 +577,7 @@ uint8_t *fetchPicture(const String &address, int &length) {
     if (n > 0) got += n;
   }
   http.end();
+  serverTurnGive();
   if (got != length) { free(bytes); return nullptr; }
   return bytes;
 }
@@ -1636,6 +1647,7 @@ void setup() {
   Serial.begin(115200);
   delay(1000);
   Serial.println("\n===== Smart Screen: POC version =====");
+  printWhyTheBoardStarted();
 
   Serial.printf("Ringing rules: rings %lu s, snooze %lu s, at most %d snoozes, then missed%s\n",
                 RING_SECONDS, SNOOZE_SECONDS, MOST_SNOOZES, POC_DEMO ? "   (POC DEMO TIMES)" : "");
