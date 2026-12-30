@@ -24,6 +24,7 @@ struct WeatherWidget {
   char city[25];
   bool fahrenheit, large;
   int roomForTemperature;                         // how wide the temperature may be, in pixels
+  int roomForRange;                               // and the line of the highest and lowest (large size)
 };
 static WeatherWidget widgets[MOST_ON_A_SCREEN];
 static int widgetCount = 0;
@@ -69,6 +70,7 @@ void weatherWidgetMake(lv_obj_t *card, const char *city, bool fahrenheit, bool l
     made.roomForTemperature = width - temperatureLeft - 6;
     made.words = makeText(card, &lv_font_montserrat_14, MAIN_COLOR, edge, height - 54, textWidth, WORDS_WHILE_WAITING);
     made.range = makeText(card, &lv_font_montserrat_14, SOFT_COLOR, edge, height - 32, textWidth, "");
+    made.roomForRange = textWidth;
   } else {
     // The picture on the left; next to it the temperature, and the city under it
     const int edge = 10, textLeft = edge + PICTURE + 9, textWidth = width - textLeft - 6;
@@ -123,11 +125,13 @@ void weatherWidgetsShowValues() {
         char high[12], low[12];
         temperatureText(high, sizeof(high), true, weather->high, w.fahrenheit);
         temperatureText(low, sizeof(low), true, weather->low, w.fahrenheit);
-        // As much as there is room for: the words, then closer together, then only the numbers
+        // As much as there is room for: the words, then closer together, then only the numbers.
+        // The room is the number kept when the widget was made: a text that was only just made
+        // does not know its own width yet, and says 0.
         const char *ways[] = {"High %s   Low %s", "High %s  Low %s", "%s / %s"};
         for (const char *way : ways) {
           snprintf(range, sizeof(range), way, high, low);
-          if (lv_text_get_width(range, strlen(range), &lv_font_montserrat_14, 0) <= lv_obj_get_width(w.range)) break;
+          if (lv_text_get_width(range, strlen(range), &lv_font_montserrat_14, 0) <= w.roomForRange) break;
         }
       }
       lv_label_set_text(w.range, range);
