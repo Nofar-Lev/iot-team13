@@ -148,7 +148,7 @@ The ESP32 does not open pages. It calls a few addresses of its own, under `api/d
 a **heartbeat** every 2 seconds ("I am here, and this is what I have"), whose answer says the
 time and whether the layout or the reminders changed; the layout; the reminders; and its
 **reports** of what became of each reminder. While heartbeats keep coming the home page says
-"Device online"; after 5 seconds without one, "Device offline".
+"Device online"; after 8 seconds without one, "Device offline".
 
 Everything the device's programmers need is in `Documentation/server_api_for_the_device.md`:
 every address, what is sent, what comes back, and what each field means. A test compares
@@ -156,7 +156,7 @@ every example in that document with what the server really answers. The reasons 
 `Documentation/web_app_design_decisions/talking_to_the_device.md`.
 
 To try it without a board, send one heartbeat by hand while the home page is open; it says
-"Device online" for 5 seconds:
+"Device online" for 8 seconds:
 
 ```
 curl -X POST http://localhost:<port>/iot-team-13/api/device/heartbeat
@@ -288,7 +288,7 @@ to go back to no reminders.
 - **The real device only asks** (`server/device_api.py`). It sends a heartbeat every 2
   seconds, and fetches what the answer shows to be new. No connection to it stays open, and
   the server never calls it. The heartbeat is also how the server knows that the device is
-  there (`server/device_heartbeats.py`): silence for 5 seconds means it is gone. Both numbers
+  there (`server/device_heartbeats.py`): silence for 8 seconds means it is gone, and any request that says it is the device's counts like a heartbeat. Both numbers
   are settings (`server/config.py`), and the device learns the pace from every answer.
 - **What became of an item is what the device reported last** (`server/item_reports_store.py`,
   `server/todays_items.py`). Every report is kept as it came. With no report, an item whose

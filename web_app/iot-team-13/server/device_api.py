@@ -46,7 +46,6 @@ from .device_answers import (
     API_VERSION, backgrounds_for_the_device, layout_for_the_device, reminder_for_the_device, seconds_as_a_number,
     the_time_now, widget_values_for_the_device,
 )
-from .device_heartbeats import DeviceHeartbeats
 from .widget_values import WidgetValues
 from .device_sync import DeviceSync
 from .item_reports_store import ItemReportsStore
@@ -57,6 +56,19 @@ from .reminder_store import ReminderStore
 from .report_validation import problem_of_report, tidied_report
 from .server_time import is_a_stamp
 from .widget_catalog import WidgetCatalog
+
+
+# The device may put this header on any request, with any value, to say "this is the device
+# asking". Such a request is a sign of life like a heartbeat. Without it only the heartbeat
+# is one: a person who tries an address in a browser must not make the device look online.
+DEVICE_HEADER = "X-Smart-Screen-Device"
+
+
+def is_a_sign_of_life(a_request) -> bool:
+    """Whether this request shows that the device is there: a heartbeat, or any request that
+    says it comes from the device."""
+    is_a_heartbeat = a_request.method == "POST" and a_request.path.endswith("/api/device/heartbeat")
+    return is_a_heartbeat or bool(a_request.headers.get(DEVICE_HEADER, "").strip())
 
 
 # More reports than this in one request is not a queue that built up, it is a mistake.
@@ -116,7 +128,7 @@ def a_version_or_none(has: dict[str, Any], name: str, came_with: str) -> None:
 
 def create_device_api(
     layouts: LayoutStore, catalog: WidgetCatalog, reminders: ReminderStore, day_closing: DayClosing,
-    device_sync: DeviceSync, heartbeats: DeviceHeartbeats, live_updates: LiveUpdates,
+    device_sync: DeviceSync, live_updates: LiveUpdates,
     item_reports: ItemReportsStore, clock: Clock, device_time_zone: str, heartbeat_seconds: float,
     widget_values: WidgetValues,
 ) -> Blueprint:
@@ -145,8 +157,8 @@ def create_device_api(
 
     @device_api.post("/api/device/heartbeat")
     def heartbeat():
-        # Whatever it says, it came: the device is there.
-        heartbeats.one_arrived()
+        # Whatever it says, it came: the device is there. (The app counts it, with every other
+        # request of the device: app.py.)
         try:
             has = what_the_device_has(request.get_data(), json_of_the_request())
         except NotUnderstood as problem:

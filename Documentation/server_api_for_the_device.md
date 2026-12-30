@@ -222,8 +222,11 @@ programming the device again.
 
 **What the heartbeat does on the server:**
 
-- The web app says "Device online". When no heartbeat has come for 5 seconds, it says "Device
+- The web app says "Device online". When no heartbeat has come for 8 seconds, it says "Device
   offline". Nobody has to tell the server that the device was unplugged; the silence says it.
+  Any other request of the device counts like a heartbeat for this, if it carries the header
+  `X-Smart-Screen-Device` with any value: put it on every request, and the device does not
+  look gone while it fetches something or sends a recording.
 - The web app knows what the device has. While the device does not have a change yet, the
   web app says "Sending 1 change to the device", and stops saying it when a heartbeat shows
   that the device has it.
@@ -664,7 +667,7 @@ curl -X POST <app>/api/device/heartbeat
 In PowerShell on Windows: `Invoke-RestMethod -Method Post <app>/api/device/heartbeat`.
 
 The answer of section 3 appears. Now look at the web app's home page: it says "Device online"
-for 5 seconds, and then "Device offline" again. That was the whole proof that the server
+for 8 seconds, and then "Device offline" again. That was the whole proof that the server
 hears a device.
 
 Then do the same three from the board, in this order: a `GET` that prints the answer, then

@@ -63,19 +63,38 @@ What we looked at:
 
 **What it costs.** A change reaches the device within 2 seconds, not at once. The web app
 knows that it arrived within 4 seconds. A device that was unplugged is shown as offline after
-5 seconds.
+8 seconds.
 
 **The pace is the server's to set.** Every answer to a heartbeat says how long to wait before
 the next one, so the device has no number built in, and the pace can be changed without
 programming the device again.
 
-**Why 2 seconds, and offline after 5.** Quick enough to show without waiting, and calm enough
-for the device: two heartbeats may be lost on the way before the device looks gone. A
-heartbeat every second would be faster still, but a device that opens a new https connection
-for each one may need more than a second for it, and a short limit makes the web app blink
-"offline" whenever one heartbeat is slow. The 5 seconds are a number of their own, not a
-count of intervals, so that a device that manages a heartbeat only every 3 seconds still does
-not look gone while it is working.
+**Why 2 seconds, and offline after 8.** Quick enough to show without waiting, and calm enough
+for the device. A heartbeat every second would be faster still, but a device that opens a new
+https connection for each one needs about a second for it.
+
+The 8 seconds are a number of their own, not a count of intervals, and they were measured.
+At first the limit was 5. It was raised together with a change of the device's pace that is
+decided and not built yet: the device is to send its next heartbeat 2 seconds after its last
+request was answered, where today it is 2 seconds after the last heartbeat was sent. The 2
+seconds are then a rest, in which two requests never overlap and the chip has time for its
+own work; and a heartbeat comes about every 3 seconds. On 57 minutes of a real device, most
+heartbeats took 0.9 seconds and a few took 3 to 5, on a phone's hotspot. With that pace, a
+limit of 5 would have shown a working device as offline five times in that hour, 7 once, and
+8 never. Ten was
+weighed too, and is longer than needed: when a device is unplugged, the web app should say
+so soon. A short limit shows an unplugged device sooner, and blinks "offline" whenever one
+heartbeat is slow; 8 is the shortest that did not.
+
+**Every request of the device is a sign of life, not only a heartbeat.** The device makes one
+request at a time. While it fetches its layout or a picture, or sends a recording, no
+heartbeat can come, and it is there all the same. So the device says on each of its requests
+that it is the device's (a header, `X-Smart-Screen-Device`), and the server takes any of them
+as a sign of life. (The server does this now; the device's program does not send the header
+yet.) And while the server is still answering one, which for a recording takes
+many seconds, the device is not gone: the 8 seconds are counted from the moment the answer
+went out. Without the header only a heartbeat counts, so that a person who tries an address
+in a browser does not make the web app say "Device online".
 
 The open connection stays on the server for the web pages, which go on hearing of changes at
 once.
@@ -86,9 +105,19 @@ once.
 day and the weekday where the device is. In our tests on a phone hotspot the internet's time
 service (NTP) got no answer, and the device needs no other source this way.
 
-**What is newest, as two "versions".** A number that grows when a layout is saved, and a time
+**What is newest, as "versions".** A number that grows when a layout is saved, and a time
 that moves when any reminder changes. The device asks "is this the one I have?", never "is it
 newer than mine?", so no clock has to agree with another.
+
+Two more travel the same way, for a device that says it follows them: the version of the
+widgets' values, and the version of the list of background pictures. **The heartbeat's answer
+carries only such marks, and no data.** It is then short whatever is on the display, about
+400 bytes, and arrives in one piece; the device fetches what is new from an address of its
+own, when it is free. At first the widgets' values were inside every answer, which was
+simpler. That made the answer about 1,800 bytes for a display with six cities, and reading an
+answer that arrives in two pieces is what restarted the device every minute or two
+([the investigation](../the_device_glitches.md)). A device with the earlier program names no
+version, and is answered as before.
 
 **What the device has.** The server cannot see inside the device. So with every heartbeat the
 device says which layout and which list of reminders it holds, by repeating the versions it
@@ -186,7 +215,7 @@ to agree.
 | MQTT's feature | What it is for | How we do it |
 |---|---|---|
 | A retained note | A device that was away finds what it missed | The device says which list it has, and the server knows exactly what it lacks. The web app shows it: "2 changes waiting for the device to reconnect" |
-| A last will | Others learn that a device vanished | The server notices that the heartbeats stopped, after 5 seconds. A broker waits one and a half times the device's "I am alive" interval: about 15 seconds as our test sets it, more than 20 with the library's own setting |
+| A last will | Others learn that a device vanished | The server notices that the heartbeats stopped, after 8 seconds. A broker waits one and a half times the device's "I am alive" interval: about 15 seconds as our test sets it, more than 20 with the library's own setting |
 
 A retained note also holds only the last note of each board. Ours answers a sharper question:
 not "what was the last message" but "which reminders differ from what the device has", with
@@ -237,9 +266,9 @@ lacks" works the same whichever way the messages are carried.
 | Case | What happens |
 |---|---|
 | The device connects after changes were made | Its first heartbeat shows that the reminders differ from what it has. It fetches them all, and its next heartbeat says so. The web app stops showing them as waiting |
-| The connection is lost | The device keeps what it has and goes on showing and ringing. The web app shows "Device offline" after 5 seconds. When the connection is back, the next heartbeat tells the device whether anything changed, and it sends the reports it kept |
+| The connection is lost | The device keeps what it has and goes on showing and ringing. The web app shows "Device offline" after 8 seconds. When the connection is back, the next heartbeat tells the device whether anything changed, and it sends the reports it kept |
 | The server is restarted | The same, from the device's side. What the device had said it has, and what it reported, are kept in the database |
-| One heartbeat is lost on the way | Nothing: the next one comes 2 seconds later, and the device is shown as offline only after 5 seconds of silence |
+| One heartbeat is lost on the way | Nothing: the next one comes some 3 seconds later, and the device is shown as offline only after 8 seconds of silence |
 | A change is made, and the device does not take it | The web app says "Sending 1 change to the device", and never claims that it arrived |
 | A reminder is added, and its time passes before the device ever gets it | The web app marks it in dark red: the device did not get it in time. It is not "Unknown", since it is known that the device never rang it |
 | A report arrives a day late | The record of that day is corrected |

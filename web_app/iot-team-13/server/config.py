@@ -47,12 +47,14 @@ class ServerConfig:
     # (device_api.py), so changing it here is enough.
     device_heartbeat_seconds: float = 2.0
 
-    # How long after its last heartbeat the device is shown as offline, in seconds. It is a
-    # number of its own, not a count of intervals: a device that manages a heartbeat only
-    # every 3 seconds must not look gone while it is working. With the interval above it
-    # forgives two heartbeats that were lost on the way. A shorter time shows an unplugged
-    # device sooner, and blinks "offline" when one heartbeat is slow.
-    device_gone_after_seconds: float = 5.0
+    # How long after its last sign of life the device is shown as offline, in seconds. It is a
+    # number of its own, not a count of intervals. The device sends its next heartbeat that
+    # many seconds after its last request was answered, and a request takes about a second, so
+    # one comes every 3 seconds or so; a slow one takes up to 5. A shorter time shows an
+    # unplugged device sooner, and blinks "offline" when one heartbeat is slow: measured on
+    # 57 minutes of a real device, 5 seconds would have done so five times, 7 once, 8 never
+    # (Documentation/the_device_glitches.md).
+    device_gone_after_seconds: float = 8.0
 
     # The time zone the device is in. "Today", midnight, and whether a reminder's time has
     # passed are all told on this clock (local_time.py), whatever clock the server's machine keeps.

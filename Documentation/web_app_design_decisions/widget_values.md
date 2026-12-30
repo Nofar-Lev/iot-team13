@@ -161,23 +161,46 @@ they come, and neither has to know what time the sun sets in Haifa.
   that into a moon by itself would mean sending it the sunset and having its program do the
   sum. It is the one place where a sun can still be seen at night.
 
-## The values travel inside the heartbeat
+## The values have a version, and the device fetches them when it changes
 
-**Every answer to a heartbeat carries the values,** for the cities and the currencies of the
-saved layout.
+**The heartbeat's answer carries the version of the values, and the device fetches the values
+themselves from an address of their own when its version is another one.** That is how the
+layout and the reminders travel too.
 
-The layout and the reminders travel differently: the heartbeat only says that there is a new
-one, and the device then asks for it at an address of its own. That is right for them: they
-are long, and they change rarely. The values are a few numbers. So:
+- **The version is made from the data itself:** the picture's name, the words, the numbers,
+  for the cities and the currencies of the saved layout. The same weather fetched again a
+  quarter of an hour later keeps its version; another temperature, another sky, nightfall
+  (the picture changes), a weather that grew old, or another city on the display gives
+  another one. So the version changes when something on the screen would change, and only
+  then.
+- **The device says which version it has,** with every heartbeat, and the answer names the
+  newest. When they differ, the device asks `GET api/device/widget-values`, when it is free
+  to. It gets only what it draws from: not when a value was fetched, and not what only the
+  web app's editors use.
+- **The answer to a heartbeat is the same few hundred bytes whatever is on the display.**
 
-- **No second request, and no second address** for the device's programmers to build.
-- **The device's rule is one sentence:** if the answer has the values, show them; if a
-  heartbeat fails, keep the ones you have.
-- **Nothing to remember.** There is no number to compare, and no state that can go wrong.
+**This was not the first design, and the reason it changed is worth telling.** At first every
+answer to a heartbeat carried the values in full. We chose that for its simplicity: no second
+request, no second address, and no number for the device to compare. Its cost looked small:
+about 200 bytes for each city in every answer, next to the several thousand of the secure
+connection that every heartbeat opens anyway.
 
-**What it costs:** about 200 bytes for each city and 80 for each pair of currencies, in every
-answer. A heartbeat already opens a secure connection each time, which is several thousand
-bytes, so this is little next to it.
+The cost was not in the bytes. With six cities and four pairs of currencies the answer was
+about 1,800 bytes, which is more than one network packet carries, so it arrived in two
+pieces. The device's library waits for a second piece in a loop that never pauses, and when
+that piece was five seconds late, the chip's watchdog restarted the device: twenty times in
+37 minutes. With the widgets taken off the display, and so a short answer, it ran for 57
+minutes with no restart. The whole account is in
+[the investigation](../the_device_glitches.md).
+
+So the values became the third thing to travel by version. The device's own way of reading
+an answer is being repaired as well, so that no answer of any length can do this again; but
+there was never a reason to send the same numbers thirty times a minute.
+
+**A device with the earlier program is answered as before.** It names no version in its
+heartbeat, and gets the values inside the answer. Nothing breaks on the day the server
+changes, and a device moves over when it gets its new program. (That is the state today: the
+server does both, and the device's program still gets the values the first way.)
 
 **A widget finds its values by what it is set to:** the city, or the two currencies. A widget
 has no name of its own in the layout, and it needs none. Two weather widgets for the same

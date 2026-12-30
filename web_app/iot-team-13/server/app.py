@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from flask import Flask, redirect, request
+from flask import Flask, g, redirect, request
 
 from .assistant_api import create_assistant_api
 from .assistant_commands import AssistantCommands
@@ -22,7 +22,7 @@ from .layout_store import LayoutStore
 from .layout_updating import brought_up_to_the_catalog, without_widgets_of_a_kind_that_is_gone
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
-from .device_api import create_device_api
+from .device_api import create_device_api, is_a_sign_of_life
 from .device_heartbeats import DeviceHeartbeats
 from .device_sync import DeviceSync
 from .device_sync_api import create_device_sync_api
@@ -122,7 +122,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         create_assistant_api(assistant_commands, live_updates, time_at_the_device, brain),
         create_device_sync_api(device_sync, live_updates),
         create_device_api(
-            store, catalog, reminders, day_closing, device_sync, device_heartbeats, live_updates,
+            store, catalog, reminders, day_closing, device_sync, live_updates,
             item_reports, clock=clock, device_time_zone=config.device_time_zone,
             heartbeat_seconds=config.device_heartbeat_seconds, widget_values=widget_values,
         ),
@@ -135,6 +135,20 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         def forward_to_the_app():
             # Someone opened the bare address, out of habit or from an old bookmark.
             return redirect(f"{app_path}/")
+
+    @app.before_request
+    def the_device_is_there():
+        # Every request of the device shows that it is there, whatever it asks for: a
+        # heartbeat, its layout, a picture, a recording (device_heartbeats.py).
+        if is_a_sign_of_life(request):
+            g.is_the_devices = True
+            device_heartbeats.a_request_arrived()
+
+    @app.teardown_request
+    def the_devices_request_was_answered(_error):
+        # Also when answering failed: the wait for the next sign of life starts either way.
+        if g.pop("is_the_devices", False):
+            device_heartbeats.its_answer_went_out()
 
     @app.after_request
     def tell_browsers_not_to_keep_old_copies(response):
