@@ -1,8 +1,20 @@
 # Glitches on the device's screen: a problem and its investigation
 
-**Status: open.** Nothing is solved yet, and no cause is proven. This document is written
-as the investigation goes, and says at every point what is known, what is only suspected,
-and what has not been checked.
+**Status: the causes are found; nothing is repaired yet.** This document is written as the
+investigation goes, and says at every point what is known, what is only suspected, and what
+has not been checked. Sections 1 to 7 are kept as they were written on the way, with what was
+suspected then; **section 8 holds what was found.**
+
+## Where it stands now
+
+| | What was found | How sure | The cure | The cure's state |
+|---|---|---|---|---|
+| **C. The device restarts** | The server's answer to a heartbeat became long (about 1,800 bytes) when the widgets' values were added to it. A long answer arrives in two pieces, and the library that reads it waits for the second piece in a loop that never pauses. When that piece is five seconds late, the chip's watchdog restarts the device | Counted: 20 restarts in 37 minutes with the long answer, none in 57 with the short one. The loop was read in the library's code. Not yet seen directly on the device | The server sends the widgets' values only when they have changed, so the answer is short again; and the program reads an answer itself, with a wait that pauses and a limit of time | Planned, not built |
+| **B. The display glitches** | The one glitch that was filmed is a restart (C): it is in the device's text at the same second. No glitch without a restart was seen | One glitch | The same as C | - |
+| **A. The backgrounds go missing** | A picture is the one request that does not wait for its turn at the server. It meets the Voice page's question, and of two secure connections at once the second fails: 80 of 87 tries. A restart loses every picture that had arrived | Counted, and it explains the few that arrived. Not yet seen repaired | The picture waits for its turn; and the pictures are kept in the device's storage, so that each is fetched once | The first is written and not yet on the device; the second is planned |
+
+Where to read more: the restarts in section 8, "Step 2, the long run" and "Why a long answer
+restarts the device"; the backgrounds in section 8, "The backgrounds in the long run".
 
 ## 1. The story in short
 
@@ -191,8 +203,11 @@ may solve A and leave C and B as they are.
 | 30 December | The widgets' own code on the device was checked as the place where the program gets stuck | It is not (section 4). The length of the answer was not thought of yet |
 | 30 December | A glitch and the missing backgrounds were filmed, and the clips looked at frame by frame | Section 2, B; and all four screens without a background in the second clip |
 | 30 December | A change was prepared (below). It is not on the device yet | - |
+| 30 December | The device's text of 34 minutes was read (section 8, step 1) | 16 watchdog restarts; the filmed glitch is one of them; 43 of 45 pictures failed |
+| 30 December | The weather and exchange rate widgets were taken off the display, and the device watched for 3 minutes and then for 57 (section 8, step 2) | No restart with the short answer |
+| 30 December | The library's code that reads an answer was read | The loop that never pauses (section 8) |
 
-Nothing was changed on the device yet.
+Nothing was changed on the device in all of this: every run was the same program.
 
 **Next:**
 
@@ -292,8 +307,99 @@ it did in any of the twenty runs with the long one. That points to the length of
 It is one run of three minutes: if the restarts came at random, about one run in fifteen
 would last this long by chance.
 
-**So it is not counted as known yet. The device is being watched for longer with the widgets
-off,** and its text will be read in the same way. Only then is it written here as a result.
+So it was not counted as known, and the device was watched for longer with the widgets off.
+
+### Step 2, the long run: 57 minutes without the weather and the exchange rate
+
+The same program and the same layout without those widgets, from 14:57:52 to 15:55:22.
+
+| | With the widgets (steps 1 and 2, 37 minutes together) | Without them (this run, 57.5 minutes) |
+|---|---|---|
+| The answer to a heartbeat | 1,800 to 1,830 bytes | 332 bytes |
+| Heartbeats answered | 597 | 1,706 |
+| **Restarts by the watchdog** | **20** | **none** |
+| The longest the program ran | 149 seconds | 3,450 seconds, and still running when the text ends |
+
+**This counts.** With the long answer the program was restarted every 18 to 149 seconds,
+twenty times. With the short one it ran for close to an hour. Chance does not do that.
+
+**So: the restarts (C) come with the long answer to the heartbeat.** The answer is long
+because the server sends the widgets' values in it, every two seconds. That is our own
+change of December. The widgets' values themselves are right, and the widgets show them; it
+is the length of the answer that the device's program does not cope with.
+
+It is not the slowness of the network. In this run one heartbeat took 5.2 seconds and
+another 4.8, longer than the watchdog's five seconds, and one failed after 4; none of them
+brought a restart. A slow answer is waited for properly. A long one is not.
+
+### Why a long answer restarts the device: found in the library's own code
+
+The program reads the server's answer with the library's `HTTPClient::getString()`. We read
+that code (the board package, version 3.3.3: `HTTPClient.cpp`, `NetworkClient.cpp`,
+`NetworkClientSecure.cpp`). For an answer whose length the server states, which ours always
+does, it does this:
+
+1. It asks the connection for all the bytes that are still missing.
+2. The connection hands over what has arrived. **If nothing has arrived yet, it does not
+   wait: it comes back at once with nothing.**
+3. The loop goes round again, with `delay(0)` in between, until every byte is there or the
+   connection is closed. **There is no limit of time on it.**
+
+`delay(0)` lets another task run only if it is as important as this one or more. The chip's
+idle task is the least important of all, so it never gets its turn. That idle task is the
+one the watchdog looks at, on core 0, where the heartbeat's task runs: five seconds without
+it, and the chip is restarted. (The other core's idle task is not looked at, in this board
+package's settings.)
+
+So:
+
+- **A short answer** arrives whole, in one piece. Step 1 gets everything, and the loop is
+  never gone round a second time. No restart, however slow the server was to begin.
+- **A long answer** arrives in two pieces. If the second piece is there, fine. If it is late,
+  the task goes round and round without a pause until it comes. **Late by five seconds: a
+  restart.** Late by less: only a slow heartbeat, which is also in the texts (eight of more
+  than two seconds with the long answer).
+
+This fits everything that was counted: restarts only with the long answer; none from a
+heartbeat that was slow to start; and the heartbeat's task as the one running, every time.
+
+**What is still not known:** why the second piece is late by five seconds as often as once
+in thirty answers, and whether the laptop that built the program has the same version of
+the board package as the one that was read. The marks of "what comes next" will show
+whether the task is in this loop when the watchdog comes.
+
+**What it means for the cure.** Two things, and both are wanted:
+
+- **The answer is made short again** (versions for the widgets' values: the server sends
+  them only when they have changed). Then the loop is hardly ever entered.
+- **The program reads an answer with a wait that pauses, and with a limit of time,** in
+  place of `getString()`. Then a late second piece is waited for like any slow answer, and
+  no answer of any length can restart the device.
+
+**The glitches (B):** none was seen in this run. With the one that was filmed being a
+restart, B and C look like one thing; a glitch with no restart has not been seen.
+
+### The backgrounds in the long run: 13 minutes for four pictures
+
+With no restart to lose them, the run shows how the backgrounds come in:
+
+| Picture | Tries that failed | Arrived at |
+|---|---|---|
+| calm sea | 0 | 14:57:52, in the first seconds after the start |
+| soft hills | 9 | 15:02:38 |
+| lavender | 7 | 15:06:22 |
+| night sky | 9 | 15:11:09 |
+
+One at a time, the first screen's first, each tried again every 30 seconds until it arrives:
+**25 failures, and 13 minutes until all four screens had their background.** After that
+nothing was fetched any more, and the backgrounds stayed for the 44 minutes that were left.
+
+This is what was seen on the device, in full: the backgrounds come back by themselves, one
+screen after another, sometimes much later; and while the program was being restarted every
+minute or two, they never got further than the first.
+
+It also shows that **the backgrounds (A) are a problem of their own.** They fail with the
+short answer as with the long one, and they do not bring a restart.
 
 **If it holds,** the restarts come with our own change: the server sends the widgets'
 values with every heartbeat, and the answer went from one network packet to two. It would
@@ -304,12 +410,20 @@ that change, more rarely, is not known (section 1).
 **The backgrounds failed with and without the widgets,** which fits their being a separate
 matter (A).
 
-### What comes next, changed
+### What comes next
 
-1. **Find where the heartbeat's task is when it gets stuck.** The task will write a mark on
-   the Serial Monitor at each part of a request: connecting, sending, waiting for the answer,
-   reading it. The last mark before the watchdog's lines names the part.
-2. **Count the restarts with a layout that has no weather and no exchange rate widget,**
-   against the 16 in 34 minutes of this run.
-3. The change for the pictures (section 7) goes on the device with the marks, and A is judged
-   by itself: how many pictures arrive, how many fail.
+In this order. Each is a change of its own, and the device's ones go onto the board together.
+
+1. **The widgets' values get a version.** The device says which version it has, and the
+   server sends the values only when its own is another one. The answer to a heartbeat is
+   short again, except at the moment something has changed.
+2. **The program reads an answer itself:** it sleeps while it waits for the rest, and gives
+   up after a limit of time. No answer of any length can then hold the chip.
+3. **A picture waits for its turn** (written).
+4. **The pictures are kept in the device's storage,** and the server says which ones there
+   are, so that a picture is fetched once.
+5. **With these on the device, it writes what it is doing:** why it started, and a mark at
+   each part of a request. The device is then watched and filmed as before, with the widgets
+   on the display, and judged by the "solved when" of section 7.
+
+*The results of that run are to be written here.*
