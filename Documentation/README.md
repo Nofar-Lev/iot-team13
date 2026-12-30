@@ -11,6 +11,12 @@ The wiring diagram and the instructions for operating the project.
 * `arduino_setup.md`: how to build the device's program and upload it to the board: the board
   package, the libraries and their versions, `lv_conf.h`, the Tools menu settings,
   `secrets.h`, the network, and the problems met on the way with their fixes.
+* `the_device_glitches.md`: a problem and its investigation. Two things to solve: the
+  backgrounds go missing, and the display glitches for a moment. And a third that was found
+  on the way: the device sometimes restarts by itself. What is seen of each (with eight
+  frames of a glitch, from a clip), how the three may be connected, what is known and what
+  is only suspected, what was done, and how we will know that each is solved. Written as the
+  investigation goes.
 * `hardware_unit_tests.pdf`: the unit tests of every hardware part and of the network: how
   each was tested, the results, and the test program's file name.
 * `server_api_for_the_device.md`: for whoever programs the device: every address of the
