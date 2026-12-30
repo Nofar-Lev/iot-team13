@@ -51,6 +51,30 @@ THE_LAYOUT = {
 
 def real_examples(config) -> dict:
     """Play the story on a server of its own, and give every example by its name."""
+    return _the_story(config)[0]
+
+
+def examples_of_following_by_version(config) -> dict:
+    """The same story, for a device that keeps the widgets' values and the background pictures
+    by their versions: what it sends in a heartbeat, what comes back, and the two answers it
+    fetches when a version is not the one it has."""
+    examples, client = _the_story(config)
+    values = client.get("/api/device/widget-values").get_json()
+    backgrounds = client.get("/api/device/backgrounds").get_json()
+    request = {"has": {
+        **examples["heartbeat-request"]["has"],
+        "widget_values_version": values["version"],
+        "backgrounds_version": backgrounds["version"],
+    }}
+    return {
+        "heartbeat-request-by-version": request,
+        "heartbeat-answer-by-version": client.post("/api/device/heartbeat", json=request).get_json(),
+        "widget-values": values,
+        "backgrounds": backgrounds,
+    }
+
+
+def _the_story(config):
     clock = ClockTheTestSets("2026-12-01 09:12:00")
     # The weather and the rates come from stand-ins: the same values every time, and no internet.
     app = create_app(config, clock=clock, widget_values=stand_in_widget_values(clock))
@@ -96,4 +120,4 @@ def real_examples(config) -> dict:
     as_text = json.dumps(examples)
     for real_id, shown_id in zip((water, pills, dentist), IDS_IN_THE_DOCUMENT):
         as_text = as_text.replace(real_id, shown_id)
-    return json.loads(as_text)
+    return json.loads(as_text), client

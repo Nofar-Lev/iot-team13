@@ -40,6 +40,13 @@ every 2 seconds:
     if the answer's "complete_up_to" is not the one I have:
         GET api/device/reminders
 
+    if the answer's version of the widgets' values is not the one I have:
+        GET api/device/widget-values
+
+    if the answer's version of the list of backgrounds is not the one I have:
+        GET api/device/backgrounds
+        GET each background picture I do not have yet
+
 when something becomes of a reminder (it rang, Done was pressed, it was snoozed):
     POST api/device/reports
 ```
@@ -51,7 +58,9 @@ how the web app knows that the device is there.
 |---|---|---|
 | Say that it is there and what it has; hear the time and whether anything is new | `POST api/device/heartbeat` | 3 |
 | Get the layout of its display | `GET api/device/layout` | 4 |
-| Get a background picture | `GET` the address the layout gives | 5 |
+| Get what its weather and exchange rate widgets show | `GET api/device/widget-values` | 3 |
+| Get a background picture | `GET` the address the layout or the list gives | 5 |
+| Get the list of all the background pictures | `GET api/device/backgrounds` | 5 |
 | Get the reminders | `GET api/device/reminders` | 6 |
 | Say what became of a reminder | `POST api/device/reports` | 8 |
 
@@ -100,7 +109,10 @@ server, which for this project is accepted for now.
 
 | Answer | Size |
 |---|---|
-| Heartbeat | about 400 bytes, and about 200 more for each city and 80 for each pair of currencies of the layout |
+| Heartbeat, for a device that follows the widgets' values by their version (section 3) | about 400 bytes, whatever is on the display |
+| Heartbeat, for a device that names no version | about 400 bytes, and about 200 more for each city and 80 for each pair of currencies of the layout. **With several cities it is longer than one network packet, about 1,400 bytes: see "Read a long answer with care" in section 3** |
+| The widgets' values | about 100 bytes, and about 150 more for each city and 45 for each pair of currencies |
+| The list of backgrounds | about 430 bytes for six pictures |
 | Layout | usually 1 to 2 KB; about 10 KB if all five screens are full |
 | Reminders | about 100 bytes, and up to 200 bytes for each reminder |
 | A background picture | 8 to 11 KB |
@@ -169,6 +181,30 @@ All of it may be left out. A device that has just started and has nothing sends 
 request, or `{}`. A part that is left out says nothing: the server goes on believing what it
 knew.
 
+**A device that keeps the widgets' values and the background pictures by their versions says
+those versions too.** This is the way to build a device now; the request above, without them,
+is how the first devices asked, and it is still answered (below).
+
+<!-- example: heartbeat-request-by-version -->
+```json
+{
+  "has": {
+    "layout_revision": 1,
+    "reminders_up_to": "2026-12-03T13:40:02.000000Z",
+    "widget_values_version": "ba7e912deab3",
+    "backgrounds_version": "081960075114"
+  }
+}
+```
+
+| Field | What to put in it |
+|---|---|
+| `has.widget_values_version` | The `version` that came with the widgets' values the device has now (below), exactly as it came. `null` while it has none yet |
+| `has.backgrounds_version` | The `version` that came with the list of backgrounds the device last followed (section 5), exactly as it came. `null` while it has none yet |
+
+Naming one of them at all, also with `null`, is what tells the server that the device follows
+that thing by its version. A version is a short text; treat it as text, and only compare it.
+
 **What comes back:**
 
 <!-- example: heartbeat-answer -->
@@ -200,6 +236,30 @@ knew.
 }
 ```
 
+**What comes back for a device that named the two versions** is the same, with the newest
+version of each in place of the values:
+
+<!-- example: heartbeat-answer-by-version -->
+```json
+{
+  "api_version": 1,
+  "now": {
+    "server_time": "2026-12-03T15:43:58.000000Z",
+    "device_date": "2026-12-03",
+    "device_time": "17:43:58",
+    "device_weekday": "thu",
+    "utc_offset_minutes": 120
+  },
+  "layout": { "revision": 1 },
+  "reminders": { "complete_up_to": "2026-12-03T13:40:02.000000Z" },
+  "widget_values": { "version": "ba7e912deab3" },
+  "backgrounds": { "version": "081960075114" },
+  "ask_again_in_seconds": 2
+}
+```
+
+This answer is the same few hundred bytes whatever is on the display.
+
 | Field | What it means | What the device does with it |
 |---|---|---|
 | `api_version` | The version of everything in this document. It is `1` | Nothing, for now (section 11) |
@@ -210,7 +270,9 @@ knew.
 | `now.server_time` | The server's own time | Nothing |
 | `layout.revision` | A number that grows by one whenever a layout is saved in the web app | If it is not the revision of the layout the device has: fetches the layout (section 4) |
 | `reminders.complete_up_to` | The time of the last change to any reminder. Before any reminder was ever added it is an empty text, `""` | If it is not the one that came with the list the device has: fetches the reminders (section 6) |
-| `widget_values` | What the widgets show that comes from the world: the weather and the exchange rates. With every answer, always | Shows them in the widgets (below) |
+| `widget_values.version` | For a device that named `has.widget_values_version`: the version of what its weather and exchange rate widgets show. It changes when something on the screen would change: another temperature, another sky, nightfall, another city on the display. It does not change when the same values are fetched again | If it is not the version of the values the device has: fetches the values (below) |
+| `widget_values` with `weather` and `exchange_rates` | For a device that named no version: the values themselves, with every answer | Shows them in the widgets (below) |
+| `backgrounds.version` | Only for a device that named `has.backgrounds_version`: the version of the list of all the background pictures. It changes when a picture is added, taken away or replaced | If it is not the version of the list the device last followed: fetches the list (section 5) |
 | `ask_again_in_seconds` | How long to wait before the next heartbeat | Waits that long. The number may have a fraction |
 
 **Compare for "the same", not for "bigger".** The device asks "is this the one I have?",
@@ -243,13 +305,59 @@ library `HTTPClient` has `setReuse(true)` for it.
 
 Two kinds of widget show something that changes by itself in the world: the weather in a
 city, and an exchange rate. **The device never asks a weather service or a bank.** The server
-knows from the layout which cities and which currencies the device needs, fetches them when it
-sees fit, and gives the last values it has with the answer to every heartbeat, in
-`widget_values`.
+knows from the layout which cities and which currencies the device needs, and fetches them
+when it sees fit.
 
-**What the device does:** when an answer arrives, it takes the values and shows them. If a
-heartbeat fails, or an answer should ever come without `widget_values`, it keeps showing the
-ones it has.
+```text
+GET api/device/widget-values
+```
+
+**The device fetches the values when the heartbeat's `widget_values.version` is not the
+version it has,** and at no other time. Nothing is sent with the request.
+
+<!-- example: widget-values -->
+```json
+{
+  "version": "ba7e912deab3",
+  "weather": [
+    {
+      "city": "Haifa",
+      "condition": "partly_cloudy", "condition_label": "Partly cloudy",
+      "temperature_celsius": 23.0, "high_celsius": 26.0, "low_celsius": 17.0
+    }
+  ],
+  "exchange_rates": [
+    { "from": "USD", "to": "ILS", "rate": 3.7037 }
+  ]
+}
+```
+
+**What the device does:** it shows the values, keeps them, and from then on says this
+`version` in `has.widget_values_version`. It counts the version as its own only when the
+whole answer has arrived and been read: an answer that was cut off is thrown away, and the
+device goes on saying the version it had. Then nothing is lost if it is switched off in the
+middle: the next heartbeat names the newer version again, and it fetches again.
+
+**When the device has not been in step with the server for a long time,** because it has no
+connection or was only just switched on, a value it kept is old. For the weather: 3 hours
+after the last heartbeat whose version was the device's own, it shows the picture with
+"Uncertain" and no numbers; after a day, the picture `unknown` with "Unknown". The server
+applies the same rule to what it sends (the table further down).
+
+**The earlier way, which is still answered.** A device that names no
+`has.widget_values_version` gets the values inside the answer to every heartbeat, in
+`widget_values`, with three more fields in each entry that only the web app uses. It takes
+them from there and shows them; if a heartbeat fails, it keeps the ones it has. This is how
+the first devices worked. It makes the answer long, and a long answer needs care:
+
+**Read a long answer with care.** An answer of more than about 1,400 bytes arrives in two
+pieces, and the second may be late. The Arduino library's `HTTPClient::getString()` waits for
+it in a loop that never pauses and has no limit of time. On an ESP32 that starves the chip's
+idle task, and after five seconds its watchdog restarts the device. We had twenty such
+restarts in 37 minutes ([the investigation](the_device_glitches.md)). Read the answer
+yourself from the connection: when nothing has arrived, sleep for a few milliseconds and try
+again, and give up after a limit of time. Following by version keeps the heartbeat's answer
+short, so that this hardly ever comes up; the careful reading makes it harmless when it does.
 
 **How a widget finds its values:** by what it is set to. A weather widget whose `city` is
 `Haifa` takes the entry of `weather` whose `city` is `Haifa`, and an exchange rate widget takes
@@ -259,16 +367,16 @@ when two widgets ask for it. A widget with no entry, or with a value that is `nu
 
 | Field | What it means |
 |---|---|
-| `widget_values.weather` | One entry for each city of the layout's weather widgets |
+| `weather` (inside `widget_values` in the earlier way) | One entry for each city of the layout's weather widgets |
 | `city` | The city, written exactly as in the widget's setting |
-| `found` | `true`: the weather service knows this city. `false`: it knows no city of this name. `null`: not known |
-| `state` | The same in more detail, for the web app's editors: `found`, `not_found`, `checking` (the first answer is on its way) or `could_not_check` (the weather service does not answer). The device does not need it |
-| `as_of` | When the server fetched the weather, in the device's time. `null` if there is none |
+| `found` | Only in the earlier way. `true`: the weather service knows this city. `false`: it knows no city of this name. `null`: not known |
+| `state` | Only in the earlier way. The same in more detail, for the web app's editors: `found`, `not_found`, `checking` (the first answer is on its way) or `could_not_check` (the weather service does not answer). The device does not need it |
+| `as_of` | Only in the earlier way. When the server fetched the weather, in the device's time. `null` if there is none |
 | `temperature_celsius` | The temperature now, **always in Celsius**, or `null`. A widget set to `fahrenheit` shows `C × 9 / 5 + 32` |
 | `high_celsius`, `low_celsius` | Today's highest and lowest, in Celsius, or `null`. The `2x2` size shows them |
 | `condition` | **Which picture to draw.** Always there, never `null`. One of the eleven names below |
 | `condition_label` | **The words to write** in the `2x2` size, as they are: "Partly cloudy", "Light rain", "Uncertain", "Unknown". Always there |
-| `widget_values.exchange_rates` | One entry for each pair of currencies of the layout's exchange rate widgets |
+| `exchange_rates` (inside `widget_values` in the earlier way) | One entry for each pair of currencies of the layout's exchange rate widgets |
 | `from`, `to` | The two currencies, as in the widget's settings |
 | `rate` | How many of `to` one of `from` is worth: the number the widget shows. It is the European Central Bank's rate, which is set once on every working day |
 
@@ -392,7 +500,7 @@ has.
 | `reminders` | `4x2` | None. It shows today's reminders (sections 6 and 7) |
 
 The layout says where a widget is and how it is set. It does not say what the widget shows:
-the temperature, the exchange rate. Those values come with the answer to every heartbeat
+the temperature, the exchange rate. Those values have an address of their own
 (section 3, "The values of the widgets").
 
 ## 5. A background picture
@@ -409,6 +517,54 @@ The answer is the picture itself: a JPEG file of 480 by 320 pixels, between 8 an
 **Keep it, and do not fetch it again.** A picture never changes under the same address: a
 background that is changed gets a new file name. So the address is all the device needs to
 remember in order to know that it has the picture.
+
+### All the pictures there are
+
+```text
+GET api/device/backgrounds
+```
+
+The layout names only the pictures its screens use. This gives every picture that can be
+chosen in the web app, so that a device can keep them all:
+
+<!-- example: backgrounds -->
+```json
+{
+  "version": "081960075114",
+  "backgrounds": [
+    { "id": "soft-hills",   "address": "static/backgrounds/soft-hills.jpg" },
+    { "id": "night-sky",    "address": "static/backgrounds/night-sky.jpg" },
+    { "id": "calm-sea",     "address": "static/backgrounds/calm-sea.jpg" },
+    { "id": "morning-mist", "address": "static/backgrounds/morning-mist.jpg" },
+    { "id": "lavender",     "address": "static/backgrounds/lavender.jpg" },
+    { "id": "forest",       "address": "static/backgrounds/forest.jpg" }
+  ]
+}
+```
+
+| Field | What it means |
+|---|---|
+| `version` | The version of this list. The heartbeat's answer names it in `backgrounds.version`, for a device that says which one it has |
+| `backgrounds` | Every background picture there is, in the order the web app shows them |
+| `id` | The picture's short name, the one a screen of the layout has in `background.id` |
+| `address` | Where the picture is: the same address the layout gives for a screen that uses it |
+
+**Keep all of them in the device's storage, and fetch each one once.**
+
+- **Why all, and not only the ones on the display:** a background that is chosen in the web
+  app then shows at once, with nothing to fetch; the backgrounds are there after a restart,
+  and with no internet.
+- **When to fetch the list:** when the heartbeat's `backgrounds.version` is not the version of
+  the list the device last followed. On a device that has just been set up that is at its
+  first heartbeat, and the device then fetches every picture.
+- **What to do with it:** fetch each picture whose address the device does not have, one at a
+  time. Keep a picture only when all of it arrived: the answer says its length. Delete a
+  kept picture that the list no longer names, unless a screen of the layout still uses it.
+- **When to say the new version:** only when every picture of the list is kept. Until then
+  the device goes on saying the version it had, and the next heartbeat tells it again that
+  there is something to fetch. So a device that is switched off in the middle loses nothing.
+
+A new picture reaches every device this way, without a new program on any of them.
 
 ## 6. The reminders
 

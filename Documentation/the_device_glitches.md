@@ -441,7 +441,7 @@ place by place. The decisions, each with its reason:
 | 30 December | The server: the list of all background pictures, `GET api/device/backgrounds`, with its version in the heartbeat for a device that keeps the pictures | Built and tested |
 | 30 December | The device: reading an answer by sleeping, with a limit of time (`answer_reading.h/.cpp`). Tried on a computer against a stand-in for the connection that delivers an answer in two pieces, the second one six seconds late, or never: the reader sleeps through the wait in short sleeps, gives up at its limit, and never spins. The same test stops a reader from which the sleep was taken out | Built and tested on a computer. Not yet used by the program, and not yet on the device |
 | 30 December | The server: every request that says it is the device's is a sign of life (a header, `X-Smart-Screen-Device`), also while it is still being answered; and the server says "gone" after 8 seconds of silence, where it waited 5 | Built and tested |
-| | The document for the device's programmers | Not yet |
+| 30 December | The document for the device's programmers (`server_api_for_the_device.md`): the versions in the heartbeat, the two new addresses with their examples, how to keep the pictures, what to do when the device is cut off in the middle, and a warning about reading a long answer with the library's `getString()` | Written; every example in it is compared with the real server by a test |
 | | The device's program | Not built |
 
 ### What comes next

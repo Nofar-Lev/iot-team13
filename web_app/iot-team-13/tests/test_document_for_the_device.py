@@ -8,11 +8,12 @@ code they come from.
 """
 import json
 import re
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
-from examples_of_the_device_document import real_examples
+from examples_of_the_device_document import examples_of_following_by_version, real_examples
 from server.app import create_app
 from server.config import ServerConfig
 from server.device_answers import seconds_as_a_number
@@ -44,6 +45,16 @@ def real(config):
     return real_examples(config)
 
 
+@pytest.fixture
+def by_version(config, tmp_path):
+    """The examples for a device that follows the widgets' values and the pictures by version.
+    The story is played on a server of its own, with its own saved data: a test that asks for
+    both kinds of example must not have one story played on top of the other."""
+    apart = tmp_path / "by_version"
+    apart.mkdir()
+    return examples_of_following_by_version(replace(config, saved_layout_path=apart / "saved_layout.json"))
+
+
 def in_code(document, text):
     """Whether the document has the text inside `code marks`, as a word of its own."""
     return re.search(r"`[^`\n]*(?<![\w-])" + re.escape(text) + r"(?![\w-])[^`\n]*`", document) is not None
@@ -66,8 +77,30 @@ def test_every_example_is_what_the_server_really_sends_or_takes(examples, real):
         assert examples[name] == real_one, f'The example "{name}" is not what the server does.'
 
 
-def test_the_document_has_no_example_that_is_not_checked(document, examples, real):
-    assert set(examples) == set(real) | {"due-examples"}
+def test_every_example_of_following_by_version_is_what_the_server_really_sends_or_takes(examples, by_version):
+    for name, real_one in by_version.items():
+        assert name in examples, f'The document has no example called "{name}".'
+        assert examples[name] == real_one, f'The example "{name}" is not what the server does.'
+
+
+def test_every_field_of_the_answers_by_version_is_explained(document, by_version):
+    for name in sorted(names_in(list(by_version.values()))):
+        assert in_code(document, name), f'The document does not explain the field "{name}".'
+
+
+def test_the_two_new_addresses_are_in_the_document_and_the_server_answers_them(document, client):
+    for address in ("api/device/widget-values", "api/device/backgrounds"):
+        assert f"GET {address}" in document
+        assert client.get("/" + address).status_code == 200
+
+
+def test_the_document_names_the_header_that_says_a_request_is_the_devices(document):
+    from server.device_api import DEVICE_HEADER
+    assert in_code(document, DEVICE_HEADER)
+
+
+def test_the_document_has_no_example_that_is_not_checked(document, examples, real, by_version):
+    assert set(examples) == set(real) | set(by_version) | {"due-examples"}
     assert document.count("```json") == len(examples), "A JSON example has no name above it, so nothing checks it."
 
 
@@ -97,6 +130,7 @@ def test_every_address_the_document_names_is_one_the_server_answers(document, cl
     assert named == {
         ("POST", "api/device/heartbeat"), ("GET", "api/device/layout"),
         ("GET", "api/device/reminders"), ("POST", "api/device/reports"),
+        ("GET", "api/device/widget-values"), ("GET", "api/device/backgrounds"),
     }
     for method, address in named:
         answer = client.open("/" + address, method=method, json={"reports": []} if address.endswith("reports") else None)
