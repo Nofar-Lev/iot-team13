@@ -68,7 +68,7 @@ def test_the_device_page_draws_the_layout_and_shows_that_it_is_connected(open_pa
 def test_the_device_page_moves_between_screens(open_page):
     device = open_device(open_page)
     device.keyboard.press("ArrowRight")
-    expect(widgets_on_display(device)).to_have_count(5)
+    expect(widgets_on_display(device)).to_have_count(4)
     device.keyboard.press("ArrowRight")   # after the layout's two screens comes the Voice page
     expect(device.locator("body")).to_have_attribute("data-screen", "voice")
     device.keyboard.press("ArrowRight")   # and nothing after it
@@ -107,10 +107,10 @@ def test_the_editor_starts_with_nothing_to_save(open_page):
 
 def test_dragging_a_widget_from_the_list_adds_it_where_it_was_dropped(open_page):
     editor = open_editor(open_page)
-    drag_from_list(editor, "stock", "2x1", to_col=3, to_row=3.5)   # the free cells at the bottom
+    drag_from_list(editor, "exchange_rate", "2x1", to_col=3, to_row=3.5)   # the free cells at the bottom
 
     expect(widgets_on_display(editor)).to_have_count(5)
-    new_widget = editor.locator(".display__widgets > .widget--stock")
+    new_widget = editor.locator(".display__widgets > .widget--exchange_rate")
     expect(new_widget).to_have_class(re.compile("widget--selected"))   # a new widget is selected
     assert new_widget.evaluate("element => [element.style.left, element.style.top]") == ["160px", "240px"]
     expect(editor.locator("#unsaved-mark")).to_be_visible()
@@ -119,14 +119,14 @@ def test_dragging_a_widget_from_the_list_adds_it_where_it_was_dropped(open_page)
 
 def test_dropping_a_widget_on_an_occupied_place_changes_nothing(open_page):
     editor = open_editor(open_page)
-    drag_from_list(editor, "stock", "2x1", to_col=3, to_row=0.5)   # on top of the large clock
+    drag_from_list(editor, "exchange_rate", "2x1", to_col=3, to_row=0.5)   # on top of the large clock
     expect(widgets_on_display(editor)).to_have_count(4)
     expect(editor.locator("#unsaved-mark")).to_be_hidden()
 
 
 def test_dropping_a_widget_outside_the_display_changes_nothing(open_page):
     editor = open_editor(open_page)
-    entry = editor.locator('.palette-entry[data-widget-type="stock"]').bounding_box()
+    entry = editor.locator('.palette-entry[data-widget-type="exchange_rate"]').bounding_box()
     start = (entry["x"] + entry["width"] / 2, entry["y"] + entry["height"] / 2)
     drag(editor, start, (start[0] + 30, start[1] + 150))   # still over the list
     expect(widgets_on_display(editor)).to_have_count(4)
@@ -134,7 +134,7 @@ def test_dropping_a_widget_outside_the_display_changes_nothing(open_page):
 
 def test_the_ghost_is_red_over_an_occupied_place_and_green_over_a_free_one(open_page):
     editor = open_editor(open_page)
-    entry = editor.locator('.palette-entry[data-widget-type="stock"]').bounding_box()
+    entry = editor.locator('.palette-entry[data-widget-type="exchange_rate"]').bounding_box()
     editor.mouse.move(entry["x"] + entry["width"] / 2, entry["y"] + entry["height"] / 2)
     editor.mouse.down()
 
@@ -245,7 +245,7 @@ def test_screens_can_be_added_given_a_background_and_removed(open_page):
 
 def test_discard_goes_back_to_the_saved_layout(open_page):
     editor = open_editor(open_page)
-    editor.click('.palette-entry[data-widget-type="stock"]')
+    editor.click('.palette-entry[data-widget-type="exchange_rate"]')
     expect(widgets_on_display(editor)).to_have_count(5)
     editor.click("#discard-button")
     editor.click("#discard-button")   # the second click confirms
@@ -260,7 +260,7 @@ def test_a_save_in_the_editor_redraws_the_device_by_itself(open_page, server):
     editor = open_editor(open_page)
     expect(widgets_on_display(device)).to_have_count(4)
 
-    drag_from_list(editor, "stock", "2x1", to_col=3, to_row=3.5)
+    drag_from_list(editor, "exchange_rate", "2x1", to_col=3, to_row=3.5)
     expect(widgets_on_display(device)).to_have_count(4)   # not saved yet, so not on the device
 
     editor.click("#save-button")
@@ -269,13 +269,13 @@ def test_a_save_in_the_editor_redraws_the_device_by_itself(open_page, server):
 
     # No reload: the device page hears about the save and redraws.
     expect(widgets_on_display(device)).to_have_count(5)
-    expect(device.locator(".display__widgets .stock__symbol")).to_have_text("NVDA")
+    expect(device.locator(".display__widgets .exchange__pair")).to_contain_text("USD")
     assert server.read_layout()["revision"] == 1
 
 
 def test_a_saved_layout_is_what_the_editor_opens_with_next_time(open_page):
     editor = open_editor(open_page)
-    editor.click('.palette-entry[data-widget-type="stock"]')
+    editor.click('.palette-entry[data-widget-type="exchange_rate"]')
     editor.click("#save-button")
     expect(editor.locator("#unsaved-mark")).to_be_hidden()
 
@@ -373,7 +373,7 @@ def test_the_home_page_follows_a_save(open_page):
     home = open_page("/", DESKTOP)
     home.wait_for_selector("body[data-ready]")
     editor = open_editor(open_page)
-    editor.click('.palette-entry[data-widget-type="stock"]')
+    editor.click('.palette-entry[data-widget-type="exchange_rate"]')
     editor.click("#save-button")
 
     expect(home.locator(".device-card__preview .display__widgets > .widget")).to_have_count(5)

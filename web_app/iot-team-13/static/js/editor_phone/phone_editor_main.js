@@ -33,6 +33,7 @@
 
 import { fetchCatalog, fetchDemoData } from "../common/server_api.js";
 import { showToast } from "../common/toast.js";
+import { createWidgetValuesFeed } from "../common/widget_values_feed.js";
 import { preloadBackgrounds } from "../display/display_view.js";
 import { createDialog } from "../common/dialog.js";
 import { createEditingSession } from "../editing/editing_session.js";
@@ -154,6 +155,10 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
   // Every change of the layout goes to the server's draft. The session sends it only if the
   // layout really differs from what the server has.
   state.subscribe(() => session.layoutChanged(state.layout()));
+  // The weather and the exchange rates of the layout as it is now, city by city as it is typed.
+  const widgetValues = createWidgetValuesFeed();
+  widgetValues.follow(state.layout());
+  state.subscribe(() => widgetValues.follow(state.layout()));
 
   // --- The preview ------------------------------------------------------------------------------
 
@@ -161,11 +166,13 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
     catalog,
     demoData,
     todaysItems: reminders.todaysItems,
+    widgetValues,
     holder: document.getElementById("preview"),
     room: document.getElementById("preview-room"),
   });
   // When the reminders change, the widget shows it at once, not at the clock's next tick.
   reminders.subscribe(() => displayView.updateNow());
+  widgetValues.subscribe(() => displayView.updateNow());
 
   function markSelectedWidget() {
     const selectedIndex = state.selectedIndex();
@@ -194,7 +201,12 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
 
   // --- Saving, discarding, and leaving ------------------------------------------------------------
 
-  const saving = createSaving({ state, session, isDeviceOnline });
+  // Save waits for a city that the widget's options are still having checked. The options
+  // screen is made further down, so it is looked up when Save is pressed.
+  let widgetOptionsScreen = null;
+  const saving = createSaving({
+    state, session, isDeviceOnline, whenChecked: () => (widgetOptionsScreen ? widgetOptionsScreen.settled() : true),
+  });
   // Home was pressed. With unsaved changes, the user chooses what happens to them first.
   const leave = createLeaving({ state, saving, dialog, goHome });
 
@@ -206,6 +218,7 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
   let router = null;
   const backToMainMenu = () => router.backToMainMenu();
 
+  widgetOptionsScreen = createWidgetOptionsScreen({ panel, state, widgetValues, onBack: backToMainMenu });
   router = createPanelRouter({
     state,
     screens: {
@@ -230,7 +243,7 @@ function buildEditor({ catalog, demoData, reminders, session, dialog, goHome, sa
       widgetSizes: createWidgetSizesScreen({
         panel, state, catalog, demoData, makeCarriable, onBack: () => router.openAddWidget(),
       }),
-      widgetOptions: createWidgetOptionsScreen({ panel, state, onBack: backToMainMenu }),
+      widgetOptions: widgetOptionsScreen,
       backgrounds: createBackgroundsScreen({ panel, state, catalog, onBack: backToMainMenu }),
     },
   });

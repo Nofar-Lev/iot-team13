@@ -84,7 +84,7 @@ def test_every_widget_is_in_the_table_with_its_sizes(guide, catalog):
         row = next(line for line in guide.splitlines()
                    if line.startswith(f"\\code{{{widget['type']}}} & \\code{{") and line.count("&") == 2)
         assert re.findall(r"\\code\{(\dx\d)\}", row.split("&")[1]) == widget["sizes"], widget["type"]
-    assert f"\\textbf{{The seven widgets:}}" in guide and len(catalog.raw["widgets"]) == 7
+    assert f"\\textbf{{The six widgets:}}" in guide and len(catalog.raw["widgets"]) == 6
 
 
 def test_every_icon_and_every_day_is_listed(guide, config):

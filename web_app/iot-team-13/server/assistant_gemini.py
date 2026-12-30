@@ -44,6 +44,7 @@ from .assistant_brain import (
     ADD_REMINDER, CHANGE_REMINDER, REMOVE_REMINDER, Answer, BrainFailed, Understood, Unfinished, completed_add,
     completed_change, completed_remove,
 )
+from .time_of_day_words import says_which_half_of_the_day
 
 ADDRESS = "https://generativelanguage.googleapis.com/v1beta/interactions"
 # The version of Google's address that this file was written for.
@@ -66,37 +67,6 @@ NOT_UNDERSTOOD = "I did not understand that. Please say it in another way."
 ONE_AT_A_TIME = "One thing at a time, please. Nothing was saved."
 
 DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
-
-# What in a sentence says which half of the day a time is in.
-#
-# Gemini is asked whether the user made clear which half of the day was meant
-# ("am_or_pm_is_known"), and is told that a bare "at eight" does not (INSTRUCTIONS). That is
-# all it has to judge: which eight o'clock it is then is ours to decide. Now and then it still
-# says yes for a bare "at eight". Believed as it is, that made "eight" eight in the morning: at half
-# past five in the afternoon the user was told that the time had passed, when eight in the
-# evening was meant.
-#
-# This is the net under that instruction: Gemini's yes counts only if the sentence itself has
-# one of these. Without one, "eight" is the next eight o'clock, morning or evening, whichever
-# comes first (assistant_brain.next_moment). Each time the net was needed, the server's log
-# says so: if it never does, the instruction is enough, and this can go.
-#
-# This does not read the time: Gemini does that. It only looks for a word that says morning or
-# evening, wherever it stands, so it does not matter how the hour and the minutes were said.
-SAYS_WHICH_HALF = re.compile(r"""
-      \d\s*[ap]\.?\s?m\b                                                # 8am, 8:30 pm, 8 p.m.
-    | \b[ap]\.\s?m\b | \bpm\b                                           # a.m., p.m., pm
-    | (?<!\bi\s)\bam\b                                                  # am, but not the one of "I am"
-    | \b(?:morning|afternoon|evening|night|tonight|noon|midday|midnight)\b
-    | \b(?:minutes?|hours?)\b                                             # in ten minutes, in an hour
-    | \b(?:1[3-9]|2[0-3])[:.][0-5]\d\b | \b0\d[:.][0-5]\d\b               # 20:00, 08:00: a 24-hour clock
-""", re.IGNORECASE | re.VERBOSE)
-
-
-def _says_which_half(sentence: str) -> bool:
-    """Does the sentence itself say morning or evening? A sentence in another language than
-    English is not judged here: its words for it are not in the list, so Gemini is believed."""
-    return not sentence.isascii() or SAYS_WHICH_HALF.search(sentence) is not None
 
 log = logging.getLogger(__name__)
 
@@ -310,7 +280,7 @@ class GeminiBrain:
 
     def _understood(self, answer: Any, now: datetime, unfinished: Optional[Unfinished], sentence: str) -> Understood:
         """sentence: what the user said, to check Gemini's word about morning or evening against."""
-        half_was_said = _says_which_half(sentence)
+        half_was_said = says_which_half_of_the_day(sentence)
         steps = _steps_of(answer)
         calls = [step for step in steps if step.get("type") == "function_call"]
         if len(calls) > 1:
@@ -433,7 +403,7 @@ def _only_today_said(said: dict[str, Any]) -> dict[str, bool]:
 
 def _when_said(said: dict[str, Any], half_was_said: bool) -> dict[str, Any]:
     """As completed_add and completed_change want it (assistant_brain.py).
-    half_was_said: whether the sentence itself says morning or evening (SAYS_WHICH_HALF)."""
+    half_was_said: whether the sentence itself says morning or evening (time_of_day_words.py)."""
     when: dict[str, Any] = {}
     clock = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", str(said.get("time", "")).strip())
     if clock:
@@ -442,8 +412,8 @@ def _when_said(said: dict[str, Any], half_was_said: bool) -> dict[str, Any]:
             when["half"] = "am" if when["hour"] < 12 else "pm"
         elif said.get("am_or_pm_is_known") is True:
             # Not the sentence itself: what people say stays out of the log.
-            log.warning("Gemini said that morning or evening was clear, and the sentence has no word for it. "
-                        "Taken as the next %02d:%02d.", when["hour"], when["minute"])
+            log.warning("The server's own check did not agree with the AI: it said that morning or evening was clear, "
+                        "and the sentence has no sign of it. Taken as the next %02d:%02d.", when["hour"], when["minute"])
     if said.get("repeat") == "daily":
         when["repeat"] = {"kind": "daily"}
     elif said.get("repeat") == "weekly":

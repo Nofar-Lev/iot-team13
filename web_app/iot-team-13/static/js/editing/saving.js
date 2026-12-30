@@ -11,9 +11,12 @@ import { showToast } from "../common/toast.js";
 
 /**
  * isDeviceOnline(): whether the device is connected right now, for the message after a Save.
+ * whenChecked(): a promise of whether everything that was typed has been accepted: a city
+ *                that is still being checked is waited for (editing/widget_settings_form.js).
+ *                Left out, there is nothing to wait for.
  * Returns { save(), discard(), isBusy() }.
  */
-export function createSaving({ state, session, isDeviceOnline }) {
+export function createSaving({ state, session, isDeviceOnline, whenChecked = async () => true }) {
   let isBusy = false;
 
   /** Do one thing at a time. While it runs, another Save or Discard answers false. */
@@ -30,6 +33,12 @@ export function createSaving({ state, session, isDeviceOnline }) {
   return {
     /** Resolves to true when the layout is saved: it was saved now, or nothing was unsaved. */
     save: () => oneAtATime(async () => {
+      // First: a city that was typed and is still being checked. Saved without waiting, the
+      // layout would keep the old city, and the Save would look as if it had worked.
+      if (!(await whenChecked())) {
+        showToast("Not saved: the city was not accepted. The City box says why.", "problem");
+        return false;
+      }
       if (!state.hasUnsavedChanges()) return true;
       const answer = await session.save();
       if (answer.saved) {

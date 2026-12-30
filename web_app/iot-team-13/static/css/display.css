@@ -204,9 +204,8 @@
 .weather--2x2 .weather__description { font-size: 14px; }
 .weather--2x2 .weather__range { font-size: 12px; opacity: 0.82; white-space: pre; }
 
-/* --- Stock, exchange rate, room climate: small cards with a label above a value -------------- */
+/* --- Exchange rate, room climate: small cards with a label above a value --------------------- */
 
-.stock,
 .exchange,
 .room {
   display: flex;
@@ -218,7 +217,6 @@
   padding: 0 12px;
 }
 
-.stock__symbol,
 .exchange__pair,
 .room__title {
   font-size: 12px;
@@ -227,37 +225,11 @@
   opacity: 0.88;
 }
 
-.stock__symbol {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stock__bottom-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.stock__price,
 .exchange__rate {
   font-size: 23px;
   font-weight: 500;
   line-height: 1;
 }
-
-.stock__change {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.stock__change .icon { width: 9px; height: 9px; }
-.stock__change--up { color: #9af5bd; }
-.stock__change--down { color: #ffb4a8; }
 
 .exchange__pair {
   display: inline-flex;

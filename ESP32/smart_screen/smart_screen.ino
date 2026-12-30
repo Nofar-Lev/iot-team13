@@ -52,6 +52,9 @@
 #include "voice_page.h"   // VOICE:
 #include "voice_net.h"    // VOICE: its requests, made in the background
 #include "voice_mic.h"    // VOICE: the microphone
+#include "widget_values.h" // WIDGETS: the weather and the exchange rates, as the server sends them
+#include "exchange_rate_widget.h" // WIDGETS: the widget that shows a rate
+#include "weather_widget.h" // WIDGETS: the widget that shows the weather, with its picture of the sky
 
 // ---------- The ringing rules (step 5) ----------
 // POC_DEMO 1: short times for the presentation, so a whole ring -> snooze -> ... -> missed
@@ -1172,12 +1175,24 @@ static void drawWidget(JsonObject w, const char *type, int columns, int rows, in
     return;
   }
 
-  // The three with no data (section 10): title and "--"
+  // WIDGETS: an exchange rate, with the rate that the server sent (exchange_rate_widget.cpp)
+  if (strcmp(type, "exchange_rate") == 0) {
+    lv_obj_t *area = makeArea(layout_root, x, y, width, height, true);        // card
+    exchangeRateWidgetMake(area, s["from"] | "?", s["to"] | "?", width);
+    return;
+  }
+
+  // WIDGETS: the weather, as the server sent it: the picture, the temperature, the city (weather_widget.cpp)
+  if (strcmp(type, "weather") == 0) {
+    lv_obj_t *area = makeArea(layout_root, x, y, width, height, true);        // card
+    bool fahrenheit = strcmp(s["units"] | "celsius", "fahrenheit") == 0;
+    weatherWidgetMake(area, s["city"] | "", fahrenheit, rows >= 2, width, height);   // 2x2: the large one
+    return;
+  }
+
+  // What is left: a title and "--"
   String title = "";
-  if (strcmp(type, "weather") == 0)            title = String(s["city"] | "Weather");
-  else if (strcmp(type, "stock") == 0)         title = String(s["symbol"] | "Stock");
-  else if (strcmp(type, "exchange_rate") == 0) title = String(s["from"] | "?") + " > " + String(s["to"] | "?");
-  else if (strcmp(type, "room_climate") == 0)  title = "Room";
+  if (strcmp(type, "room_climate") == 0)  title = "Room";
 
   lv_obj_t *area = makeArea(layout_root, x, y, width, height, true);          // card
   if (title.length() == 0) {
@@ -1194,6 +1209,8 @@ void drawLayout() {
   if (!layout_root) return;
   lv_obj_clean(layout_root);
   clockCount = 0; dateCount = 0; reminderWidgetCount = 0; roomCount = 0;
+  exchangeRateWidgetsForget();                                             // WIDGETS:
+  weatherWidgetsForget();                                                  // WIDGETS:
   lv_obj_set_style_bg_color(layout_root, lv_color_hex(0x26324A), 0);   // no picture: this colour (7.2)
 
   if (!haveLayout) { showMessage("Waiting for the layout..."); return; }
@@ -1262,6 +1279,8 @@ void drawLayout() {
   updateClocks();
   updateDates();
   updateRoom();
+  exchangeRateWidgetsShowValues();                                         // WIDGETS:
+  weatherWidgetsShowValues();                                              // WIDGETS:
   drawList();
 }
 
@@ -1577,6 +1596,17 @@ void finishHeartbeat() {
   int newestLayout = doc["layout"]["revision"] | -1;
   Serial.printf("  took %lu ms, clock set to %s %s, layout revision %d (have %d), next in %.1f s\n",
                 took, date, timeOfDay, newestLayout, haveLayout ? layoutRevision : -1, waitSeconds);
+
+  // WIDGETS: the weather and the exchange rates come with every answer (widget_values.cpp).
+  // When something is new, the widgets that show them are told.
+  WIDGETS_SAY("  widgets: the answer is %u bytes long; free memory %u bytes, the largest piece %u\n",
+              (unsigned)answer.size(), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+  bool somethingNew = widgetValuesTake(doc["widget_values"]);
+  widgetValuesPrint();
+  if (somethingNew) {
+    exchangeRateWidgetsShowValues();
+    weatherWidgetsShowValues();
+  }
 
   String newestReminders = doc["reminders"]["complete_up_to"] | "";
   if (!haveLayout || newestLayout != layoutRevision) fetchLayout();                 // 5.3

@@ -138,7 +138,7 @@ def test_the_arrows_move_between_screens(open_page):
 
     editor.locator("#next-screen-button").tap()
     expect(shown_screen(editor)).to_have_attribute("data-screen", "1")
-    expect(widgets_on_preview(editor)).to_have_count(5)
+    expect(widgets_on_preview(editor)).to_have_count(4)
 
     editor.locator("#previous-screen-button").tap()
     expect(shown_screen(editor)).to_have_attribute("data-screen", "0")

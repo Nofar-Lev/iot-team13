@@ -14,8 +14,8 @@ import { keepDisplayFitted } from "../display/scale_to_fit.js";
  * room:   the element whose size is the room the preview may fill.
  * Returns the display view (see display_view.js).
  */
-export function createPreview({ catalog, demoData, todaysItems, holder, room }) {
-  const displayView = createDisplayView({ catalog, demoData, todaysItems });
+export function createPreview({ catalog, demoData, todaysItems, widgetValues, holder, room }) {
+  const displayView = createDisplayView({ catalog, demoData, todaysItems, widgetValues });
 
   // The grid goes in first, so that every widget is drawn on top of it.
   const grid = el("div", "preview-grid");

@@ -74,7 +74,7 @@ def test_a_tour_through_the_desktop_pages_finds_everything(browser, server_at_a_
     page.wait_for_selector("body[data-ready]")
     assert page.url == server.address + "/editor"
     expect(page.locator(".palette-entry").first).to_be_visible()            # the catalog arrived
-    page.click('.palette-entry[data-widget-type="stock"]')                  # a change goes to the draft
+    page.click('.palette-entry[data-widget-type="exchange_rate"]')          # a change goes to the draft
     expect(page.locator("#unsaved-mark")).to_be_visible()
     page.click("#save-button")                                              # and a Save reaches the server
     expect(page.locator(".toast")).to_contain_text("Saved")

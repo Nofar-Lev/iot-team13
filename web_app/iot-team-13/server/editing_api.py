@@ -32,7 +32,9 @@ class BadRequest(Exception):
     """The request does not say what it must. The message goes back to the page."""
 
 
-def create_editing_api(editors: OneEditorAtATime) -> Blueprint:
+def create_editing_api(editors: OneEditorAtATime, as_taken_in: Callable[[Any], Any] = lambda layout: layout) -> Blueprint:
+    """as_taken_in: what is done to a layout that an editor sends, before the rules see it:
+    a widget of a kind that no longer exists is left out (layout_updating.py)."""
     editing_api = Blueprint("editing_api", __name__)
 
     def answer(act: Callable[[str, dict], Any]):
@@ -59,7 +61,7 @@ def create_editing_api(editors: OneEditorAtATime) -> Blueprint:
     def layout_of(body: dict) -> Any:
         if "layout" not in body:
             raise BadRequest('The request must carry the layout as it is now: {"layout": {...}}.')
-        return body["layout"]
+        return as_taken_in(body["layout"])
 
     @editing_api.post("/api/editing/enter")
     def enter():

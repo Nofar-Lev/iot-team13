@@ -56,7 +56,7 @@ def widgets_on_display(page):
 def add_a_widget(editor) -> None:
     """Make one unsaved change, and wait until it has reached the server's draft."""
     before = widgets_on_display(editor).count()
-    editor.click('.palette-entry[data-widget-type="stock"]')
+    editor.click('.palette-entry[data-widget-type="exchange_rate"]')
     expect(widgets_on_display(editor)).to_have_count(before + 1)
 
 

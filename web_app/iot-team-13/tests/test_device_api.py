@@ -54,6 +54,13 @@ def test_a_heartbeat_is_answered_with_the_time_and_what_is_newest(client):
         },
         "layout": {"revision": 0},
         "reminders": {"complete_up_to": ""},   # nothing was ever changed
+        # For the widgets of the layout the server starts with. Nothing is fetched in the
+        # tests, so nothing is known (test_widget_values.py has the rest).
+        "widget_values": {
+            "weather": [{"city": "Haifa", "found": None, "state": "could_not_check", "as_of": None, "temperature_celsius": None,
+                         "high_celsius": None, "low_celsius": None, "condition": "unknown", "condition_label": "Unknown"}],
+            "exchange_rates": [{"from": "USD", "to": "ILS", "as_of": None, "rate": None}],
+        },
         "ask_again_in_seconds": 2,
     }
 
@@ -87,7 +94,7 @@ def test_the_answer_says_how_often_the_server_wants_a_heartbeat(config, clock):
 def test_a_heartbeat_is_a_small_ordinary_answer(client):
     answer = client.post("/api/device/heartbeat")
     assert answer.content_type == "application/json"
-    assert 0 < int(answer.headers["Content-Length"]) < 400
+    assert 0 < int(answer.headers["Content-Length"]) < 1000     # with the weather and the rate of the layout's widgets
     assert answer.headers["Cache-Control"] == "no-store"
 
 

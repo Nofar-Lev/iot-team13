@@ -27,6 +27,10 @@ The wiring diagram and the instructions for operating the project.
   * `reminders.md`: adding, seeing, changing and removing reminders, what became of each
     item once the device reports it, what the web app says while the device is away, and why
     reminders are kept in a database.
+  * `widget_values.md`: the weather and the exchange rate: where the values come from, how
+    they reach the device and the pages, what happens when a service does not answer, and
+    why a city is accepted only when the weather service knows it.
   * `screenshots`: the pictures those documents use, taken from the app itself by
     `web_app/iot-team-13/tools/take_screenshots.py`. Those of `reminders.md` are in
-    `screenshots/reminders` and `screenshots/reminders_and_the_device`.
+    `screenshots/reminders` and `screenshots/reminders_and_the_device`, and those of
+    `widget_values.md` in `screenshots/widget_values`.

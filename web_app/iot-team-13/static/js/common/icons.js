@@ -5,18 +5,73 @@ const LINE = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap=
 
 const CLOUD = "M14 38a8 8 0 0 1-1.2-15.9 11 11 0 0 1 21.4 2.2A7 7 0 0 1 34 38H14z";
 
+// A thin crescent: a circle of 11 around the middle, with a circle of 10 bitten out of its upper
+// right. Thin on purpose: a fuller one looks like the sun.
+const MOON = "M21.6 13.3A11 11 0 1 0 34 28.7A10 10 0 0 1 21.6 13.3z";
+// The sun's eight rays, so that a clear day does not look like a full moon.
+const RAYS = "M35.5 24.0L39.0 24.0M32.1 32.1L34.6 34.6M24.0 35.5L24.0 39.0M15.9 32.1L13.4 34.6M12.5 24.0L9.0 24.0M15.9 15.9L13.4 13.4M24.0 12.5L24.0 9.0M32.1 15.9L34.6 13.4";
+const SUN_YELLOW = "#ffd27a";
+const MOON_YELLOW = "#ffe9a8";
+const RAIN_BLUE = "#a8d4ff";
+// What is drawn on the cloud itself (three dots, a question mark): the dark of the display's cards.
+const ON_THE_CLOUD = "#4a5470";
+const CLOUD_OVER_SOMETHING = `<path d="${CLOUD}" fill="#ffffff" transform="translate(0 -6)"/>`;
+
 const ICONS = {
-  // --- Weather, in two colours, on a 48x48 drawing ---
-  weather_sunny: { box: 48, shapes: '<circle cx="24" cy="24" r="10" fill="#ffd27a"/>' },
+  // --- Weather, on a 48x48 drawing. One for every "condition" the server names
+  //     (server/widget_values.py): seven kinds of sky, two of them also by night, and two
+  //     for when there is no weather to show. ---
+  weather_sunny: {
+    box: 48,
+    shapes: `<circle cx="24" cy="24" r="7.5" fill="${SUN_YELLOW}"/>
+             <path d="${RAYS}" fill="none" stroke="${SUN_YELLOW}" stroke-width="2.6" stroke-linecap="round"/>`,
+  },
+  weather_clear_night: { box: 48, shapes: `<path d="${MOON}" fill="${MOON_YELLOW}"/>` },
   weather_partly_cloudy: {
     box: 48,
-    shapes: `<circle cx="32" cy="17" r="8.5" fill="#ffd27a"/><path d="${CLOUD}" fill="#ffffff"/>`,
+    shapes: `<circle cx="32" cy="17" r="8.5" fill="${SUN_YELLOW}"/><path d="${CLOUD}" fill="#ffffff"/>`,
+  },
+  // The cloud is smaller here than by day, so that the thin moon shows.
+  weather_partly_cloudy_night: {
+    box: 48,
+    shapes: `<path d="${MOON}" fill="${MOON_YELLOW}" transform="translate(11.4 -4.6) scale(0.9)"/>
+             <path d="${CLOUD}" fill="#ffffff" transform="translate(0.9 5.7) scale(0.85)"/>`,
   },
   weather_cloudy: { box: 48, shapes: `<path d="${CLOUD}" fill="#ffffff"/>` },
   weather_rainy: {
     box: 48,
-    shapes: `<path d="${CLOUD}" fill="#ffffff" transform="translate(0 -6)"/>
-             <path d="M17 37l-2 6M25 37l-2 6M33 37l-2 6" fill="none" stroke="#a8d4ff" stroke-width="2.5" stroke-linecap="round"/>`,
+    shapes: `${CLOUD_OVER_SOMETHING}
+             <path d="M17 37l-2 6M25 37l-2 6M33 37l-2 6" fill="none" stroke="${RAIN_BLUE}" stroke-width="2.5" stroke-linecap="round"/>`,
+  },
+  weather_stormy: {
+    box: 48,
+    shapes: `${CLOUD_OVER_SOMETHING}<path d="M27 30L19 40h6l-3 7 9-10h-6l3-7z" fill="${SUN_YELLOW}"/>`,
+  },
+  weather_snowy: {
+    box: 48,
+    shapes: `${CLOUD_OVER_SOMETHING}
+             <circle cx="16" cy="38" r="1.9" fill="#ffffff"/><circle cx="24" cy="38" r="1.9" fill="#ffffff"/>
+             <circle cx="32" cy="38" r="1.9" fill="#ffffff"/><circle cx="20" cy="44" r="1.9" fill="#ffffff"/>
+             <circle cx="28" cy="44" r="1.9" fill="#ffffff"/>`,
+  },
+  weather_foggy: {
+    box: 48,
+    shapes: `${CLOUD_OVER_SOMETHING}
+             <path d="M11 38h26M15 44h18" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2.5" stroke-linecap="round"/>`,
+  },
+  // The first answer is on its way.
+  weather_loading: {
+    box: 48,
+    shapes: `<path d="${CLOUD}" fill="#ffffff"/>
+             <circle cx="17.5" cy="29.5" r="2" fill="${ON_THE_CLOUD}"/><circle cx="24" cy="29.5" r="2" fill="${ON_THE_CLOUD}"/>
+             <circle cx="30.5" cy="29.5" r="2" fill="${ON_THE_CLOUD}"/>`,
+  },
+  // Nobody knows the weather.
+  weather_unknown: {
+    box: 48,
+    shapes: `<path d="${CLOUD}" fill="#ffffff"/>
+             <path d="M20.3 24a3.9 3.9 0 1 1 6.3 3.1c-1.5 1.1-2.6 1.8-2.6 3.4" fill="none" stroke="${ON_THE_CLOUD}" stroke-width="2.6" stroke-linecap="round"/>
+             <circle cx="24" cy="34.4" r="1.6" fill="${ON_THE_CLOUD}"/>`,
   },
 
   // --- Connection ---

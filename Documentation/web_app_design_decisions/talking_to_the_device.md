@@ -291,8 +291,8 @@ request, and the network to be used at a presentation is tried beforehand.
 ## What this does not cover
 
 - **The ESP32's own program.**
-- **What the widgets show:** the weather, the price of a stock, an exchange rate. The layout
-  says which city and which symbol; the values have no address yet.
+- **What the widgets show:** the weather and the exchange rate. They come with the answer to
+  every heartbeat, and have a document of their own: [`widget_values.md`](widget_values.md).
 - **Who a device belongs to,** and how it proves it. Today there is one device, and nobody is
   asked who they are.
 - **Changes made on the device itself,** such as a reminder added there. Then both sides can

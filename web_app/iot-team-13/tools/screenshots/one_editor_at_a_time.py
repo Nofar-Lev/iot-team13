@@ -44,7 +44,7 @@ def wait_until_it_is_the_editor(page) -> None:
 
 
 def change_something_on_the_laptop(laptop) -> None:
-    laptop.click('.palette-entry[data-widget-type="stock"]')
+    laptop.click('.palette-entry[data-widget-type="exchange_rate"]')
     laptop.wait_for_timeout(A_MOMENT_MS)
 
 

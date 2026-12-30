@@ -135,12 +135,48 @@ Typing in the box works the same way as speaking.
   likeliest reason for what was seen: the AI answered that the half was clear, 8:00 was taken
   as the morning, and at half past five in the afternoon the user was told that the time had
   passed.
-- **Under that instruction there is a net.** The AI's word that the half of the day was clear
-  counts only when the sentence has something that shows it: am or pm, morning, afternoon,
-  evening, night, tonight, noon, a time after twelve or written with a leading zero (20:00,
-  08:00), or "in ten minutes". The server's log says each time the net was needed, so it can
-  be seen whether the instruction alone is enough. A sentence in another language is left to
-  the AI, because its words for it are not in our list.
+- **The server double-checks what the AI reports about morning and evening.** This is one
+  place where a wrong reading puts a reminder on the wrong half of the day, so it is read
+  twice, by two readers that fail in different ways. The AI reads the sentence and reports
+  whether the user said which half of the day is meant. The server then looks at the user's
+  own sentence for a sign of it, from a list. The AI's "it was said" counts only when the
+  server finds such a sign. When the two do not agree, the time is taken as the next one
+  ("eight" is the next eight o'clock), and the server's log notes that they disagreed.
+  It is about reliability: an AI model answers the same question differently now and then,
+  and a list of words answers it the same way every time.
+
+  The signs the server looks for, anywhere in the sentence:
+
+  | In words | |
+  |---|---|
+  | The morning | morning, mornings, dawn, sunrise, daybreak, breakfast, wake, wakes, waking, wake-up, get up, first thing |
+  | The middle of the day | noon, noontime, midday, mid-day, lunch, lunchtime |
+  | The afternoon and the evening | afternoon, afternoons, evening, evenings, dusk, sunset, dinner, dinnertime, supper |
+  | The night | night, nights, tonight, tonite, nighttime, midnight, bedtime, after dark |
+  | A time that is counted from now | minute, minutes, min, mins, hour, hours, hr, hrs, second, seconds, now |
+
+  | In the way the time is written | For example |
+  |---|---|
+  | Am or pm right after a number | 8am, 8:30 pm, 8 p.m., 8 a m |
+  | A.m. or p.m. with its dots | eight a.m., eight p. m. |
+  | A m or p m as two letters | eight a m, eight p m |
+  | Pm as a word | eight pm |
+  | Am as a word, but not after I | eight am |
+  | An hour from 13 to 23 on the clock | 20:00, 17.30 |
+  | An hour written with a zero in front | 08:00, 07.45 |
+  | Four digits with no sign between them | 0800, 1430 |
+
+  The server does not read the time itself, which the AI does. It only looks for a sign, so it
+  does not matter how the hour and the minutes were said: "eight forty am" and "twenty to
+  nine in the morning" are both seen.
+- **The list is generous on purpose.** A sentence that has a sign from the list is handled as
+  it would be with no second check: the AI is believed. So a word too many costs nothing but
+  a little of the protection ("remind me to buy breakfast at eight" trusts the AI). A sign
+  that is missing is the costly side: the AI rightly reports "the morning", the server does
+  not see why, and takes the next eight o'clock. Adding to the list is therefore always safe.
+- **There is a third reading: the user's.** The question before a reminder is saved says the
+  day and the time ("Add reminder: Stretch, once, today at 20:00?"). Whatever the two
+  readers made of the sentence, nothing is saved until the user has seen it and said Yes.
 - **Which reminder?** To change or remove a reminder, the assistant finds it by its text. If
   two match, or none, it asks or says so instead of guessing.
 - **A reminder can also be named by its place:** "the second reminder", "the last one". It counts

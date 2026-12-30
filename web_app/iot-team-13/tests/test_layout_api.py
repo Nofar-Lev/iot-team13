@@ -36,7 +36,7 @@ def test_read_catalog_returns_the_grid_the_widgets_and_the_backgrounds(client):
     catalog = client.get("/api/catalog").get_json()
     assert catalog["grid"] == {"columns": 6, "rows": 4, "cell_pixels": 80}
     assert {entry["type"] for entry in catalog["widgets"]} == {
-        "clock", "date", "weather", "stock", "exchange_rate", "room_climate", "reminders",
+        "clock", "date", "weather", "exchange_rate", "room_climate", "reminders",
     }
     assert len(catalog["backgrounds"]) == 6
 

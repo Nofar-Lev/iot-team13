@@ -68,9 +68,9 @@ test("a widget cannot be added on top of another, outside the grid, or in an unk
   state.addWidget("clock", "4x2", 0, 0);
   changes.length = 0;
 
-  assert.equal(state.addWidget("stock", "2x1", 3, 1), false);     // overlaps
-  assert.equal(state.addWidget("stock", "2x1", 5, 3), false);     // leaves the grid
-  assert.equal(state.addWidget("stock", "4x2", 0, 2), false);     // the stock has no 4x2 size
+  assert.equal(state.addWidget("weather", "2x1", 3, 1), false);     // overlaps
+  assert.equal(state.addWidget("weather", "2x1", 5, 3), false);     // leaves the grid
+  assert.equal(state.addWidget("weather", "4x2", 0, 2), false);   // the weather has no 4x2 size
   assert.equal(state.addWidget("sundial", "2x1", 0, 2), false);   // no such widget
   assert.equal(state.currentScreen().widgets.length, 1);
   assert.deepEqual(changes, []);
@@ -79,9 +79,9 @@ test("a widget cannot be added on top of another, outside the grid, or in an unk
 test("adding anywhere uses the first free place", () => {
   const { state } = newState();
   state.addWidget("clock", "4x2", 0, 0);
-  assert.equal(state.addWidgetAnywhere("stock", "2x1"), true);
-  const stock = state.currentScreen().widgets[1];
-  assert.deepEqual([stock.col, stock.row], [4, 0]);
+  assert.equal(state.addWidgetAnywhere("weather", "2x1"), true);
+  const added = state.currentScreen().widgets[1];
+  assert.deepEqual([added.col, added.row], [4, 0]);
 });
 
 test("there is room for a size exactly when a widget of that size can be added anywhere", () => {
@@ -115,11 +115,11 @@ test("adding anywhere fails when the screen has no room", () => {
 
 test("moving a widget changes its place and keeps its settings", () => {
   const { state } = newState();
-  state.addWidget("stock", "2x1", 0, 0);
-  state.changeSetting("symbol", "AAPL");
+  state.addWidget("weather", "2x1", 0, 0);
+  state.changeSetting("city", "Tel Aviv");
   assert.equal(state.moveWidget(0, 4, 3), true);
   assert.deepEqual(state.currentScreen().widgets[0], {
-    type: "stock", size: "2x1", col: 4, row: 3, settings: { symbol: "AAPL" },
+    type: "weather", size: "2x1", col: 4, row: 3, settings: { city: "Tel Aviv", units: "celsius" },
   });
 });
 
@@ -132,17 +132,17 @@ test("a widget may move to a place that overlaps only its own old place", () => 
 test("a widget cannot move onto another widget or out of the grid", () => {
   const { state } = newState();
   state.addWidget("clock", "4x2", 0, 0);
-  state.addWidget("stock", "2x1", 4, 0);
+  state.addWidget("weather", "2x1", 4, 0);
   assert.equal(state.moveWidget(1, 3, 1), false);
   assert.equal(state.moveWidget(1, 5, 0), false);
   assert.equal(state.moveWidget(1, 4, -1), false);
-  const stock = state.currentScreen().widgets[1];
-  assert.deepEqual([stock.col, stock.row], [4, 0]);
+  const added = state.currentScreen().widgets[1];
+  assert.deepEqual([added.col, added.row], [4, 0]);
 });
 
 test("moving a widget to where it already is changes nothing", () => {
   const { state, changes } = newState();
-  state.addWidget("stock", "2x1", 0, 0);
+  state.addWidget("weather", "2x1", 0, 0);
   changes.length = 0;
   assert.equal(state.moveWidget(0, 0, 0), false);
   assert.deepEqual(changes, []);
@@ -160,9 +160,9 @@ test("moving a widget away and back leaves nothing to save", () => {
 test("removing a widget takes it off the screen and clears the selection", () => {
   const { state } = newState();
   state.addWidget("clock", "2x1", 0, 0);
-  state.addWidget("stock", "2x1", 2, 0);
+  state.addWidget("weather", "2x1", 2, 0);
   assert.equal(state.removeWidget(0), true);
-  assert.deepEqual(state.currentScreen().widgets.map((widget) => widget.type), ["stock"]);
+  assert.deepEqual(state.currentScreen().widgets.map((widget) => widget.type), ["weather"]);
   assert.equal(state.selectedIndex(), null);
   assert.equal(state.removeWidget(5), false);
 });
@@ -199,7 +199,7 @@ test("a setting cannot be changed with nothing selected, or under a name the wid
   const { state } = newState();
   assert.equal(state.changeSetting("city", "Tel Aviv"), false);
   state.addWidget("weather", "2x1", 0, 0);
-  assert.equal(state.changeSetting("symbol", "AAPL"), false);
+  assert.equal(state.changeSetting("format", "12h"), false);     // a setting of the clock, not of the weather
   assert.deepEqual(Object.keys(state.selectedWidget().settings), ["city", "units"]);
 });
 
@@ -297,7 +297,7 @@ test("discarding after a save goes back to the saved layout, not to the first on
   const { state } = newState();
   state.addWidget("clock", "2x1", 0, 0);
   state.markSaved();
-  state.addWidget("stock", "2x1", 2, 0);
+  state.addWidget("weather", "2x1", 2, 0);
   state.discardChanges();
   assert.deepEqual(state.currentScreen().widgets.map((widget) => widget.type), ["clock"]);
 });
@@ -308,7 +308,7 @@ test("a listener that unsubscribed hears nothing more", () => {
   const stopListening = state.subscribe((kindOfChange) => heard.push(kindOfChange));
   state.addWidget("clock", "2x1", 0, 0);
   stopListening();
-  state.addWidget("stock", "2x1", 2, 0);
+  state.addWidget("weather", "2x1", 2, 0);
   assert.deepEqual(heard, ["widgets"]);
 });
 

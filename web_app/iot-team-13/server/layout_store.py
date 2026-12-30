@@ -69,8 +69,13 @@ class LayoutStore:
         """The layout saved earlier, or None if there is none or it can no longer be used.
 
         A saved file stops being usable when it is damaged, or when the widget catalog changed
-        since it was saved in a way that updating cannot mend (a kind of widget that no longer
-        exists). A setting that the catalog dropped or added since is mended, not refused.
+        since it was saved in a way that updating cannot mend. A setting that the catalog
+        dropped or added since, and a widget of a kind that no longer exists, are mended, not
+        refused (layout_updating.py).
+
+        A layout that had to be mended is not the layout the device has any more. It gets the
+        next revision number, and is written back, so that the device fetches it at its next
+        heartbeat and every later start of the server finds it as it is now.
         """
         try:
             with open(self._saved_layout_path, encoding="utf-8") as saved_file:
@@ -82,10 +87,14 @@ class LayoutStore:
             return None
         if not isinstance(saved_at, str):
             return None
-        layout = self._updater(layout)
-        if validator(layout):
+        mended = self._updater(layout)
+        if validator(mended):
             return None
-        return SavedLayout(layout=layout, revision=revision, saved_at=saved_at)
+        if mended == layout:
+            return SavedLayout(layout=layout, revision=revision, saved_at=saved_at)
+        saved = SavedLayout(layout=mended, revision=revision + 1, saved_at=saved_at)
+        self._write_file(saved)
+        return saved
 
     def _write_file(self, saved: SavedLayout) -> None:
         # Write to a second file and then swap it in, so a crash in the middle of a Save never

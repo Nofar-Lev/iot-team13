@@ -15,10 +15,11 @@ from .day_closing import DayClosing
 from .draft_store import DraftStore
 from .editing_api import create_editing_api
 from .events_api import create_events_api
+from .exchange_rate_source import Frankfurter
 from .item_reports_store import ItemReportsStore
 from .layout_api import create_layout_api
 from .layout_store import LayoutStore
-from .layout_updating import brought_up_to_the_catalog
+from .layout_updating import brought_up_to_the_catalog, without_widgets_of_a_kind_that_is_gone
 from .layout_validation import validate_layout
 from .live_updates import LiveUpdates
 from .device_api import create_device_api
@@ -34,17 +35,23 @@ from .reminder_store import ReminderStore
 from .reminder_validation import problems_of_reminder
 from .reminders_api import create_reminders_api
 from .timers import RealTimers
+from .weather_source import OpenMeteo
 from .widget_catalog import WidgetCatalog
+from .widget_values import WidgetValues
+from .widget_values_api import create_widget_values_api
 
 # A layout is a few kilobytes. Anything much larger is not a layout.
 LARGEST_REQUEST_BYTES = 64 * 1024
 
 
-def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = None, brain: Any = None) -> Flask:
+def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = None, brain: Any = None,
+               widget_values: Optional[WidgetValues] = None) -> Flask:
     """clock: the moment it is now, in world time. Left out, it is the real clock; the tests
     hand in a clock that says what they choose. The device's time (for "today" and for the
     times of reminders) and the technical times are both told from it (local_time.py).
-    brain: what understands the sentences of the assistant. Left out, it is the AI model."""
+    brain: what understands the sentences of the assistant. Left out, it is the AI model.
+    widget_values: the weather and the exchange rates, for the widgets that show them. Left
+    out, they are fetched from the internet if the settings say so, and are otherwise not known."""
     config = config or ServerConfig()
     clock = clock or real_clock
 
@@ -93,6 +100,10 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         config.gemini_api_key, config.gemini_model, reminder_catalog.longest_text,
         icons=reminder_catalog.icon_ids, usual_icon=reminder_catalog.raw["usual_icon"])
 
+    if widget_values is None:
+        from_the_internet = {"weather": OpenMeteo(), "exchange_rates": Frankfurter()} if config.fetch_widget_values else {}
+        widget_values = WidgetValues(clock, config.device_time_zone, **from_the_internet)
+
     # Everything the app serves is under one path (config.app_path). The parts below know
     # their addresses inside the app ("/editor", "/api/layout"); the path is put in front of
     # them here, and nowhere else.
@@ -101,8 +112,9 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
     for part in (
         create_pages(config.static_dir),
         create_catalog_api(catalog, config.demo_data_path),
+        create_widget_values_api(widget_values, catalog),
         create_layout_api(store),
-        create_editing_api(editors),
+        create_editing_api(editors, as_taken_in=lambda layout: without_widgets_of_a_kind_that_is_gone(layout, catalog)),
         create_reminders_api(
             reminders, reminder_catalog, day_closing, device_sync, live_updates, item_reports,
             clock=device_clock(clock, config.device_time_zone),
@@ -112,7 +124,7 @@ def create_app(config: Optional[ServerConfig] = None, clock: Optional[Clock] = N
         create_device_api(
             store, catalog, reminders, day_closing, device_sync, device_heartbeats, live_updates,
             item_reports, clock=clock, device_time_zone=config.device_time_zone,
-            heartbeat_seconds=config.device_heartbeat_seconds,
+            heartbeat_seconds=config.device_heartbeat_seconds, widget_values=widget_values,
         ),
         create_events_api(store, live_updates, editors, config.heartbeat_seconds),
     ):

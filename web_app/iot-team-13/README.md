@@ -32,11 +32,11 @@ What is real and what is not:
 - **Real:** the two editors, the draft and saving, taking over from another editor, the live
   update of the device page, the connection state, the clock and the date, and the reminders:
   on the home page and in the display's reminders widget.
-- **Example data:** the weather, the stock price, the exchange rates, and the room's
-  temperature and humidity. All of it comes from one file, `data/demo_data.json`. The
-  settings are real: the city, the stock symbol and the units that the user picks are saved
-  and shown. The same file holds example reminders, which only the small pictures of the
-  reminders widget in the editors' lists of widgets show.
+- **Example data:** the room's temperature and humidity, which only the device measures.
+  They come from one file, `data/demo_data.json`. The same file holds an example weather,
+  example exchange rates and example reminders, which only the small pictures in the
+  editors' lists of widgets show: on a display, the weather and the exchange rates are the
+  real ones, and the reminders are the real list.
 - **The device's side:** a reminder rings on the device, and Done is pressed there. The web
   app does not ring: it shows what the device reports (see "Reminders" below). The server's
   side of that is built; the ESP32's program is not written yet.
@@ -351,7 +351,13 @@ only the bare address, which forwards to the app.
 | `GET /api/catalog` | The widget catalog: widgets, grid, backgrounds |
 | `GET /api/layout` | The saved layout, its revision number and when it was saved |
 | `GET /api/events?role=device` | The live channel. `role` is `device`, `home` or `editor`. An editor is given its id in the first news |
-| `GET /api/demo-data` | The example values |
+| `GET /api/demo-data` | The example values, for what has no real source yet |
+| `GET /api/widget-values?city=Haifa&rate=USD-ILS` | The weather in these cities and these exchange rates, as the server has them from the internet |
+
+The weather is from [Open-Meteo](https://open-meteo.com/) (its data is under the CC BY 4.0
+licence), and the exchange rates are the European Central Bank's, through
+[Frankfurter](https://frankfurter.dev/). Neither needs a key. A server that is started with
+`run_server.py` fetches them; the tests never do.
 
 The addresses for reminders. A reminder that breaks a rule is answered with status 400 and the
 problems by field; one that is no longer there with 404. Every change is announced on the live
@@ -419,6 +425,7 @@ not allow is answered with status 409 and a `reason`:
 | `tools/make_backgrounds.py` | The script that drew the backgrounds (needs Pillow and numpy). A new version of a picture gets a new file name; see "Pictures are kept by browsers" above |
 | `tools/try_the_assistant.py` | Asks the real Gemini what it understands from some sentences. The tests never do |
 | `tools/make_icon_pictures.py` | Makes the `.png` files of the favicon and of the home-screen icon from their two drawings, with a real browser (needs Playwright). Run it after a drawing changes |
+| `tools/make_sky_pictures_for_the_device.py` | Makes the device's eleven pictures of the sky from the app's own drawings (`static/js/common/icons.js`), as pixels inside the device's program: `ESP32/smart_screen/sky_pictures_pixels.h`. Run it when a drawing of the sky changes; `tests/test_sky_pictures_for_the_device.py` fails until it has been (needs Playwright) |
 | `tools/take_screenshots.py`, `tools/screenshots/` | Takes the screenshots that the documents use, from the app itself: see "The documents' screenshots" below |
 | `tests/` | Tests for the server, and tests that drive the pages in a browser, as a desktop and as a phone, with one editor and with several at once. `browser_fixtures.py`, `phone_editor_helpers.py`, `live_channel.py` and `reminder_helpers.py` hold what they share |
 | `js_tests/` | Tests for the logic of the pages: the grid, the rules of editing, the editing session and its messages, what counts as a swipe, time and units, and for the reminders: the sentence that says when, what the X does, which rows the display shows |

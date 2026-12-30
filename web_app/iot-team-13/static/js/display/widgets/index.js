@@ -15,7 +15,6 @@ import { buildDate } from "./date.js";
 import { buildExchangeRate } from "./exchange_rate.js";
 import { buildReminders } from "./reminders.js";
 import { buildRoomClimate } from "./room_climate.js";
-import { buildStock } from "./stock.js";
 import { buildWeather } from "./weather.js";
 
 // look: "card" sits on a soft see-through panel; "floating" is drawn straight on the background.
@@ -23,7 +22,6 @@ const WIDGET_DRAWINGS = {
   clock: { build: buildClock, look: "floating" },
   date: { build: buildDate, look: "floating" },
   weather: { build: buildWeather, look: "card" },
-  stock: { build: buildStock, look: "card" },
   exchange_rate: { build: buildExchangeRate, look: "card" },
   room_climate: { build: buildRoomClimate, look: "card" },
   reminders: { build: buildReminders, look: "card" },
@@ -34,10 +32,12 @@ const WIDGET_DRAWINGS = {
  * widget:  { type, size, settings } as in the layout.
  * todaysItems: for the reminders widget: a function that gives today's items as the page has
  *          them now. Left out, that widget shows example items (see widgets/reminders.js).
+ * widgetValues: for the weather and the exchange rate: the page's feed of values
+ *          (common/widget_values_feed.js). Left out, those widgets show example values.
  * Returns { element, update }. element is as large as the widget's cells; update(now) is
  * null for widgets that never change by themselves.
  */
-export function createWidget(widget, { cellPixels, demoData, todaysItems }) {
+export function createWidget(widget, { cellPixels, demoData, todaysItems, widgetValues }) {
   const drawing = WIDGET_DRAWINGS[widget.type];
   const { columns, rows } = parseSize(widget.size);
 
@@ -54,7 +54,7 @@ export function createWidget(widget, { cellPixels, demoData, todaysItems }) {
     return { element, update: null };
   }
 
-  const update = drawing.build(body, { size: widget.size, settings: widget.settings, demoData, todaysItems }) ?? null;
+  const update = drawing.build(body, { size: widget.size, settings: widget.settings, demoData, todaysItems, widgetValues }) ?? null;
   if (update) update(new Date());
   return { element, update };
 }
