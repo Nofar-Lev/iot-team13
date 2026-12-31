@@ -1617,8 +1617,11 @@ void finishHeartbeat() {
 
   // WIDGETS: the weather and the exchange rates come with every answer (widget_values.cpp).
   // When something is new, the widgets that show them are told.
-  WIDGETS_SAY("  widgets: the answer is %u bytes long; free memory %u bytes, the largest piece %u\n",
-              (unsigned)answer.size(), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+  multi_heap_info_t inside;                       // the chip's inner memory, which a secure connection needs
+  heap_caps_get_info(&inside, MALLOC_CAP_INTERNAL);
+  WIDGETS_SAY("  widgets: the answer is %u bytes long; inside the chip %u bytes free in %u pieces, the largest piece %u\n",
+              (unsigned)answer.size(), (unsigned)inside.total_free_bytes, (unsigned)inside.free_blocks,
+              (unsigned)inside.largest_free_block);
   // How the graphics library's own pool stands (lv_conf.h gives it one, outside the chip). With
   // a pool it is nearly whole after every screen; all zeros mean that this build's lv_conf.h
   // gives it none, and it takes its memory from the chip's common memory.

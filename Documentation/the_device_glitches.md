@@ -495,6 +495,43 @@ Memory inside the chip: 77520 free, the largest piece 31732. Memory outside it (
 77 KB are free inside the chip and nearly 6 MB outside it, and the connection cannot get its
 memory: it is free, and not in pieces of the right size. That is fragmentation of memory.
 
+**The fault once more, with the same program, filmed (31 December).** Before anything was
+changed, the fault was brought about twice more while the device's text was kept, and the
+second time it was filmed. Widgets were added on the web page one at a time, and saved after
+each:
+
+![Six pictures of the display with the time on its clock. Started 20 seconds ago, with no widget; one widget added on the web page; a second; a third; with the fourth a red "No connection" at the top; and 16 seconds later it is still there](pictures/the_device_glitches/no_connection_after_new_layouts.jpg)
+
+The text of the same minute, by the device's clock:
+
+| On the clock | In the text |
+|---|---|
+| 12:14:50 | The board has started. It fetches the layout and draws it; the five background pictures arrive, each at the first try |
+| 12:15:11, 12:15:22, 12:15:31 | A new layout is fetched and drawn, three times. Every request goes through |
+| 12:15:42 | The fifth layout since the start is fetched and drawn. **The next request fails, and every one after it**: "SSL - Memory allocation failed", with 77 KB free inside the chip and a largest piece of 31.7 KB |
+| 12:15:46, in the film | The red "No connection" |
+
+The time before, three minutes earlier in the same text, it took six layouts, and the
+failing requests said: 79 KB free, the largest piece 23.5 KB. In both, every request failed
+from then on, 32 and 33 of them, until the board was unplugged.
+
+Three more things that this text shows:
+
+- **The largest free piece does not tell a working device from a stuck one.** It was 23.5 KB
+  through all of the first run while every request went through, and 23.5 KB when they
+  failed; in the second run 31.7 KB, before and after. The first of the two pieces is always
+  found. It is the second that is lost, and the largest piece says nothing of it. So the
+  program now asks for exactly what a connection needs, two pieces of 16.8 KB, before every
+  request, gives them straight back, and writes a line when the answer changes; and with
+  every heartbeat it writes in how many pieces the free inner memory is.
+- **The number of layouts is not fixed:** six, then five, and on the evening before
+  two. It is not a count that is reached. It depends on where the pieces happen to fall.
+- **The inner memory is near its edge from the start.** Right after the first start of this
+  text, before any layout was changed, one request failed with the same words (65 KB free,
+  the largest piece 29.7 KB), and the next went through. And twice, while background
+  pictures were being fetched, the text shows 35 KB free with a largest piece of 7.7 KB and
+  of 14.3 KB.
+
 **What was built first, and put off.** One secure connection for all requests, opened once
 and kept, so that its two pieces of memory are taken when the device starts and are not
 asked for again. It was built, and it was not put on the device:
@@ -578,8 +615,10 @@ as long, so the device uses less.)
 
 **On the device the pool reports itself.** With every heartbeat the program now writes how
 much of the pool is in use, its largest free piece, and how much of its free memory is in
-pieces, next to the same numbers for the chip's inner memory. So a run on the device shows
-both: that the chip's inner memory stays whole, and that the pool does.
+pieces, next to the chip's inner memory: how much is free, in how many pieces, and the
+largest. And before every request it tries whether the two pieces of a secure connection
+are there, and writes a line when that changes. So a run on the device shows both: that the
+chip's inner memory keeps room for a connection, and that the pool stays whole.
 
 **State:** the cure is built: the settings file is in the repository, the program compiles
 with it, and its fixed memory is 86 KB, as on the laptop before. It has not run on the

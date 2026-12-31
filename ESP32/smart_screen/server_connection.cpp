@@ -11,7 +11,36 @@ static const char *DEVICE_HEADER = "X-Smart-Screen-Device";
 // However the bytes come, a whole answer may take this long and no longer
 static const uint32_t WHOLE_ANSWER_MS = 15000;
 
+// A secure connection asks for two pieces of the chip's inner memory of about this size: one
+// for what it sends and one for what it receives.
+static const size_t PIECE_OF_A_SECURE_CONNECTION = 16800;
+
+// For the Serial Monitor: is there room for those two pieces at this moment? It asks for them
+// and gives them straight back. Said at the first request, and then only when the answer has
+// changed, so the moment at which the room is lost, or comes back, is one line in the text.
+// (The largest free piece alone does not tell: it was the same before the requests began to
+// fail and after. What fails is the second piece.)
+static void sayWhetherThereIsRoomForAConnection() {
+  void *first = heap_caps_malloc(PIECE_OF_A_SECURE_CONNECTION, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  void *second = first ? heap_caps_malloc(PIECE_OF_A_SECURE_CONNECTION, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) : nullptr;
+  int found = (first ? 1 : 0) + (second ? 1 : 0);
+  if (second) heap_caps_free(second);
+  if (first) heap_caps_free(first);
+
+  static int foundLastTime = -1;
+  if (found == foundLastTime) return;
+  foundLastTime = found;
+  multi_heap_info_t inside;
+  heap_caps_get_info(&inside, MALLOC_CAP_INTERNAL);
+  Serial.printf("  room for a secure connection (two pieces of %u bytes inside the chip): %s. "
+                "Inside the chip: %u bytes free in %u pieces, the largest %u\n",
+                (unsigned)PIECE_OF_A_SECURE_CONNECTION,
+                found == 2 ? "BOTH ARE THERE" : found == 1 ? "ONLY ONE IS THERE: the request will fail" : "NEITHER IS THERE: the request will fail",
+                (unsigned)inside.total_free_bytes, (unsigned)inside.free_blocks, (unsigned)inside.largest_free_block);
+}
+
 bool openToServer(HTTPClient &http, NetworkClientSecure &connection, const String &path) {
+  if (SERVER_DEBUG) sayWhetherThereIsRoomForAConnection();
   connection.setInsecure();                      // as http.begin(address) alone does: the server's certificate is not checked
   if (!http.begin(connection, String(SERVER_ADDRESS) + path)) return false;
   http.addHeader(DEVICE_HEADER, "yes");
