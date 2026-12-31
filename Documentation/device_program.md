@@ -161,6 +161,15 @@ stay on the device; the server knows nothing about them.
 
 ## Known limits
 
+- **After a layout was changed, every request to the server can begin to fail,** and the
+  board shows "No connection" until it is switched off and on. The chip's inner memory has
+  come into pieces too small for a secure connection, which needs two of about 17 KB each.
+  The cause is shown: the graphics library took its memory from the same place. The cure is
+  built and not yet tried on the board: a memory pool of the library's own, outside the chip
+  (`ESP32/lv_conf.h`; [the investigation](the_device_glitches.md), "A fourth thing"). When a request fails,
+  the board writes to the Serial Monitor what its secure connection reports and how its
+  memory stands.
+
 - The weather and the exchange rate are not kept over a restart: after one, their widgets
   show `--` and the picture of "loading" until the first heartbeat is answered. The large
   weather widget writes the temperature in the big font only when it fits: three digits, or a

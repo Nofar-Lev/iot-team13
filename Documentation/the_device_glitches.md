@@ -1,6 +1,6 @@
 # Glitches on the device's screen: a problem and its investigation
 
-**Status: the restarts and the missing backgrounds are repaired, and the repair was seen on the device (section 8, "The repair, on the device"). The rest of what was decided, the rebuilding of how the device asks the server, is under way.** This document is written as the
+**Status: the restarts and the missing backgrounds are repaired, and the repair was seen on the device (section 8, "The repair, on the device"). A fourth fault was found the same night and its cause was shown: the chip's inner memory comes into pieces too small for a secure connection. Its cure is built and not yet on the device: the graphics library gets a memory pool of its own, outside the chip (section 8, "A fourth thing"). The rest of what was decided, the rebuilding of how the device asks the server, is under way.** This document is written as the
 investigation goes, and says at every point what is known, what is only suspected, and what
 has not been checked. Sections 1 to 7 are kept as they were written on the way, with what was
 suspected then; **section 8 holds what was found.**
@@ -457,6 +457,132 @@ and one took six seconds, and the Voice page's question failed six times; none o
 restarted the device or showed on the screen. The device kept the values of twelve cities,
 which was its limit, and the thirteenth weather widget showed "loading"; the limit was
 raised to 24 afterwards.
+
+### A fourth thing, found the same night: every request fails, until the device is switched off and on
+
+**What was seen.** With the repaired program, after a new layout was saved in the web app,
+the device showed a red "No connection". Usually it went away within seconds. Twice it
+stayed: once for 35 seconds, and once for more than a quarter of an hour, until the device
+was unplugged. The web app was reachable from a browser all the while, and said "Device
+offline".
+
+**What the device's text showed.** From the first request after the new layout had been
+fetched, every heartbeat and every question of the Voice page failed, about 35 thousandths
+of a second after it was started: 260 heartbeats in a row. The Wi-Fi's signal was strong,
+nothing restarted, and the free memory did not change. After the device was switched off and
+on, everything worked at once. So the device was stuck, not the server and not the network.
+
+**What was suspected.** The chip's inner memory was in pieces. A secure connection takes its
+memory from inside the chip only (this board package is built that way), and it needs two
+pieces of about 17 KB each. The largest free piece was 31.7 KB all through the fault: less
+than the two together. At other times the program worked with the same largest piece, which
+means that a second piece of the needed size existed then. A new layout brings many small
+pieces of memory that are kept for long; one of them in the wrong place, and the second
+piece is gone.
+
+**How it was shown.** A line was added to the program: whenever a request fails, it writes
+what the secure connection reports and how the memory stands. The fault was then brought
+about on purpose, by saving the layout twice. The device said, 33 times:
+
+```
+[heartbeat] failed (-1). The secure connection says: "SSL - Memory allocation failed" (-32512), errno 119.
+Memory inside the chip: 77520 free, the largest piece 31732. Memory outside it (PSRAM): 5973472 free, the largest piece 5898228
+```
+
+77 KB are free inside the chip and nearly 6 MB outside it, and the connection cannot get its
+memory: it is free, and not in pieces of the right size. That is fragmentation of memory.
+
+**What was built first, and put off.** One secure connection for all requests, opened once
+and kept, so that its two pieces of memory are taken when the device starts and are not
+asked for again. It was built, and it was not put on the device:
+
+- **It does not cure the fault.** It makes the two pieces be needed rarely where they were
+  needed forty times a minute. But a kept connection breaks now and then, with the Wi-Fi or
+  the network, and to open it again the two pieces have to be found again, in the same
+  memory. The fault would come back, later and more rarely, which is worse to find.
+- **With it on the device, nobody could see whether the fault is cured.** The fault shows
+  only when a connection is opened. So the memory is repaired first, with the program opening
+  a connection for every request as it does today: then the fault either comes or does not.
+
+**It is wanted afterwards, for another reason:** a request over a kept connection does not
+begin with the setting up of a secure connection, which is most of the second it takes. It
+does not go against the choice of the heartbeat
+(`web_app_design_decisions/talking_to_the_device.md`): the device still asks every two
+seconds, nothing waits for news on the connection, and one that broke costs a single request
+before it is opened again.
+
+**The cure that is wanted: the device's memory is not to come into pieces.** A device runs
+for weeks. Whatever asks for many small pieces of the chip's inner memory and gives them
+back in another order, again and again, is to be found, and given memory of its own, away
+from the memory that a connection needs.
+
+**What was looked for, and where it was found.** The first build of the program on the
+laptop had reported 86 KB of fixed memory, and the same program built in our development
+container 150 KB: 64 KB apart, which is the size of the memory pool that the graphics
+library, LVGL, can be given. So the two computers built with different settings of LVGL, and
+the laptop's were the device's. Its settings file, `lv_conf.h`, was read, and it has:
+
+```
+#define LV_USE_STDLIB_MALLOC    LV_STDLIB_CLIB
+```
+
+With this, LVGL has no memory of its own: every piece it needs is taken from the chip's
+common memory. Every widget on a screen is several pieces: its card, each of its texts, its
+picture. When a screen is drawn again, all of them are given back and new ones are asked for,
+of other sizes and in another order; and a new layout draws everything again. That is the
+many small pieces, in the memory that a secure connection needs, and it is why the fault came
+right after a layout was changed. It also fits something seen the first night: once the
+fault went away by itself, just after a swipe had drawn another screen.
+
+**The cure: LVGL gets a pool of its own, outside the chip.** The board has 8 MB of memory
+outside the chip (PSRAM), of which about 6 are free. LVGL is given 256 KB of it, once, when
+it starts, and takes everything from there (`ESP32/lv_conf.h`). Drawing a screen can then
+not touch the chip's inner memory at all.
+
+**The question that had to be answered first: will LVGL not bring its own pool into pieces
+in the same way?** In principle it can. Three things decide whether that matters:
+
+- **What it needs is small.** Fragmentation hurts the one who needs a large piece. A secure
+  connection needs two of 17 KB; LVGL asks for pieces of some dozens to some hundreds of
+  bytes, and those fit into what is left between others.
+- **The pool is mostly empty.** A full screen of widgets uses less than a tenth of it.
+- **It is emptied at every drawing.** The program throws away everything of the screen that
+  was shown before it builds the next. So the pool goes back to nearly empty every time, and
+  its free memory is whole again. What went wrong in the common memory was the mixing:
+  LVGL's short-lived pieces lay between things that live long, the layout, texts, the
+  network's own memory, and when LVGL's pieces were given back, the long-lived ones stayed
+  where they were, with gaps between them. In a pool of its own nothing of anyone else's
+  lies in between.
+
+**It was measured, not only reasoned.** The same library with a pool of its own, 62 KB
+there, which is a quarter of what the device gets, drew and threw away 20,000 screens on a
+computer: screens of three, four, ten and twelve widgets, in no fixed order
+(`docs/device-on-this-machine/measure_graphics_memory.cpp` in our own notes). After each
+one the library was asked how its pool stands:
+
+| | |
+|---|---|
+| The most in use at once | 22 KB, with a screen of twelve widgets |
+| The largest free piece | never below 38 KB, and always nearly all of what was free |
+| Of the free memory, in pieces | 0%, after every one of the 20,000 |
+| With the last screen thrown away | 9 KB in use, and the 53 KB that are free in one piece |
+
+The same 20,000 screens with a pool of the device's size, 256 KB: 8% of it in use at the
+most, the largest free piece never below 234 KB, and 0% of the free memory in pieces.
+
+(On a computer the library's pieces are larger than on the chip, whose addresses are half
+as long, so the device uses less.)
+
+**On the device the pool reports itself.** With every heartbeat the program now writes how
+much of the pool is in use, its largest free piece, and how much of its free memory is in
+pieces, next to the same numbers for the chip's inner memory. So a run on the device shows
+both: that the chip's inner memory stays whole, and that the pool does.
+
+**State:** the cure is built: the settings file is in the repository, the program compiles
+with it, and its fixed memory is 86 KB, as on the laptop before. It has not run on the
+device. The test is the one that brought the fault about: the layout is saved several times,
+and no request may fail for lack of memory. Until then the fault is listed under the
+device's known limits.
 
 ### What was decided, and why
 

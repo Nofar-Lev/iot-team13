@@ -22,19 +22,35 @@ How to compile `ESP32/smart_screen/smart_screen.ino` and put it on the board.
 
 `WiFi`, `HTTPClient`, `FFat` and `ESP_I2S` come with the esp32 board package.
 
-## 3. `lv_conf.h`: switch on three font sizes
+## 3. `lv_conf.h`: the project's own, copied next to the library
 
-LVGL needs a file `lv_conf.h` next to the `lvgl` folder, in `Documents/Arduino/libraries/`.
-In it, these three lines must be `1`:
+LVGL reads its settings from a file `lv_conf.h` that sits next to the `lvgl` folder, in
+`Documents/Arduino/libraries/`. **Use the project's file:** copy
+[`ESP32/lv_conf.h`](../ESP32/lv_conf.h) there, over the one that is there. Every computer
+that builds the program has to have this file, and the same one.
 
-```c
-#define LV_FONT_MONTSERRAT_14 1
-#define LV_FONT_MONTSERRAT_24 1
-#define LV_FONT_MONTSERRAT_48 1
-```
+After the file was changed, the first compile builds the whole library again, which takes
+long. Later compiles are short.
 
-If the program does not compile with an error about `lv_font_montserrat_24` or `_48`, one
-of these lines is still `0`.
+What the project's file sets, and the rest is LVGL's own template:
+
+| Setting | Value | Why |
+|---|---|---|
+| `LV_FONT_MONTSERRAT_14`, `_24`, `_48` | `1` | The three sizes of text the program uses (`_20` and `_28` are on too, and not used) |
+| `LV_USE_STDLIB_MALLOC` | `LV_STDLIB_BUILTIN` | LVGL takes its memory from a pool of its own, not from the chip's common memory |
+| `LV_MEM_SIZE` | 256 KB | The size of that pool. A full screen of widgets uses less than a tenth of it |
+| `LV_MEM_POOL_ALLOC` | `ps_malloc` | The pool is outside the chip, in the PSRAM |
+
+**Why the pool matters.** With LVGL's usual setting on this board it took every piece of its
+memory from the chip's common memory. A screen that is drawn again gives back hundreds of
+small pieces and asks for hundreds of new ones, and that left the chip's inner memory in
+pieces too small for a secure connection: after a layout was changed, every request to the
+server failed until the board was switched off and on. The whole account is in
+[the investigation](the_device_glitches.md), "A fourth thing".
+
+If the program does not compile with an error about `lv_font_montserrat_24` or `_48`, or if
+the Serial Monitor's line "graphics memory" shows only zeros, the file next to the library
+is not the project's.
 
 ## 4. Tools menu settings
 

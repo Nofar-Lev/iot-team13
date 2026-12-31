@@ -1619,6 +1619,14 @@ void finishHeartbeat() {
   // When something is new, the widgets that show them are told.
   WIDGETS_SAY("  widgets: the answer is %u bytes long; free memory %u bytes, the largest piece %u\n",
               (unsigned)answer.size(), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+  // How the graphics library's own pool stands (lv_conf.h gives it one, outside the chip). With
+  // a pool it is nearly whole after every screen; all zeros mean that this build's lv_conf.h
+  // gives it none, and it takes its memory from the chip's common memory.
+  lv_mem_monitor_t graphics;
+  lv_mem_monitor(&graphics);
+  WIDGETS_SAY("  graphics memory: %u of %u bytes in use, the largest free piece %u, %u%% of the free memory in pieces\n",
+              (unsigned)(graphics.total_size - graphics.free_size), (unsigned)graphics.total_size,
+              (unsigned)graphics.free_biggest_size, (unsigned)graphics.frag_pct);
   bool somethingNew = widgetValuesTake(doc["widget_values"]);
   widgetValuesPrint();
   if (somethingNew) {
