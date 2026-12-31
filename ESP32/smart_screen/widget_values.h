@@ -25,7 +25,12 @@
   #define WIDGETS_SAY(...) do {} while (0)
 #endif
 
-static const int MOST_CITIES = 12;   // more than a layout is likely to have; the rest are left out
+// Room is set aside once, for a fixed number of entries: memory that is asked for and given back
+// again and again, for weeks, ends up in pieces too small to use. The number is ours. A layout's
+// own limit is higher: 5 screens with room for 12 small widgets each. 24 is two screens full of
+// weather, each with a city of its own. Beyond it a value is left out, and its widget shows
+// "loading"; the Serial Monitor says so.
+static const int MOST_CITIES = 24;
 static const int MOST_RATES  = 9;    // every pair that the editor offers
 
 struct WeatherValue {

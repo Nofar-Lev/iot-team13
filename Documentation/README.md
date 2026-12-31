@@ -16,7 +16,8 @@ The wiring diagram and the instructions for operating the project.
   on the way: the device restarts by itself. What was seen of each (with eight frames of a
   glitch, from a clip), what was counted in the device's own text, and what was found: why a
   long answer of the server restarts the device, and why a background picture fails to
-  arrive. The cures are planned and not built yet. It opens with where things stand now.
+  arrive. Both are repaired, and the repair was seen on the device, before and after on the
+  same display. It opens with where things stand now.
 * `hardware_unit_tests.pdf`: the unit tests of every hardware part and of the network: how
   each was tested, the results, and the test program's file name.
 * `server_api_for_the_device.md`: for whoever programs the device: every address of the

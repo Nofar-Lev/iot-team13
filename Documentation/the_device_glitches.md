@@ -1,6 +1,6 @@
 # Glitches on the device's screen: a problem and its investigation
 
-**Status: the causes are found. The repair is decided and under way: the server's part is being built, the device's part is not built yet.** This document is written as the
+**Status: the restarts and the missing backgrounds are repaired, and the repair was seen on the device (section 8, "The repair, on the device"). The rest of what was decided, the rebuilding of how the device asks the server, is under way.** This document is written as the
 investigation goes, and says at every point what is known, what is only suspected, and what
 has not been checked. Sections 1 to 7 are kept as they were written on the way, with what was
 suspected then; **section 8 holds what was found.**
@@ -9,9 +9,9 @@ suspected then; **section 8 holds what was found.**
 
 | | What was found | How sure | The cure | The cure's state |
 |---|---|---|---|---|
-| **C. The device restarts** | The server's answer to a heartbeat became long (about 1,800 bytes) when the widgets' values were added to it. A long answer arrives in two pieces, and the library that reads it waits for the second piece in a loop that never pauses. When that piece is five seconds late, the chip's watchdog restarts the device | Counted: 20 restarts in 37 minutes with the long answer, none in 57 with the short one. The loop was read in the library's code. Not yet seen directly on the device | The heartbeat's answer carries only the version of the widgets' values, and the device fetches the values from an address of their own when its version is another one, so the answer is short again; and the program reads an answer itself, with a wait that pauses and a limit of time | The server's part is built (the version, and the address). The device's part is not built yet |
+| **C. The device restarts** | The server's answer to a heartbeat became long (about 1,800 bytes) when the widgets' values were added to it. A long answer arrives in two pieces, and the library that reads it waits for the second piece in a loop that never pauses. When that piece is five seconds late, the chip's watchdog restarts the device | Counted: 20 restarts in 37 minutes with the long answer, none in 57 with the short one. The loop was read in the library's code. **And the repair was seen on the device:** with the program reading the answer by sleeping, the same display that restarted 33 times in 8 minutes ran for close to ten minutes with no restart | The heartbeat's answer carries only the version of the widgets' values, and the device fetches the values from an address of their own when its version is another one, so the answer is short again; and the program reads an answer itself, with a wait that pauses and a limit of time | **The reading is repaired, and on the device.** The version is built on the server; the device does not ask by version yet |
 | **B. The display glitches** | The one glitch that was filmed is a restart (C): it is in the device's text at the same second. No glitch without a restart was seen | One glitch | The same as C | - |
-| **A. The backgrounds go missing** | A picture is the one request that does not wait for its turn at the server. It meets the Voice page's question, and of two secure connections at once the second fails: 80 of 87 tries. A restart loses every picture that had arrived | Counted, and it explains the few that arrived. Not yet seen repaired | Every request of the device goes through one worker, one at a time, so a picture cannot meet another request; and the device keeps all the pictures in its storage, so that each is fetched once | The server's part is built (the list of all pictures, with a version). The device's part is not built yet |
+| **A. The backgrounds go missing** | A picture is the one request that does not wait for its turn at the server. It meets the Voice page's question, and of two secure connections at once the second fails: 80 of 87 tries. A restart loses every picture that had arrived | Counted, and it explains the few that arrived. **Seen repaired:** with the picture waiting for its turn, four of four arrived at the first try | Every request of the device goes through one worker, one at a time, so a picture cannot meet another request; and the device keeps all the pictures in its storage, so that each is fetched once | **A picture waits for its turn, on the device.** The list of all pictures is built on the server; keeping them in the device's storage is not built yet |
 
 Where to read more: the restarts in section 8, "Step 2, the long run" and "Why a long answer
 restarts the device"; the backgrounds in section 8, "The backgrounds in the long run".
@@ -410,6 +410,54 @@ that change, more rarely, is not known (section 1).
 **The backgrounds failed with and without the widgets,** which fits their being a separate
 matter (A).
 
+### The repair, on the device
+
+On the evening of 30 December the program with the two repairs was put on the device: every
+request reads its answer by sleeping while it waits (`server_connection.h/.cpp`,
+`answer_reading.h/.cpp`), and a background picture waits for its turn like every other
+request.
+
+The display was made harder for it than before: thirteen weather widgets and six exchange
+rates on four screens, so that the server's answer to a heartbeat was 3,435 bytes, nearly
+twice the one the restarts had been counted on. The old program was still on the device
+while the new one was being built, on that same display, and the device's text has both.
+
+| | The old program | The program with the repairs |
+|---|---|---|
+| The display, and the answer to a heartbeat | the same: 3,435 bytes | the same: 3,435 bytes |
+| How long it was watched | 8 minutes | 9 minutes 40 seconds, until the text ends |
+| **Restarts by the watchdog** | **33** | **none** |
+| How long it ran each time | 17 to 37 seconds, 26 on average | 579 seconds, and still running |
+| Heartbeats answered | 0 to 8 before each restart | 278 in a row |
+| **Background pictures** | **1 arrived, 25 failed** | **4 arrived, at the first try each; none failed** |
+
+![Before and after, on the same display. Above, the old program: running, dark, back with empty widgets, dark again, back again, within 14 seconds on its clock. Below, the repaired program: its four screens with their backgrounds and widgets, and the first screen again 20 seconds later](pictures/the_device_glitches/before_and_after.jpg)
+
+Above: the old program, filmed for 17 seconds. The clock in the pictures shows it: running
+at 22:44:39, dark two seconds later, back with its widgets empty, dark again, and back again
+at 22:44:53. Below: the repaired program on the same display, swiped through its four
+screens, and still running when it is back at the first.
+
+**The new first line** of the program's text said why it had started: "the computer asked
+for a restart through the USB cable", which is what putting a new program on looks like.
+There is no other start in the text.
+
+**What the run corrected in our explanation.** We had written that a long answer arrives in
+two pieces and that the second piece is sometimes late by five seconds. The repaired program
+notes every answer it had to wait for by more than 0.3 seconds. In 278 long answers it noted
+none. **So the piece was not late.** With a sleep in the loop the whole answer is there
+within a fraction of a second, every time; with the library's loop, which asks again and
+again with no pause, the same answer kept the task going round for five seconds and more.
+The loop that never sleeps does not only wait badly: it seems to be what keeps the answer
+from arriving. How it does that is not established. What is established is the cure.
+
+**What is still to be watched:** ten minutes are not a day. The free memory was lower with
+so large an answer (36 KB at its lowest, where it is usually about 76), one heartbeat failed
+and one took six seconds, and the Voice page's question failed six times; none of these
+restarted the device or showed on the screen. The device kept the values of twelve cities,
+which was its limit, and the thirteenth weather widget showed "loading"; the limit was
+raised to 24 afterwards.
+
 ### What was decided, and why
 
 The three faults are three faces of one thing: the device's program has four different ways
@@ -443,7 +491,7 @@ place by place. The decisions, each with its reason:
 | 30 December | The device: reading an answer by sleeping, with a limit of time (`answer_reading.h/.cpp`). Tried on a computer against a stand-in for the connection that delivers an answer in two pieces, the second one six seconds late, or never: the reader sleeps through the wait in short sleeps, gives up at its limit, and never spins. The same test stops a reader from which the sleep was taken out | Built and tested on a computer. Not yet used by the program, and not yet on the device |
 | 30 December | The server: every request that says it is the device's is a sign of life (a header, `X-Smart-Screen-Device`), also while it is still being answered; and the server says "gone" after 8 seconds of silence, where it waited 5 | Built and tested |
 | 30 December | The document for the device's programmers (`server_api_for_the_device.md`): the versions in the heartbeat, the two new addresses with their examples, how to keep the pictures, what to do when the device is cut off in the middle, and a warning about reading a long answer with the library's `getString()` | Written; every example in it is compared with the real server by a test |
-| 30 December | The device: every request reads its answer by sleeping (`server_connection.h/.cpp`): the heartbeat, the Voice page's question, a recording's answer, the layout, the reminders, the reports and a picture. None uses the library's `getString()` any more. Every request also carries the header that says it is the device's | Built; it compiles. **Not yet run on the device** |
+| 30 December | The device: every request reads its answer by sleeping (`server_connection.h/.cpp`): the heartbeat, the Voice page's question, a recording's answer, the layout, the reminders, the reports and a picture. None uses the library's `getString()` any more. Every request also carries the header that says it is the device's | On the device, and seen to work (above) |
 | | The device: the widgets' values by version, the new pace, one worker for every request, the pictures kept in the storage, the Voice page | Not built |
 
 ### What comes next
@@ -452,4 +500,4 @@ The rest of the server's part, and then the device's program, which is tried on 
 one sitting with the weather and exchange rate widgets back on the display, and judged by the
 "solved when" of section 7.
 
-*The results of that run are to be written here.*
+*The results of the runs with the further steps are to be written here.*

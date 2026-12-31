@@ -50,11 +50,11 @@ static void makeTheRequest(Line &line) {
   if (WiFi.status() != WL_CONNECTED) { line.status = -1; return; }
   bool isShort = line.method == "GET" && line.lostInARow < LOST_BEFORE_LONG_WAIT;
   serverTurnTake();
+  NetworkClientSecure connection;              // before http: http lets go of it when it goes away
   HTTPClient http;
   http.setConnectTimeout(isShort ? SHORT_WAIT_MS : LONG_CONNECT_MS);
   http.setTimeout(isShort ? SHORT_WAIT_MS : LONG_ANSWER_MS);
-  if (!http.begin(String(SERVER_ADDRESS) + line.path.c_str())) { line.status = -1000; serverTurnGive(); return; }
-  sayItIsTheDevice(http);
+  if (!openToServer(http, connection, line.path.c_str())) { line.status = -1000; serverTurnGive(); return; }
   if (line.method == "POST") {
     http.addHeader("Content-Type", "application/json");
     line.status = http.POST((uint8_t *)line.body.data(), line.body.size());
@@ -71,6 +71,7 @@ static void makeTheRequest(Line &line) {
       line.answer.clear();
     }
   }
+  sayWhyItFailed(connection, line.name, line.status);
   http.end();
   serverTurnGive();
 }
@@ -138,16 +139,17 @@ int voiceNetSendSound(uint8_t *file, size_t bytes) {
   if (WiFi.status() != WL_CONNECTED) return -1;
   uint32_t startedAt = millis();
   serverTurnTake();
+  NetworkClientSecure connection;              // before http: http lets go of it when it goes away
   HTTPClient http;
   http.setConnectTimeout(LONG_CONNECT_MS);
   http.setTimeout(SOUND_ANSWER_MS);
-  if (!http.begin(String(SERVER_ADDRESS) + "api/assistant/sound")) { serverTurnGive(); return -1000; }
-  sayItIsTheDevice(http);
+  if (!openToServer(http, connection, "api/assistant/sound")) { serverTurnGive(); return -1000; }
   http.addHeader("Content-Type", "audio/wav");
   int status = http.POST(file, bytes);
   std::string whatIsWrong;                     // the server says it in a sentence
   if (status > 0 && status != 200) readAnswerOf(http, whatIsWrong, LONG_ANSWER_MS, "mic");
   String answer = whatIsWrong.c_str();
+  sayWhyItFailed(connection, "mic", status);
   http.end();
   serverTurnGive();
   Serial.printf("[mic] sent %u KB -> %d in %lu ms %s\n", (unsigned)(bytes / 1024), status,

@@ -10,6 +10,7 @@
 
 #pragma once
 #include <HTTPClient.h>
+#include <NetworkClientSecure.h>
 #include <string>
 #include "answer_reading.h"
 
@@ -17,8 +18,15 @@
 // the board. 0: only what went wrong is said.
 #define SERVER_DEBUG 1
 
-// After begin(), before GET or POST: marks the request as the device's own
-void sayItIsTheDevice(HTTPClient &http);
+// Opens a request to an address inside the app ("api/device/heartbeat"), on a secure connection
+// of the caller's, and marks it as the device's own. false: the address could not be opened.
+// `connection` has to be declared before `http`: http lets go of it when it goes away.
+bool openToServer(HTTPClient &http, NetworkClientSecure &connection, const String &path);
+
+// After a request whose status is below 0 (no connection, or no answer): says on the Serial
+// Monitor what the secure connection and the chip's memory have to say about it. A connection
+// that cannot be made for lack of memory looks like any other from outside; this tells them apart.
+void sayWhyItFailed(NetworkClientSecure &connection, const char *who, int status);
 
 // After GET or POST gave a status above 0: the answer's text.
 // quietMs: no byte for so long, and it gives up. who: for the Serial Monitor ("heartbeat", ...).

@@ -2,14 +2,31 @@
 
 #include "server_connection.h"
 #include <Arduino.h>
+#include <errno.h>
+#include <esp_heap_caps.h>
+#include "secrets.h"
 
 static const char *DEVICE_HEADER = "X-Smart-Screen-Device";
 
 // However the bytes come, a whole answer may take this long and no longer
 static const uint32_t WHOLE_ANSWER_MS = 15000;
 
-void sayItIsTheDevice(HTTPClient &http) {
+bool openToServer(HTTPClient &http, NetworkClientSecure &connection, const String &path) {
+  connection.setInsecure();                      // as http.begin(address) alone does: the server's certificate is not checked
+  if (!http.begin(connection, String(SERVER_ADDRESS) + path)) return false;
   http.addHeader(DEVICE_HEADER, "yes");
+  return true;
+}
+
+void sayWhyItFailed(NetworkClientSecure &connection, const char *who, int status) {
+  if (status >= 0) return;
+  char itSays[100] = "";
+  int itsCode = connection.lastError(itSays, sizeof(itSays));
+  Serial.printf("  [%s] failed (%d). The secure connection says: \"%s\" (%d), errno %d. "
+                "Memory inside the chip: %u free, the largest piece %u. Memory outside it (PSRAM): %u free, the largest piece %u\n",
+                who, status, itSays, itsCode, errno,
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
 }
 
 // The connection of a request, as the reader wants it: something that hands over what has

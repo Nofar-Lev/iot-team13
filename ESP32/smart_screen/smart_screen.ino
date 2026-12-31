@@ -270,17 +270,16 @@ int currentScreen = 0;
 
 // ---------- One function for every request (section 4) ----------
 int askServer(const char *method, const String &path, const String &body, String &answer) {
+  NetworkClientSecure connection;                // before http: http lets go of it when it goes away
   HTTPClient http;
-  String url = String(SERVER_ADDRESS) + path;   // SERVER_ADDRESS ends with "/", path has no "/" at its start
   http.setConnectTimeout(5000);
   http.setTimeout(5000);
   serverTurnTake();                              // VOICE: one request to the server at a time
-  if (!http.begin(url)) {
+  if (!openToServer(http, connection, path)) {   // SERVER_ADDRESS ends with "/", path has no "/" at its start
     serverTurnGive();                            // VOICE:
     Serial.printf("%s %s: the address could not be opened\n", method, path.c_str());
     return -1000;
   }
-  sayItIsTheDevice(http);
   int status;
   if (strcmp(method, "POST") == 0) {
     http.addHeader("Content-Type", "application/json");
@@ -295,6 +294,7 @@ int askServer(const char *method, const String &path, const String &body, String
     if (readAnswerOf(http, text, 5000, path.c_str()) == ANSWER_WHOLE) answer = text.c_str();
     else status = -20;                           // answered, and the answer did not arrive whole
   }
+  sayWhyItFailed(connection, path.c_str(), status);
   http.end();
   serverTurnGive();                              // VOICE:
   Serial.printf("%s %s -> %d\n", method, path.c_str(), status);
@@ -561,18 +561,19 @@ void sendReportsThatAreWaiting() {
 // Copied from section 5.4.
 // Returns the picture's bytes in PSRAM (free them with free()), or nullptr. `length` gets the size.
 uint8_t *fetchPicture(const String &address, int &length) {
+  NetworkClientSecure connection;                // before http: http lets go of it when it goes away
   HTTPClient http;
   http.setTimeout(10000);
   // One request to the server at a time, as everywhere else (voice_net.h): the chip has memory for
   // one secure connection. Without the turn, a picture was fetched while a heartbeat or the Voice
   // page's question was on its way, and failed (-1).
   serverTurnTake();
-  if (!http.begin(String(SERVER_ADDRESS) + address)) { serverTurnGive(); return nullptr; }
-  sayItIsTheDevice(http);
+  if (!openToServer(http, connection, address)) { serverTurnGive(); return nullptr; }
   int status = http.GET();
   length = http.getSize();                       // the server always gives the length
   if (status != 200 || length <= 0) {
     Serial.printf("picture %s -> %d\n", address.c_str(), status);
+    sayWhyItFailed(connection, address.c_str(), status);
     http.end();
     serverTurnGive();
     return nullptr;
@@ -1367,7 +1368,7 @@ void fetchLayout() {
   else Serial.println("Problem: could not save /layout.json");
   layoutRevision = doc["revision"] | 0;
   haveLayout = true;
-  Serial.printf("New layout saved. revision = %d\n", layoutRevision);
+  Serial.printf("New layout saved. revision = %d (%u bytes)\n", layoutRevision, (unsigned)answer.length());
   drawLayout();
 }
 
