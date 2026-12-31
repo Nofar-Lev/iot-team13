@@ -202,6 +202,12 @@ heartbeat, and gets the values inside the answer. Nothing breaks on the day the 
 changes, and a device moves over when it gets its new program. (That is the state today: the
 server does both, and the device's program still gets the values the first way.)
 
+**The first way goes when the device has moved over** (decided on 31 December; not built).
+There is one device and one program for it. Once that program asks by version, nothing asks
+the first way any more, and keeping it would mean code, tests and documents for a case that
+does not exist. So it is taken out of the server then, and not before: the device's program
+first, the server after.
+
 **A widget finds its values by what it is set to:** the city, or the two currencies. A widget
 has no name of its own in the layout, and it needs none. Two weather widgets for the same
 city share one entry.

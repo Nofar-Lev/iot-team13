@@ -117,7 +117,8 @@ own, when it is free. At first the widgets' values were inside every answer, whi
 simpler. That made the answer about 1,800 bytes for a display with six cities, and reading an
 answer that arrives in two pieces is what restarted the device every minute or two
 ([the investigation](../the_device_glitches.md)). A device with the earlier program names no
-version, and is answered as before.
+version, and is answered as before. That is kept only until the device's program asks by
+version; then the earlier way is taken out of the server (decided on 31 December).
 
 **What the device has.** The server cannot see inside the device. So with every heartbeat the
 device says which layout and which list of reminders it holds, by repeating the versions it

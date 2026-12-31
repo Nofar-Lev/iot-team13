@@ -10,9 +10,9 @@ suspected then; **section 8 holds what was found.**
 | | What was found | How sure | The cure | The cure's state |
 |---|---|---|---|---|
 | **C. The device restarts** | The server's answer to a heartbeat became long (about 1,800 bytes) when the widgets' values were added to it. A long answer arrives in two pieces, and the library that reads it waits for the second piece in a loop that never pauses. When that piece is five seconds late, the chip's watchdog restarts the device | Counted: 20 restarts in 37 minutes with the long answer, none in 57 with the short one. The loop was read in the library's code. **And the repair was seen on the device:** with the program reading the answer by sleeping, the same display that restarted 33 times in 8 minutes ran for close to ten minutes with no restart | The heartbeat's answer carries only the version of the widgets' values, and the device fetches the values from an address of their own when its version is another one, so the answer is short again; and the program reads an answer itself, with a wait that pauses and a limit of time | **The reading is repaired, and on the device.** The version is built on the server; the device does not ask by version yet |
-| **B. The display glitches** | The one glitch that was filmed is a restart (C): it is in the device's text at the same second. No glitch without a restart was seen | One glitch | The same as C | - |
+| **B. The display glitches** | The one glitch that was filmed is a restart (C): it is in the device's text at the same second. No glitch without a restart was seen | One glitch | The same as C | Repaired with C, as far as is known: no glitch was seen since |
 | **A. The backgrounds go missing** | A picture is the one request that does not wait for its turn at the server. It meets the Voice page's question, and of two secure connections at once the second fails: 80 of 87 tries. A restart loses every picture that had arrived | Counted, and it explains the few that arrived. **Seen repaired:** with the picture waiting for its turn, four of four arrived at the first try | Every request of the device goes through one worker, one at a time, so a picture cannot meet another request; and the device keeps all the pictures in its storage, so that each is fetched once | **A picture waits for its turn, on the device.** The list of all pictures is built on the server; keeping them in the device's storage is not built yet |
-| **D. Every request fails after new layouts**, found on the way | The graphics library took every piece of its memory from the chip's inner memory. Drawing screens again and again left that memory in pieces too small for a secure connection, which needs two of about 17 KB: every request failed, with 77 KB free, until the device was switched off and on | The device said it in its own words, 98 times in three runs: "SSL - Memory allocation failed" | The graphics library gets a memory pool of its own, outside the chip | **Built, and seen on the device:** nine new layouts in ten minutes, no request failed for lack of memory. Before: after two, five and six |
+| **D. Every request fails after new layouts**, found on the way | The graphics library took every piece of its memory from the chip's inner memory. Drawing screens again and again left that memory in pieces too small for a secure connection, which needs two of about 17 KB: every request failed, with 77 KB free, until the device was switched off and on | The device said it in its own words, 98 times in three runs: "SSL - Memory allocation failed" | The graphics library gets a memory pool of its own, outside the chip | **Built, and seen on the device:** nine new layouts in ten minutes, no request failed for lack of memory. Before: after two, five and six. And the library is out of the chip's memory: its free memory stays at 97.4 KB with one widget on the screen or with six, where every widget took about 1 KB |
 
 Where to read more: the restarts in section 8, "Step 2, the long run" and "Why a long answer
 restarts the device"; the backgrounds in section 8, "The backgrounds in the long run".
@@ -262,6 +262,11 @@ watchdog's lines follow, and the program starts again; its first heartbeat is an
 
 So for this one glitch, **B is C.** That is one glitch; the others were not filmed.
 
+*Added on 31 December, after the repair.* The one of us who had seen the glitches recognises
+them in this: the device stuck, just before it gives up and restarts, with the brief tear
+that made her call it "static". She does not remember a glitch of another kind, and has seen
+none since the repair. As far as is known, B is repaired with C.
+
 **One of the two pictures that arrived came right after that restart,** which is what was
 seen on the device: the background appeared a few seconds after the glitch.
 
@@ -501,7 +506,8 @@ changed, the fault was brought about twice more while the device's text was kept
 second time it was filmed. Widgets were added on the web page one at a time, and saved after
 each:
 
-![Six pictures of the display with the time on its clock. Started 20 seconds ago, with no widget; one widget added on the web page; a second; a third; with the fourth a red "No connection" at the top; and 16 seconds later it is still there](pictures/the_device_glitches/no_connection_after_new_layouts.jpg)
+Six frames of that film are the upper row of the picture under "The cure, on the device",
+below: no widget, one, two, three, and with the fourth a red "No connection" that stays.
 
 The text of the same minute, by the device's clock:
 
@@ -636,6 +642,57 @@ filmed: widgets added on the web page one at a time, and saved after each.
 | Free inside the chip, between two requests | 77 to 79 KB | 106 KB |
 | The graphics library's memory | Inside the chip, between everything else | Its own pool of 256 KB: 17 to 22 KB in use, the largest free piece never below 236 KB, at most 1% of the free memory in pieces |
 
+**How we know that it is the graphics library's memory that came free.** Three things, of
+which the second is the strong one:
+
+1. The library reports it: 17 to 22 KB of its pool are in use. That much is certainly no
+   longer inside the chip.
+2. **The price of a widget moved.** In both texts, widgets were added to the first screen
+   one at a time, and the program writes the chip's free memory with every heartbeat.
+   Before, every widget took about 1 KB of the chip's memory. After, the chip's memory does
+   not move at all, and the pool grows by 0.7 KB with every widget:
+
+   | Widgets on the screen | Before: free inside the chip | After: free inside the chip | After: in use in the pool |
+   |---|---|---|---|
+   | 1 | 73.0 KB | 97.4 KB | 17.6 KB |
+   | 2 | 71.9 KB | 97.4 KB | 18.3 KB |
+   | 3 | 70.9 KB | 97.3 KB | 19.0 KB |
+   | 4 | 69.8 KB | 97.4 KB | 19.7 KB |
+   | 5 | (the fault) | 97.4 KB | 20.4 KB |
+   | 6 | | 97.3 KB | 21.1 KB |
+   | 7 | | 96.8 KB | 21.9 KB |
+
+   (The middle value of the heartbeats with that screen; taken right after a heartbeat's
+   answer, where a little less is free than between two requests.)
+3. Nothing else was changed between the two programs but the settings file and lines for
+   the Serial Monitor.
+
+With one widget, 24.4 KB more are free inside the chip, and the pool holds 17.6 KB. The
+6.8 KB between the two are not accounted for one by one; many small pieces in the chip's
+memory each cost some bytes of bookkeeping, which would be it, and was not measured. A test
+that would leave no room for doubt is the same program and the same layout, built once with
+each settings file; it costs two long compiles and was not done.
+
+**The largest free piece inside the chip, before and after.** It is written with every
+heartbeat too:
+
+| | Heartbeats | The largest free piece |
+|---|---|---|
+| Before, the two runs with the fault | 96 | 23.5 KB in 72 of them, 31.7 KB in 23, 34.8 KB in one |
+| Before, the same program an hour later | 79 | 31.7 KB in all |
+| After | 277 | 36.9 KB in 149, 34.8 KB in 92, 31.7 KB in 36 |
+
+It is somewhat larger, and that is not what the repair shows: the largest piece was never
+the number that told a working device from a stuck one (above). A connection needs two
+pieces, and whether the second is there is what the new line tries, before every request.
+In this run that line was disturbed by the order in which a request let go of its
+connection; that is put right, and the next run will say it directly. What this run shows
+of the second piece is indirect: each of its several hundred requests got both. The free
+memory inside the chip is still in 17 to 39 pieces. The same three sizes come back again
+and again, which looks like one separate region of the chip's memory that stays nearly
+empty while everything lives in another; that is a reading of the numbers and was not
+looked into.
+
 **What this shows, and what it does not.** In one run of ten minutes the fault did not come
 with nine layouts, where it had come with two, with five and with six. The numbers say why:
 the graphics library's pieces are no longer inside the chip, 27 to 29 KB more are free there, and
@@ -655,14 +712,19 @@ when the function is left.) The next request's try then falls into that moment, 
 memory of the request before is still held: in 141 of the 177, the free memory was some
 50 KB lower than between two requests, which is one connection's worth. No request failed
 of it, because a connection asks for its memory only some hundredths of a second later, when
-it is made. It is to be put right all the same: the connection let go of first, the turn
-given after. Then the line can be believed.
+it is made. It is put right all the same: every request now lets go of its connection first
+and gives the turn after, in one place of the program (`closeToServer`), and the line says
+"may fail" where it said "will fail". Built; not yet seen on the device, where the line
+should now be written once and not change.
 
 **Four moments in which a request did not get through, for another reason.** At 13:33:14,
-13:34:03, 13:38:20 and 13:39:17 a request, or two at once, ended after one to four seconds
-with "Generic error", with 106 KB free: not for lack of memory. The next try went through
-each time, and "No connection" was not shown. Their cause was not looked for. The text of the same morning, before the repair, has one
-such among its failures, so they are not new with the repair.
+13:34:03, 13:38:20 and 13:39:17 a request, or two at once, ended with "Generic error", with
+106 KB free: not for lack of memory. Each ended at the limit of time it has for making its
+connection: the Voice page's question after 1.0 second, the heartbeat after 3.0. So the
+connection was not made in time, with a strong Wi-Fi signal. The next try went through
+each time, and "No connection" was not shown. Why it was not made in time is not known yet, and is to be looked into. The text of the same
+morning, before the repair, has one such among its failures, so they are not new with the
+repair.
 
 **State:** the fourth fault is repaired, and the repair was seen on the device once. Whoever
 builds the program has to build it with the project's settings file
@@ -680,7 +742,7 @@ place by place. The decisions, each with its reason:
 |---|---|
 | **The heartbeat says only "I am here" and what is newest.** Its answer carries short marks: the layout's revision, the reminders' mark, the version of the widgets' values, the version of the list of pictures. No data | The answer is then short whatever is on the display, and always arrives in one piece. And the device is not interrupted by data: it fetches when it is free |
 | **The widgets' values have a version, made from the data itself** (the picture's name, the words, the numbers), not from the time they were fetched. The device says which version it has; when the server's is another one, the device fetches the values from an address of their own | There is no reason to send the same numbers thirty times a minute. The layout and the reminders already travel this way. It replaces the first design, in which the values were in every answer: that was chosen for simplicity, before the device had shown what a long answer does |
-| **A device with the earlier program is answered as before.** It names no version, and gets the values with the heartbeat | Nothing breaks on the day the server changes; a device moves over when it gets its new program |
+| **The earlier way is answered only until the device's program asks by version; then it is taken out of the server.** Until then a device that names no version gets the values with the heartbeat | It was kept so that nothing broke on the day the server changed. There is one device, and no other program that asks the earlier way: once ours asks by version, a second way would be code, tests and pages of documents for nobody. Decided on 31 December; not built |
 | **One worker on the device asks the server, in the background, one request at a time.** It waits by sleeping, with a limit of time, and hands the answer to the main loop | A request cannot meet another one, so the lock that one request forgot is no longer needed; nothing waits by spinning; and the screen never stands still for the network |
 | **The next heartbeat is due 2 seconds after the last request has finished,** not 2 seconds after the last one started | The chip rests between requests, and two never overlap |
 | **A heartbeat that is due goes before data and pictures.** Only what a person is waiting for goes before it | The server must go on hearing from the device, whatever there is to fetch |
@@ -691,6 +753,8 @@ place by place. The decisions, each with its reason:
 | **An old value is shown by its age, whatever the reason it is old.** The device counts from the last time it was in sync with the server: after 3 hours the picture with "Uncertain" and no numbers, after a day "Unknown" | Until now only the server applied this rule, when it answered. A device that lost its connection went on showing the last weather as if it were fresh. A restart is the same case, not a special one |
 | **New data is taken whole or not at all, and kept together with its version** | If the device is switched off or cut off in the middle, it still has what it had, complete, says so at the next heartbeat, and fetches again. The mark of what is newest is in every heartbeat's answer, not a message that is sent once |
 | **The device's Voice page follows only a conversation that was started on the device itself.** Until now it also opened by itself when somebody spoke or typed in the web app, and to notice that, the device asked the server every half second, all day | A screen may be shared: a person who is looking at it is not to be disturbed because another person adds a reminder from a phone. The reminder still reaches the device, in its reminders widget. And two of every three requests of the device were this question. Agreed by the team on 30 December; not built yet |
+| **Nothing is fetched whose version has not changed, in every part.** The device says what it has; it asks for data only when the server's mark is another one | The device is small and easily overloaded, and it is not to be given work that changes nothing. And the network where it will be shown is slow and unreliable: every request that is not made is one that cannot fail. State: so for the layout and the reminders; for the widgets' values and the pictures the server is ready and the device's program is not yet |
+| **A kept connection is wanted, for speed, and comes after the memory is repaired.** One secure connection for all requests | A request then does not begin with the setting up of a secure connection. It was first built to get around the fault of the memory, and put off: with it, nobody could have seen whether that fault was cured |
 | **The program goes onto the device in one sitting,** with a line on the Serial Monitor for everything it does | Putting a program on the board takes long. One run then gives a whole account, also of what did not work |
 
 ### What is built
@@ -704,12 +768,23 @@ place by place. The decisions, each with its reason:
 | 30 December | The document for the device's programmers (`server_api_for_the_device.md`): the versions in the heartbeat, the two new addresses with their examples, how to keep the pictures, what to do when the device is cut off in the middle, and a warning about reading a long answer with the library's `getString()` | Written; every example in it is compared with the real server by a test |
 | 30 December | The device: every request reads its answer by sleeping (`server_connection.h/.cpp`): the heartbeat, the Voice page's question, a recording's answer, the layout, the reminders, the reports and a picture. None uses the library's `getString()` any more. Every request also carries the header that says it is the device's | On the device, and seen to work (above) |
 | 31 December | The device: which request goes next (`server_jobs.h/.cpp`), as plain logic with no network in it: one at a time, what a person waits for, then the heartbeat, then data. Tried on a computer in 74 checks; each rule was taken out in turn, and the test noticed every time | Built and tested on a computer. Not yet used by the program |
-| | The device: one worker that makes every request over one connection that is kept, the widgets' values by version, the new pace, the pictures kept in the storage, the Voice page | Not built |
+| 31 December | The device: the graphics library's memory is a pool of its own, outside the chip (`ESP32/lv_conf.h`); the program writes how the chip's memory and the pool stand | On the device, and seen to work (above) |
+| 31 December | The device: a request lets go of its secure connection before the next one gets its turn (`closeToServer`) | Built. Not yet seen on the device |
+| | The device: the pictures kept in the storage and their list followed; the widgets' values by version; one worker that makes every request; the new pace; the Voice page | Not built |
 
 ### What comes next
 
-The rest of the server's part, and then the device's program, which is tried on the board in
-one sitting with the weather and exchange rate widgets back on the display, and judged by the
-"solved when" of section 7.
+In this piece of work, in this order:
+
+1. The requests that end with "Generic error": why a connection is sometimes not made in
+   time.
+2. The background pictures are kept on the device, and fetched only when the list of them
+   has changed.
+3. The same for the widgets' values: fetched only when their version has changed. Today the
+   device still gets all of them with every heartbeat.
+
+Separately, afterwards: "Connecting..." on the display before the red "No connection", with
+the kept connection; and a larger font for the clock, which the web app draws more than
+twice as large as the device does.
 
 *The results of the runs with the further steps are to be written here.*

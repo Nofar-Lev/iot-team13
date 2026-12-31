@@ -344,7 +344,8 @@ after the last heartbeat whose version was the device's own, it shows the pictur
 "Uncertain" and no numbers; after a day, the picture `unknown` with "Unknown". The server
 applies the same rule to what it sends (the table further down).
 
-**The earlier way, which is still answered.** A device that names no
+**The earlier way, which is still answered, and will not be for long.** It is taken out of
+the server once the device's program asks by version: do not build on it. A device that names no
 `has.widget_values_version` gets the values inside the answer to every heartbeat, in
 `widget_values`, with three more fields in each entry that only the web app uses. It takes
 them from there and shows them; if a heartbeat fails, it keeps the ones it has. This is how

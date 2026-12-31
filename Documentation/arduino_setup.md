@@ -45,7 +45,14 @@ What the project's file sets, and the rest is LVGL's own template:
 memory from the chip's common memory. A screen that is drawn again gives back hundreds of
 small pieces and asks for hundreds of new ones, and that left the chip's inner memory in
 pieces too small for a secure connection: after a layout was changed, every request to the
-server failed until the board was switched off and on. The whole account is in
+server failed until the board was switched off and on.
+
+**That LVGL no longer takes the chip's memory was checked on the device** (31 December).
+The program writes the chip's free memory with every heartbeat, and widgets were added to a
+screen one at a time. Before the change, every widget took about 1 KB of the chip's memory:
+73.0 KB free with one widget, 69.8 KB with four. With the pool, the chip's free memory
+stays at 97.4 KB whether one widget is on the screen or six, and the pool grows by 0.7 KB
+with every widget in its place. The whole account, with the table, is in
 [the investigation](the_device_glitches.md), "A fourth thing".
 
 If the program does not compile with an error about `lv_font_montserrat_24` or `_48`, or if

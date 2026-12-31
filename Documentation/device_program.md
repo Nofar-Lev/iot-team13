@@ -167,7 +167,10 @@ stay on the device; the server knows nothing about them.
   the graphics library then takes its memory from inside the chip, and leaves it in pieces
   too small for a secure connection, which needs two of about 17 KB each. With the project's
   file the library has a memory pool of its own, outside the chip, and the fault was not seen
-  again ([the investigation](the_device_glitches.md), "A fourth thing"). When a request
+  again ([the investigation](the_device_glitches.md), "A fourth thing"). That the library
+  no longer takes the chip's memory was checked on the device: the chip's free memory stays
+  at 97.4 KB whether one widget is on the screen or six, where every widget used to take
+  about 1 KB of it. When a request
   fails, the board writes to the Serial Monitor what its secure connection reports and how
   its memory stands; with every heartbeat, how the chip's memory and the library's pool
   stand.
