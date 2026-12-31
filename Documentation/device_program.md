@@ -161,14 +161,16 @@ stay on the device; the server knows nothing about them.
 
 ## Known limits
 
-- **After a layout was changed, every request to the server can begin to fail,** and the
-  board shows "No connection" until it is switched off and on. The chip's inner memory has
-  come into pieces too small for a secure connection, which needs two of about 17 KB each.
-  The cause is shown: the graphics library took its memory from the same place. The cure is
-  built and not yet tried on the board: a memory pool of the library's own, outside the chip
-  (`ESP32/lv_conf.h`; [the investigation](the_device_glitches.md), "A fourth thing"). When a request fails,
-  the board writes to the Serial Monitor what its secure connection reports and how its
-  memory stands.
+- **The program has to be built with the project's `lv_conf.h`** (`ESP32/lv_conf.h`). Built
+  with LVGL's usual settings it compiles and runs, and after some layouts were changed every
+  request to the server fails, with "No connection" until the board is switched off and on:
+  the graphics library then takes its memory from inside the chip, and leaves it in pieces
+  too small for a secure connection, which needs two of about 17 KB each. With the project's
+  file the library has a memory pool of its own, outside the chip, and the fault was not seen
+  again ([the investigation](the_device_glitches.md), "A fourth thing"). When a request
+  fails, the board writes to the Serial Monitor what its secure connection reports and how
+  its memory stands; with every heartbeat, how the chip's memory and the library's pool
+  stand.
 
 - The weather and the exchange rate are not kept over a restart: after one, their widgets
   show `--` and the picture of "loading" until the first heartbeat is answered. The large

@@ -1,6 +1,6 @@
 # Glitches on the device's screen: a problem and its investigation
 
-**Status: the restarts and the missing backgrounds are repaired, and the repair was seen on the device (section 8, "The repair, on the device"). A fourth fault was found the same night and its cause was shown: the chip's inner memory comes into pieces too small for a secure connection. Its cure is built and not yet on the device: the graphics library gets a memory pool of its own, outside the chip (section 8, "A fourth thing"). The rest of what was decided, the rebuilding of how the device asks the server, is under way.** This document is written as the
+**Status: the restarts and the missing backgrounds are repaired, and the repair was seen on the device (section 8, "The repair, on the device"). A fourth fault was found the same night, its cause was shown, and its cure was seen on the device on 31 December: the graphics library has a memory pool of its own, outside the chip, and nine new layouts in a row brought no fault where two, five and six had (section 8, "A fourth thing"). The rest of what was decided, the rebuilding of how the device asks the server, is under way.** This document is written as the
 investigation goes, and says at every point what is known, what is only suspected, and what
 has not been checked. Sections 1 to 7 are kept as they were written on the way, with what was
 suspected then; **section 8 holds what was found.**
@@ -12,6 +12,7 @@ suspected then; **section 8 holds what was found.**
 | **C. The device restarts** | The server's answer to a heartbeat became long (about 1,800 bytes) when the widgets' values were added to it. A long answer arrives in two pieces, and the library that reads it waits for the second piece in a loop that never pauses. When that piece is five seconds late, the chip's watchdog restarts the device | Counted: 20 restarts in 37 minutes with the long answer, none in 57 with the short one. The loop was read in the library's code. **And the repair was seen on the device:** with the program reading the answer by sleeping, the same display that restarted 33 times in 8 minutes ran for close to ten minutes with no restart | The heartbeat's answer carries only the version of the widgets' values, and the device fetches the values from an address of their own when its version is another one, so the answer is short again; and the program reads an answer itself, with a wait that pauses and a limit of time | **The reading is repaired, and on the device.** The version is built on the server; the device does not ask by version yet |
 | **B. The display glitches** | The one glitch that was filmed is a restart (C): it is in the device's text at the same second. No glitch without a restart was seen | One glitch | The same as C | - |
 | **A. The backgrounds go missing** | A picture is the one request that does not wait for its turn at the server. It meets the Voice page's question, and of two secure connections at once the second fails: 80 of 87 tries. A restart loses every picture that had arrived | Counted, and it explains the few that arrived. **Seen repaired:** with the picture waiting for its turn, four of four arrived at the first try | Every request of the device goes through one worker, one at a time, so a picture cannot meet another request; and the device keeps all the pictures in its storage, so that each is fetched once | **A picture waits for its turn, on the device.** The list of all pictures is built on the server; keeping them in the device's storage is not built yet |
+| **D. Every request fails after new layouts**, found on the way | The graphics library took every piece of its memory from the chip's inner memory. Drawing screens again and again left that memory in pieces too small for a secure connection, which needs two of about 17 KB: every request failed, with 77 KB free, until the device was switched off and on | The device said it in its own words, 98 times in three runs: "SSL - Memory allocation failed" | The graphics library gets a memory pool of its own, outside the chip | **Built, and seen on the device:** nine new layouts in ten minutes, no request failed for lack of memory. Before: after two, five and six |
 
 Where to read more: the restarts in section 8, "Step 2, the long run" and "Why a long answer
 restarts the device"; the backgrounds in section 8, "The backgrounds in the long run".
@@ -620,11 +621,53 @@ largest. And before every request it tries whether the two pieces of a secure co
 are there, and writes a line when that changes. So a run on the device shows both: that the
 chip's inner memory keeps room for a connection, and that the pool stays whole.
 
-**State:** the cure is built: the settings file is in the repository, the program compiles
-with it, and its fixed memory is 86 KB, as on the laptop before. It has not run on the
-device. The test is the one that brought the fault about: the layout is saved several times,
-and no request may fail for lack of memory. Until then the fault is listed under the
-device's known limits.
+**The cure, on the device (31 December).** The program was built with the new settings file
+and put on the device, and the test that had brought the fault about was done again, and
+filmed: widgets added on the web page one at a time, and saved after each.
+
+![Two rows of six pictures of the display, with the time on its clock. Above, before: no widget, one, two, three, and with the fourth a red "No connection" that stays. Below, after: no widget, one, two, three, four, six, and no "No connection"](pictures/the_device_glitches/no_connection_before_and_after.jpg)
+
+| | Before (two runs, the same day) | After |
+|---|---|---|
+| New layouts fetched and drawn | 6, and 5 | 9: six within a minute, in the film, and three more |
+| Requests that failed with "Memory allocation failed" | 32, and 33: every one from then on | **0** |
+| The red "No connection" | Stayed until the board was unplugged | Not shown once |
+| Heartbeats answered | Until the fault | 278, in the nine and a half minutes of the text |
+| Free inside the chip, between two requests | 77 to 79 KB | 106 KB |
+| The graphics library's memory | Inside the chip, between everything else | Its own pool of 256 KB: 17 to 22 KB in use, the largest free piece never below 236 KB, at most 1% of the free memory in pieces |
+
+**What this shows, and what it does not.** In one run of ten minutes the fault did not come
+with nine layouts, where it had come with two, with five and with six. The numbers say why:
+the graphics library's pieces are no longer inside the chip, 27 to 29 KB more are free there, and
+drawing a screen does not touch that memory any more. The pool itself stayed whole, as it
+had on the computer. The chip's inner memory is still in pieces, 17 to 39 of them with a
+largest of 32 to 37 KB, for other things live there too; they no longer come between a
+connection and its two pieces. One run is not a week: the device will be watched, and the
+program writes these numbers with every heartbeat.
+
+**The new line that was to tell it did not.** The line that tries, before every request,
+whether a connection's two pieces are there said "only one is there: the request will fail"
+177 times, and not one of those requests failed. The line was wrong, and the reason is a
+small fault in our program that it brought to light. When a request has been answered, the
+program gives the turn to the next request first, and lets go of its secure connection a
+moment later. (The library's "end" of a request does not close the connection; it is closed
+when the function is left.) The next request's try then falls into that moment, when the
+memory of the request before is still held: in 141 of the 177, the free memory was some
+50 KB lower than between two requests, which is one connection's worth. No request failed
+of it, because a connection asks for its memory only some hundredths of a second later, when
+it is made. It is to be put right all the same: the connection let go of first, the turn
+given after. Then the line can be believed.
+
+**Four moments in which a request did not get through, for another reason.** At 13:33:14,
+13:34:03, 13:38:20 and 13:39:17 a request, or two at once, ended after one to four seconds
+with "Generic error", with 106 KB free: not for lack of memory. The next try went through
+each time, and "No connection" was not shown. Their cause was not looked for. The text of the same morning, before the repair, has one
+such among its failures, so they are not new with the repair.
+
+**State:** the fourth fault is repaired, and the repair was seen on the device once. Whoever
+builds the program has to build it with the project's settings file
+(`ESP32/lv_conf.h`, and `arduino_setup.md`, section 3): without it the program compiles,
+runs, and has the fault.
 
 ### What was decided, and why
 
