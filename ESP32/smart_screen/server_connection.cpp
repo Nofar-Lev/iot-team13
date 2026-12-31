@@ -20,6 +20,7 @@ static const size_t PIECE_OF_A_SECURE_CONNECTION = 16800;
 // changed, so the moment at which the room is lost, or comes back, is one line in the text.
 // (The largest free piece alone does not tell: it was the same before the requests began to
 // fail and after. What fails is the second piece.)
+// It is right only if the request before has let go of its connection: closeToServer().
 static void sayWhetherThereIsRoomForAConnection() {
   void *first = heap_caps_malloc(PIECE_OF_A_SECURE_CONNECTION, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   void *second = first ? heap_caps_malloc(PIECE_OF_A_SECURE_CONNECTION, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) : nullptr;
@@ -35,7 +36,7 @@ static void sayWhetherThereIsRoomForAConnection() {
   Serial.printf("  room for a secure connection (two pieces of %u bytes inside the chip): %s. "
                 "Inside the chip: %u bytes free in %u pieces, the largest %u\n",
                 (unsigned)PIECE_OF_A_SECURE_CONNECTION,
-                found == 2 ? "BOTH ARE THERE" : found == 1 ? "ONLY ONE IS THERE: the request will fail" : "NEITHER IS THERE: the request will fail",
+                found == 2 ? "BOTH ARE THERE" : found == 1 ? "ONLY ONE IS THERE: this request may fail" : "NEITHER IS THERE: this request may fail",
                 (unsigned)inside.total_free_bytes, (unsigned)inside.free_blocks, (unsigned)inside.largest_free_block);
 }
 
@@ -45,6 +46,11 @@ bool openToServer(HTTPClient &http, NetworkClientSecure &connection, const Strin
   if (!http.begin(connection, String(SERVER_ADDRESS) + path)) return false;
   http.addHeader(DEVICE_HEADER, "yes");
   return true;
+}
+
+void closeToServer(HTTPClient &http, NetworkClientSecure &connection) {
+  http.end();
+  connection.stop();                             // gives back the connection's memory now
 }
 
 void sayWhyItFailed(NetworkClientSecure &connection, const char *who, int status) {

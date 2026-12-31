@@ -23,6 +23,13 @@
 // `connection` has to be declared before `http`: http lets go of it when it goes away.
 bool openToServer(HTTPClient &http, NetworkClientSecure &connection, const String &path);
 
+// When a request is over: lets go of its secure connection, and of the memory that it holds
+// inside the chip. To be called BEFORE the turn is given to the next request. The library's
+// http.end() alone leaves the connection open "for reuse"; it would be closed only when the
+// function that made the request is left, which is after the turn was given: for a moment the
+// memory of two connections was held.
+void closeToServer(HTTPClient &http, NetworkClientSecure &connection);
+
 // After a request whose status is below 0 (no connection, or no answer): says on the Serial
 // Monitor what the secure connection and the chip's memory have to say about it. A connection
 // that cannot be made for lack of memory looks like any other from outside; this tells them apart.

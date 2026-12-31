@@ -295,7 +295,7 @@ int askServer(const char *method, const String &path, const String &body, String
     else status = -20;                           // answered, and the answer did not arrive whole
   }
   sayWhyItFailed(connection, path.c_str(), status);
-  http.end();
+  closeToServer(http, connection);               // before the turn is given: its memory is free for the next
   serverTurnGive();                              // VOICE:
   Serial.printf("%s %s -> %d\n", method, path.c_str(), status);
   if (status != 200) Serial.println(answer);     // the server says what is wrong, in a sentence
@@ -574,7 +574,7 @@ uint8_t *fetchPicture(const String &address, int &length) {
   if (status != 200 || length <= 0) {
     Serial.printf("picture %s -> %d\n", address.c_str(), status);
     sayWhyItFailed(connection, address.c_str(), status);
-    http.end();
+    closeToServer(http, connection);
     serverTurnGive();
     return nullptr;
   }
@@ -583,7 +583,7 @@ uint8_t *fetchPicture(const String &address, int &length) {
   // Read by sleeping, with a limit of time (server_connection.h). The loop that was here asked
   // the connection again and again with no pause, for up to ten seconds.
   bool whole = bytes && readAnswerOf(http, bytes, (size_t)length, got, 4000, address.c_str()) == ANSWER_WHOLE;
-  http.end();
+  closeToServer(http, connection);
   serverTurnGive();
   if (!whole) { free(bytes); return nullptr; }   // free(nullptr) does nothing
   return bytes;

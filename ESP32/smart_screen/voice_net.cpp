@@ -72,7 +72,7 @@ static void makeTheRequest(Line &line) {
     }
   }
   sayWhyItFailed(connection, line.name, line.status);
-  http.end();
+  closeToServer(http, connection);             // before the turn is given: its memory is free for the next
   serverTurnGive();
 }
 
@@ -150,7 +150,7 @@ int voiceNetSendSound(uint8_t *file, size_t bytes) {
   if (status > 0 && status != 200) readAnswerOf(http, whatIsWrong, LONG_ANSWER_MS, "mic");
   String answer = whatIsWrong.c_str();
   sayWhyItFailed(connection, "mic", status);
-  http.end();
+  closeToServer(http, connection);
   serverTurnGive();
   Serial.printf("[mic] sent %u KB -> %d in %lu ms %s\n", (unsigned)(bytes / 1024), status,
                 (unsigned long)(millis() - startedAt), answer.substring(0, 150).c_str());
