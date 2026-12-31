@@ -431,12 +431,15 @@ while the new one was being built, on that same display, and the device's text h
 | Heartbeats answered | 0 to 8 before each restart | 278 in a row |
 | **Background pictures** | **1 arrived, 25 failed** | **4 arrived, at the first try each; none failed** |
 
-![Before and after, on the same display. Above, the old program: running, dark, back with empty widgets, dark again, back again, within 14 seconds on its clock. Below, the repaired program: its four screens with their backgrounds and widgets, and the first screen again 20 seconds later](pictures/the_device_glitches/before_and_after.jpg)
+![Before and after, on the same display. Above, the old program: running, dark, back with empty widgets, dark again, back again, within 14 seconds on its clock. Below, the repaired program: four of its screens with their backgrounds and widgets, and the first screen again two and a half minutes later](pictures/the_device_glitches/before_and_after.jpg)
 
-Above: the old program, filmed for 17 seconds. The clock in the pictures shows it: running
-at 22:44:39, dark two seconds later, back with its widgets empty, dark again, and back again
-at 22:44:53. Below: the repaired program on the same display, swiped through its four
-screens, and still running when it is back at the first.
+Above: the old program, filmed for 17 seconds on the evening of 30 December. The clock in the
+pictures shows it: running at 22:44:39, dark two seconds later, back with its widgets empty,
+dark again, and back again at 22:44:53. Below: the repaired program on the same display,
+filmed the next morning for three minutes, from 10:59:35 to 11:02:45, while it was swiped
+through its five screens again and again. Every screen has its background and its widgets'
+values, and the display does not go dark once in the film. (The layout had been changed
+between the two films: the screens below hold other widgets than the evening before.)
 
 **The new first line** of the program's text said why it had started: "the computer asked
 for a restart through the USB cable", which is what putting a new program on looks like.
