@@ -492,7 +492,8 @@ place by place. The decisions, each with its reason:
 | 30 December | The server: every request that says it is the device's is a sign of life (a header, `X-Smart-Screen-Device`), also while it is still being answered; and the server says "gone" after 8 seconds of silence, where it waited 5 | Built and tested |
 | 30 December | The document for the device's programmers (`server_api_for_the_device.md`): the versions in the heartbeat, the two new addresses with their examples, how to keep the pictures, what to do when the device is cut off in the middle, and a warning about reading a long answer with the library's `getString()` | Written; every example in it is compared with the real server by a test |
 | 30 December | The device: every request reads its answer by sleeping (`server_connection.h/.cpp`): the heartbeat, the Voice page's question, a recording's answer, the layout, the reminders, the reports and a picture. None uses the library's `getString()` any more. Every request also carries the header that says it is the device's | On the device, and seen to work (above) |
-| | The device: the widgets' values by version, the new pace, one worker for every request, the pictures kept in the storage, the Voice page | Not built |
+| 31 December | The device: which request goes next (`server_jobs.h/.cpp`), as plain logic with no network in it: one at a time, what a person waits for, then the heartbeat, then data. Tried on a computer in 74 checks; each rule was taken out in turn, and the test noticed every time | Built and tested on a computer. Not yet used by the program |
+| | The device: one worker that makes every request over one connection that is kept, the widgets' values by version, the new pace, the pictures kept in the storage, the Voice page | Not built |
 
 ### What comes next
 
