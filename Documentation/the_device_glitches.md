@@ -839,7 +839,7 @@ place by place. The decisions, each with its reason:
 | 1 January | The server: a screen whose background is no longer in the catalog gets another one when the saved layout is read, and keeps its widgets; the layout gets a new revision, so the device fetches it. Until now such a layout was refused whole, and the layout the app starts with took its place | Built and tested |
 | 1 January | The device: a fetched picture is kept in the storage (`kept_pictures.h/.cpp`), written under another name first and renamed when it is whole; the program looks in the storage before it asks the server, and at the start loads the layout's pictures from it, before there is Wi-Fi. Tried on a computer in 89 checks, with the power cut at several points of a writing; the same test stops a keeper that writes straight under the picture's name | On the device, and seen to work (below) |
 | 1 January | The device: the server's list of all pictures is followed (`picture_list.h/.cpp`). The heartbeat says which list the storage holds; when the server names another, the list is fetched, what it does not name is removed, and what is missing is fetched, one picture after each heartbeat; the device says the new version only when every picture is kept. While nothing changes, no request is made for pictures at all. Tried on a computer in 94 checks | On the device, and seen to work (below) |
-| 1 January | The device: while pictures are fetched, a message in the middle of the display, "Getting the backgrounds" with how far it is, and the screens held under it (`busy_message.h/.cpp`) | Built; drawn on a computer by the board's graphics library; compiles for the board. Not yet on the device |
+| 1 January | The device: while pictures are fetched, a message in the middle of the display, "Getting the backgrounds" with how far it is, and the screens held under it (`busy_message.h/.cpp`) | On the device, and seen to work (below) |
 | | The device: the widgets' values by version; one worker that makes every request; the new pace; the Voice page | Not built |
 
 ### The pictures kept on the device, on the device (1 January)
@@ -867,7 +867,7 @@ the one who tried it swiped to another screen, and the device did not answer unt
 done: it does not look at its touch screen while it fetches a picture or writes it. Decided
 the same day: the screens are to be held in that time, on purpose, and the display is to say
 so. A message, "Getting the backgrounds", with how far it is, is built for it
-(`busy_message.h/.cpp`); it has not run on the device yet.
+(`busy_message.h/.cpp`), and was seen on the device the same day (below).
 
 **What it costs.** The six pictures are 54 KB, and take 74 KB of the storage's 10 MB, which
 is kept in blocks of 4 KB. Writing one takes
@@ -877,6 +877,51 @@ ever.
 **What this run did not try,** and what was tried on a computer only: a picture that is
 taken out of the catalog, and is then removed from the device; the power cut in the middle
 of a writing; a storage that is full.
+
+### A device with an empty storage, and nineteen minutes left alone (1 January)
+
+The program with the message was put on the device with the Arduino program's "Erase All
+Flash Before Sketch Upload", which empties the device's storage: no layout, no reminders, no
+pictures. That is a device on its first day. The device's text:
+
+| On the clock | What the device wrote |
+|---|---|
+| at the start | "Pictures kept in the storage: 0", "the storage: 0 of 10235904 bytes in use", "No saved reminders yet", "No saved layout yet". Its first heartbeat says only `{"has":{"backgrounds_version":null}}` |
+| 17:27:54 | The layout is fetched, and the reminders. The list of pictures: "6 picture(s): 6 to fetch". "The display says "Getting the backgrounds", and the screens are held" |
+| 17:27:58 to 17:28:12 | The six pictures, one after each heartbeat, each fetched and kept. Writing one took 0.5 to 1.0 seconds |
+| 17:28:12 | "Every picture of the list is in the storage". "The message is taken away, and the screens are free" |
+| 17:28:15 | The first swipe, to the second screen |
+
+From nothing to a device with its layout, its reminders and all its backgrounds: 18 seconds
+after its first answered heartbeat, with the message on the display for all of them. The one
+who tried it: "It worked really well". The text has no swipe in those 18 seconds, so that a
+swipe is ignored under the message was not tried.
+
+**Then the device was left alone,** plugged in, for 18.7 minutes, with nobody touching it:
+
+| | |
+|---|---|
+| Heartbeats answered | 544 |
+| Restarts | none |
+| Requests that failed for lack of memory | none |
+| Requests for a picture or for the list of pictures | none |
+| Free inside the chip, at the heartbeat's line | 97.5 KB in the first quarter of the run, and 97.5 KB in the last; in 15 pieces at both ends |
+| The graphics library's pool | 20.2 KB in use, the same at every heartbeat |
+| The line that tries for a connection's two pieces | "both are there", once, at the start |
+
+Nothing grows and nothing drifts in these 19 minutes: the memory at the end is the memory at
+the beginning.
+
+**What did happen in them, twice: the connection was gone for about a quarter of a minute.**
+At 17:32 and at 17:41, three heartbeats in a row and the Voice page's questions between them
+all failed in the way of "A fifth thing": the connection could not be opened within its
+limit of time. The display showed the red "No connection" for about ten seconds each time,
+and took it away by itself; the silence towards the server was 14 and 15 seconds, more than
+the 8 after which the web app says "Device offline". This is not one lost packet: for a
+quarter of a minute no connection could be opened at all. Where it was lost, the home
+network or further on, the device cannot tell. It belongs to the work on the connection,
+which is separate; it is written here because it is the first time that it was seen to show
+on the display.
 
 ### What comes next
 

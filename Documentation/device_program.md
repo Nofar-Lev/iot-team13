@@ -189,7 +189,7 @@ is not kept for ever. The server has a list of all pictures, with a version:
    of the screens are then held in working memory only.
 
 **While pictures are fetched, the display says so, and the screens are held**
-(`busy_message.h/.cpp`; built, and not yet tried on the board). From the first picture that
+(`busy_message.h/.cpp`). From the first picture that
 has to come from the server until the last one is in the storage, a message is in the
 middle of the display, "Getting the backgrounds", with how far it is, and a touch or a
 swipe does nothing:
@@ -206,6 +206,10 @@ is drawn before the fetching begins. A reminder that rings is shown above it and
 always. When a picture cannot be fetched, or the connection is lost, the message is taken
 away and the device is used as it is; it tries again half a minute later. This happens when
 a device is set up, and when a picture is added to the catalog, and at no other time.
+
+On the board (1 January), with its storage emptied first: the message came up when the list
+showed six pictures to fetch, stayed for the 18 seconds in which they were fetched and kept,
+and went away by itself when the last one was in the storage.
 
 While nothing changes, none of this makes a request: the heartbeat's answer names the
 version the board already holds. These rules too are tried on a computer
