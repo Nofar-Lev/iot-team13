@@ -52,3 +52,20 @@ def test_the_reader_that_does_not_sleep_is_caught(tmp_path):
     ran = subprocess.run([str(program)], capture_output=True, text=True, timeout=120)
     assert ran.returncode != 0
     assert "THE READER SPINS" in ran.stdout
+
+
+def test_a_keeper_that_writes_straight_under_the_pictures_name_is_caught(tmp_path):
+    """What kept_pictures is for: a power cut in the middle of a writing must not leave half a
+    picture under the picture's own name. The other name is taken out of a copy of the keeper,
+    and the test program has to stop it."""
+    keeper = (PROGRAM / "kept_pictures.cpp").read_text(encoding="utf-8")
+    the_other_name = "  std::string halfWritten = path + HALF_WRITTEN;"
+    assert keeper.count(the_other_name) == 1
+    without_it = tmp_path / "kept_pictures_written_straight.cpp"
+    without_it.write_text(keeper.replace(the_other_name, "  std::string halfWritten = path;"), encoding="utf-8")
+
+    program = built(HERE / "kept_pictures_test.cpp", tmp_path, the_tried_file=without_it)
+    ran = subprocess.run([str(program)], capture_output=True, text=True, timeout=120)
+    assert ran.returncode != 0
+    assert "nothing half under its name" in ran.stdout
+    assert "A PICTURE COULD BE LEFT HALF-WRITTEN" in ran.stdout

@@ -48,7 +48,9 @@ reads the answer:
 - **The layout:** if `layout.revision` is not the one the board has, it fetches the layout.
 - **The reminders:** if `complete_up_to` is not the same text the board has, it fetches them.
   It is kept as a string and compared only for "the same", never as a time.
-- Then it sends any reports still waiting, and fetches at most one missing background picture.
+- Then it sends any reports still waiting, and gets at most one background picture that a
+  screen needs and that is not in working memory yet: from its own storage when the picture
+  is kept there, and only otherwise from the server.
 
 A failed request changes nothing: the board keeps what it has and tries again at the next
 heartbeat. Every request prints its status to the Serial Monitor, and the answer when the
@@ -83,7 +85,8 @@ nothing until the first heartbeat.
 |---|---|---|
 | The reminders (the server's JSON, as it came) | FFat file `/reminders.json` | Yes |
 | The layout | FFat file `/layout.json` | Yes |
-| Background pictures (decoded) | PSRAM, by address | No: fetched again when online |
+| Background pictures (the JPEG files, as they came) | FFat folder `/pictures`, each under its own file name | Yes. A picture is fetched from the server once |
+| Background pictures (decoded, up to five) | PSRAM, by address | No: decoded again from the kept files at the start, with no request |
 | Reports not yet received by the server | Memory (up to 50) | No |
 | Brightness and volume | Memory, set on the device only | No |
 
@@ -138,10 +141,27 @@ drawn at x = col × 80, y = row × 80, 5 px inside its cells.
 | `weather` | A card with the picture of the sky, the temperature and the city; the `2x2` size also has the sky in words and the day's highest and lowest. All of it is what the server sent with the last heartbeat: the server names the picture and the words, and the program only draws them (`weather_widget.h/.cpp`). The eleven pictures are inside the program (`sky_pictures.h/.cpp`), so one is there at once. A temperature the server did not send shows `--`; until the first answer, the picture is the one of "loading" |
 | An unknown type | An empty card |
 
-**Background pictures.** Each JPEG (480 × 320, about 8.5 KB) is downloaded once, decoded once
+**Background pictures.** Each JPEG (480 × 320, about 8.5 KB) is downloaded once, decoded
 with JPEGDEC into 16-bit pixels in PSRAM (300 KB), and shown behind the widgets with an
 `lv_image`. On the board a picture was ready in about 600 ms. Until it arrives, the
 background is the plain colour `0x26324A`.
+
+**A fetched picture is kept in the board's storage** (`kept_pictures.h/.cpp`; built, and not
+yet tried on the board). The program looks there before it asks the server, so a picture is
+fetched once, and after a restart the pictures of the layout's screens are there before the
+first screen is drawn, with or without internet. The rules:
+
+- A picture is kept under its own file name, in the folder `/pictures`.
+- It is written under another name first (`calm-sea.jpg.part`) and renamed when all of it is
+  written, so that a power cut in the middle never leaves half a picture that looks like a
+  whole one. What is left under such a name is removed at the next start.
+- Only a picture that could be decoded is kept. A kept picture that cannot be decoded is
+  removed, and fetched again.
+- A picture that is kept is not written again: a picture never changes under its name.
+
+These rules are tried on a computer, against a stand-in for the storage whose power is cut
+at several points of a writing (`ESP32/smart_screen_tests/kept_pictures_test.cpp`). The
+board's own storage is behind them in `picture_storage_on_the_board.h/.cpp`.
 
 **Several screens.** A swipe left shows the next screen, a swipe right the one before, at
 once. Dots at the bottom show which screen is on. Swipes are ignored while a reminder rings
@@ -181,7 +201,10 @@ stay on the device; the server knows nothing about them.
   temperature below zero, are written in the middle one.
 - Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters. The
   server therefore refuses a reminder's text that is not in English letters, digits and signs.
-- Pictures and waiting reports are kept in memory only, not across a restart.
+- Waiting reports are kept in memory only, not across a restart.
+- The device keeps the pictures it has fetched, and does not yet follow the server's list of
+  all pictures: one that no screen of its layout ever used is not on it, and one that was
+  taken out of the catalog is not deleted from it. Decided, and not built yet.
 - Each request opens a new `https` connection and briefly pauses the screen (about 0.5–1 s
   every 2 s); it was acceptable in testing.
 - The board runs on USB-C only: the LiPo battery was removed for safety.

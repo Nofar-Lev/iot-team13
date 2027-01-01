@@ -11,6 +11,7 @@ is put on the device, which takes long.
 |---|---|---|
 | `server_jobs_test.cpp` | Which request to the server goes next, by six rules: one at a time; what a person waits for first; then the heartbeat; then data in its order; data waits while the Voice page is busy; a short rest between requests. Among the cases: with a picture always waiting to be fetched, every due heartbeat still goes, never more than about four seconds apart | `smart_screen/server_jobs.cpp` |
 | `answer_reading_test.cpp` | Reading the server's answer: whole at once; in two pieces with the second late; a piece that never comes; a connection that ends in the middle; bytes that trickle in; the clock going round to zero. It checks that the reader **sleeps while it waits and never spins**, and that it gives up at its limit of time | `smart_screen/answer_reading.cpp` |
+| `kept_pictures_test.cpp` | Keeping a background picture in the storage: under which name; read back byte for byte; the power cut at several points of a writing, and after it; a storage that is full; a rename that fails; a kept picture is not written again; a damaged one is forgotten; what a cut-off writing left is removed at the start, and nothing else. The runner also takes the "other name first" out of a copy of the keeper, and the test has to notice | `kept_pictures.h/.cpp` |
 
 ## To run them
 

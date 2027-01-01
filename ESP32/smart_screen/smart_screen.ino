@@ -56,6 +56,8 @@
 #include "exchange_rate_widget.h" // WIDGETS: the widget that shows a rate
 #include "weather_widget.h" // WIDGETS: the widget that shows the weather, with its picture of the sky
 #include "start_reason.h"  // says on the Serial Monitor why the board started: switched on, or a restart
+#include "kept_pictures.h"               // PICTURES: a background picture is kept in the storage, fetched once
+#include "picture_storage_on_the_board.h"  // PICTURES: the board's storage, for kept_pictures
 #include "server_connection.h"  // the device's header on every request, and reading an answer by sleeping
 
 // ---------- The ringing rules (step 5) ----------
@@ -628,15 +630,41 @@ Picture *freePictureSlot() {
   return nullptr;
 }
 
-// Fetch a picture, decode it once into 16-bit pixels in PSRAM (7.3), keep it by its address
-bool loadPicture(const char *address) {
+// PICTURES: the picture's bytes from the device's storage, in PSRAM (free them with free()), or
+// nullptr when it is not kept there. `length` gets the size.
+static uint8_t *pictureFromTheStorage(const char *address, int &length) {
+  PictureStorage &storage = pictureStorageOnTheBoard();
+  long size = keptPictureSize(storage, address);
+  if (size <= 0) return nullptr;
+  uint8_t *bytes = (uint8_t *)ps_malloc(size);
+  if (!bytes) return nullptr;
+  if (!readKeptPicture(storage, address, bytes, (size_t)size)) {
+    free(bytes);
+    Serial.printf("Picture %s: it is in the storage and could not be read\n", address);
+    return nullptr;
+  }
+  length = (int)size;
+  return bytes;
+}
+
+// The picture as 16-bit pixels in PSRAM (7.3), kept in working memory by its address.
+// Its bytes come from the device's storage when the picture is kept there, and only otherwise
+// from the server; a picture that was fetched is then kept in the storage (kept_pictures.h).
+// mayFetch false: from the storage or not at all, for the start, before there is Wi-Fi.
+bool loadPicture(const char *address, bool mayFetch) {
   Picture *slot = freePictureSlot();
   if (!slot) { Serial.println("Problem: no free place for another picture"); return false; }
 
   unsigned long startedAt = millis();
   int length = 0;
-  uint8_t *bytes = fetchPicture(address, length);
-  if (!bytes) { Serial.printf("Picture %s: could not be fetched\n", address); return false; }
+  bool fromTheStorage = true;
+  uint8_t *bytes = pictureFromTheStorage(address, length);
+  if (!bytes) {
+    fromTheStorage = false;
+    if (!mayFetch) { Serial.printf("Picture %s: not in the storage; it is fetched when there is a connection\n", address); return false; }
+    bytes = fetchPicture(address, length);
+    if (!bytes) { Serial.printf("Picture %s: could not be fetched\n", address); return false; }
+  }
 
   uint16_t *pixels = (uint16_t *)ps_malloc(LAND_W * LAND_H * 2);   // 307200 bytes
   if (!pixels) { free(bytes); Serial.println("Problem: ps_malloc failed (is PSRAM on?)"); return false; }
@@ -646,14 +674,29 @@ bool loadPicture(const char *address) {
   if (jpeg.openRAM(bytes, length, jpegDraw)) {
     jpeg.setPixelType(RGB565_LITTLE_ENDIAN);
     decodeTarget = pixels;
-    Serial.printf("Picture %s: %d bytes, %d x %d\n", address, length, jpeg.getWidth(), jpeg.getHeight());
+    Serial.printf("Picture %s: %d bytes, %d x %d, %s\n", address, length, jpeg.getWidth(), jpeg.getHeight(),
+                  fromTheStorage ? "FROM THE STORAGE: no request" : "fetched from the server");
     ok = jpeg.decode(0, 0, 0);
     jpeg.close();
   } else {
     Serial.printf("Picture %s: JPEGDEC could not open it (error %d)\n", address, jpeg.getLastError());
   }
+  // A picture that was fetched and is a good picture is kept, so that it is never fetched again
+  if (ok && !fromTheStorage) {
+    unsigned long keepingStartedAt = millis();
+    PictureKeeping how = keepPicture(pictureStorageOnTheBoard(), address, bytes, (size_t)length);
+    Serial.printf("Picture %s: %s (%lu ms)\n", address, pictureKeepingInWords(how), millis() - keepingStartedAt);
+  }
   free(bytes);                                  // the JPEG bytes are not needed after decoding
-  if (!ok) { free(pixels); Serial.printf("Picture %s: could not be decoded\n", address); return false; }
+  if (!ok) {
+    free(pixels);
+    Serial.printf("Picture %s: could not be decoded\n", address);
+    if (!fromTheStorage) return false;
+    // The kept file is damaged: it goes, and the picture is fetched as if it had never been kept
+    forgetKeptPicture(pictureStorageOnTheBoard(), address);
+    Serial.printf("Picture %s: the kept one was removed from the storage\n", address);
+    return mayFetch ? loadPicture(address, true) : false;
+  }
 
   slot->address = address;
   slot->pixels = pixels;
@@ -667,6 +710,36 @@ bool loadPicture(const char *address) {
   slot->dsc.data = (const uint8_t *)pixels;
   Serial.printf("Picture %s: ready in %lu ms\n", address, millis() - startedAt);
   return true;
+}
+
+// PICTURES: at the start, before there is Wi-Fi: what a writing that was cut off left behind is
+// removed, and the Serial Monitor gets the list of what is kept
+void lookAtTheKeptPictures() {
+  PictureStorage &storage = pictureStorageOnTheBoard();
+  int removed = forgetHalfWrittenPictures(storage);
+  if (removed) Serial.printf("Pictures: %d half-written file(s) from a writing that was cut off: removed\n", removed);
+  std::vector<std::string> names = keptPictureNames(storage);
+  Serial.printf("Pictures kept in the storage: %d\n", (int)names.size());
+  for (const std::string &name : names) {
+    Serial.printf("  %s, %ld bytes\n", name.c_str(), storage.sizeOf(std::string(KEPT_PICTURES_FOLDER) + "/" + name));
+  }
+  sayHowFullTheStorageIs();
+}
+
+// PICTURES: at the start, before there is Wi-Fi: the pictures of the saved layout's screens, as
+// far as they are kept in the storage. So the first screen that is drawn has its background.
+void loadKeptPicturesOfTheLayout() {
+  if (!haveLayout) return;
+  unsigned long startedAt = millis();
+  int wanted = 0, loaded = 0;
+  for (JsonObject s : layoutDoc["screens"].as<JsonArray>()) {
+    const char *address = s["background"]["address"] | "";
+    if (!address[0] || findPicture(address)) continue;
+    wanted++;
+    if (loadPicture(address, false)) loaded++;
+  }
+  Serial.printf("Pictures: %d of the layout's %d came from the storage, in %lu ms, with no request\n",
+                loaded, wanted, millis() - startedAt);
 }
 
 // ---------- The screen ----------
@@ -1309,7 +1382,7 @@ void fetchMissingPictures() {
   for (JsonObject s : layoutDoc["screens"].as<JsonArray>()) {
     const char *address = s["background"]["address"] | "";
     if (!address[0] || findPicture(address)) continue;
-    if (loadPicture(address)) { lastPictureFailAt = 0; drawLayout(); }
+    if (loadPicture(address, true)) { lastPictureFailAt = 0; drawLayout(); }
     else lastPictureFailAt = millis();
     return;
   }
@@ -1713,8 +1786,10 @@ void setup() {
   if (!FFat.begin(true)) {
     Serial.println("Problem: FFat.begin failed (check the Partition Scheme)");
   } else {
+    lookAtTheKeptPictures();            // PICTURES:
     loadSavedReminders();
     loadSavedLayout();
+    loadKeptPicturesOfTheLayout();      // PICTURES: before the first screen is drawn, and before Wi-Fi
   }
 
   // The clock unit, before Wi-Fi

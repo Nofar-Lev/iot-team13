@@ -835,7 +835,8 @@ place by place. The decisions, each with its reason:
 | 31 December | The device: the graphics library's memory is a pool of its own, outside the chip (`ESP32/lv_conf.h`); the program writes how the chip's memory and the pool stand | On the device, and seen to work (above) |
 | 31 December | The device: a request lets go of its secure connection before the next one gets its turn (`closeToServer`) | Built. Not yet seen on the device |
 | 1 January | The server: a screen whose background is no longer in the catalog gets another one when the saved layout is read, and keeps its widgets; the layout gets a new revision, so the device fetches it. Until now such a layout was refused whole, and the layout the app starts with took its place | Built and tested |
-| | The device: the pictures kept in the storage and their list followed; the widgets' values by version; one worker that makes every request; the new pace; the Voice page | Not built |
+| 1 January | The device: a fetched picture is kept in the storage (`kept_pictures.h/.cpp`), written under another name first and renamed when it is whole; the program looks in the storage before it asks the server, and at the start loads the layout's pictures from it, before there is Wi-Fi. Tried on a computer in 89 checks, with the power cut at several points of a writing; the same test stops a keeper that writes straight under the picture's name | Built and tested on a computer; compiles for the board. Not yet on the device |
+| | The device: the list of all pictures followed (what is missing fetched, what is no longer listed deleted); the widgets' values by version; one worker that makes every request; the new pace; the Voice page | Not built |
 
 ### What comes next
 
