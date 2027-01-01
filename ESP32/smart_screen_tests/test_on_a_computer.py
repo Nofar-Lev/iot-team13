@@ -3,6 +3,10 @@
 A test program is a .cpp file here whose name ends in _test.cpp. It is compiled together with
 the file of the device's program that it tries (the same name without _test, in
 ../smart_screen), prints what it checks, and ends with 0 when everything held.
+
+A file that needs more of the device's program says so in a line of its own:
+
+    // also compiled: kept_pictures.cpp
 """
 import shutil
 import subprocess
@@ -17,11 +21,21 @@ TEST_PROGRAMS = sorted(HERE.glob("*_test.cpp"))
 pytestmark = pytest.mark.skipif(shutil.which("g++") is None, reason="there is no g++ on this computer")
 
 
+ALSO_COMPILED = "// also compiled:"
+
+
+def what_it_also_needs(test_program: Path) -> list[Path]:
+    """The other files of the device's program that the test program names."""
+    lines = test_program.read_text(encoding="utf-8").splitlines()
+    return [PROGRAM / line[len(ALSO_COMPILED):].strip() for line in lines if line.startswith(ALSO_COMPILED)]
+
+
 def built(test_program: Path, folder: Path, the_tried_file: Path = None) -> Path:
     tried = the_tried_file or PROGRAM / test_program.name.replace("_test.cpp", ".cpp")
     out = folder / test_program.stem
+    sources = [str(test_program), str(tried)] + [str(path) for path in what_it_also_needs(test_program)]
     compiled = subprocess.run(
-        ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(PROGRAM), str(test_program), str(tried), "-o", str(out)],
+        ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(PROGRAM), "-I", str(HERE), *sources, "-o", str(out)],
         capture_output=True, text=True)
     assert compiled.returncode == 0, compiled.stderr
     return out
@@ -69,3 +83,20 @@ def test_a_keeper_that_writes_straight_under_the_pictures_name_is_caught(tmp_pat
     assert ran.returncode != 0
     assert "nothing half under its name" in ran.stdout
     assert "A PICTURE COULD BE LEFT HALF-WRITTEN" in ran.stdout
+
+
+def test_a_follower_that_writes_the_version_down_too_early_is_caught(tmp_path):
+    """What picture_list is for: the device may say that it has a list only when every picture
+    of it is in the storage, or a device that was switched off in the middle would never fetch
+    the rest. That check is taken out of a copy of the follower, and the test program has to
+    stop it."""
+    follower = (PROGRAM / "picture_list.cpp").read_text(encoding="utf-8")
+    the_check = "  if (!nextPictureOfTheList(storage, following).empty()) return false;"
+    assert follower.count(the_check) == 1
+    without_it = tmp_path / "picture_list_that_finishes_early.cpp"
+    without_it.write_text(follower.replace(the_check, "  // (no check)"), encoding="utf-8")
+
+    program = built(HERE / "picture_list_test.cpp", tmp_path, the_tried_file=without_it)
+    ran = subprocess.run([str(program)], capture_output=True, text=True, timeout=120)
+    assert ran.returncode != 0
+    assert "THE LIST IS NOT FOLLOWED AS THE RULES SAY" in ran.stdout

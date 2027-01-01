@@ -58,6 +58,7 @@
 #include "start_reason.h"  // says on the Serial Monitor why the board started: switched on, or a restart
 #include "kept_pictures.h"               // PICTURES: a background picture is kept in the storage, fetched once
 #include "picture_storage_on_the_board.h"  // PICTURES: the board's storage, for kept_pictures
+#include "picture_list.h"                 // PICTURES: the server's list of all pictures, followed
 #include "server_connection.h"  // the device's header on every request, and reading an answer by sleeping
 
 // ---------- The ringing rules (step 5) ----------
@@ -263,6 +264,9 @@ int roomFailsInARow = 0;
 
 // Pictures kept by address (piece 3)
 Picture pictures[MAX_PICTURES];
+bool picturesAreKept = false;             // PICTURES: the storage works, so pictures are kept in it
+PictureListFollowing picturesFollowing;   // PICTURES: which list of pictures the storage holds, and the one being followed
+unsigned long lastListFailAt = 0;         // PICTURES: the list could not be fetched: wait before the next try
 JPEGDEC jpeg;
 static uint16_t *decodeTarget = nullptr;
 unsigned long lastPictureFailAt = 0;
@@ -724,6 +728,96 @@ void lookAtTheKeptPictures() {
     Serial.printf("  %s, %ld bytes\n", name.c_str(), storage.sizeOf(std::string(KEPT_PICTURES_FOLDER) + "/" + name));
   }
   sayHowFullTheStorageIs();
+  picturesFollowing.versionKept = readVersionOfTheKeptList(storage);
+  if (picturesFollowing.versionKept.empty()) Serial.println("Pictures: the storage holds no complete list of pictures yet");
+  else Serial.printf("Pictures: the storage holds the whole list of version %s\n", picturesFollowing.versionKept.c_str());
+  picturesAreKept = true;
+}
+
+// PICTURES: the server's list of all pictures: its version, and every picture's address.
+// false when it could not be fetched or read.
+bool fetchTheListOfPictures(PictureList &list) {
+  String answer;
+  int status = askServer("GET", "api/device/backgrounds", "", answer);
+  if (status != 200) return false;
+  JsonDocument doc;
+  if (deserializeJson(doc, answer)) { Serial.println("Pictures: the list is not JSON"); return false; }
+  list.version = (const char *)(doc["version"] | "");
+  list.addresses.clear();
+  for (JsonObject picture : doc["backgrounds"].as<JsonArray>()) {
+    const char *address = picture["address"] | "";
+    if (address[0]) list.addresses.push_back(address);
+  }
+  return !list.version.empty();
+}
+
+// PICTURES: fetches one picture of the list and keeps it in the storage. It is not decoded: no
+// screen needs it now. It is only asked whether it is a picture the device can show.
+void keepAPictureOfTheList(const std::string &address) {
+  unsigned long startedAt = millis();
+  int length = 0;
+  uint8_t *bytes = fetchPicture(String(address.c_str()), length);
+  if (!bytes) {
+    Serial.printf("Pictures: %s of the list could not be fetched; tried again in 30 s\n", address.c_str());
+    lastPictureFailAt = millis();
+    return;
+  }
+  bool isAPicture = jpeg.openRAM(bytes, length, jpegDraw);
+  if (isAPicture) jpeg.close();
+  PictureKeeping how = isAPicture ? keepPicture(pictureStorageOnTheBoard(), address, bytes, (size_t)length) : PICTURE_NOT_WRITTEN;
+  free(bytes);
+  if (how == PICTURE_KEPT || how == PICTURE_WAS_KEPT_ALREADY) {
+    Serial.printf("Pictures: %s of the list: %d bytes fetched, %s (%lu ms in all)\n", address.c_str(), length,
+                  pictureKeepingInWords(how), millis() - startedAt);
+    return;
+  }
+  // It arrived and cannot be kept. Asking for it again at every heartbeat would change nothing:
+  // the list is given up until the device starts again (picture_list.h, rule 6).
+  Serial.printf("Pictures: %s of the list: %s. THE LIST IS GIVEN UP until the next start\n", address.c_str(),
+                isAPicture ? pictureKeepingInWords(how) : "it is not a picture the device can show");
+  giveUpTheList(picturesFollowing);
+}
+
+// PICTURES: one step of following the server's list of pictures, after a heartbeat was
+// answered: the list when the server names another one than the storage holds, or one picture
+// that is missing, or the end. Never more than one request (picture_list.h).
+// aPictureWasJustLoaded: a screen's own picture was dealt with in this heartbeat; they go first.
+void followTheListOfPictures(const char *versionTheServerSays, bool aPictureWasJustLoaded) {
+  if (!picturesAreKept || aPictureWasJustLoaded) return;
+  PictureStorage &storage = pictureStorageOnTheBoard();
+
+  if (theListIsWanted(picturesFollowing, versionTheServerSays)) {
+    if (lastListFailAt && millis() - lastListFailAt < 30000) return;       // after a failure, wait 30 s
+    Serial.printf("Pictures: the server's list is version %s, the storage holds %s: the list is fetched\n", versionTheServerSays,
+                  picturesFollowing.versionKept.empty() ? "none" : picturesFollowing.versionKept.c_str());
+    PictureList list;
+    if (!fetchTheListOfPictures(list)) {
+      Serial.println("Pictures: the list could not be fetched; tried again in 30 s");
+      lastListFailAt = millis();
+      return;
+    }
+    lastListFailAt = 0;
+    followTheList(picturesFollowing, list);
+    int removed = forgetPicturesNotInTheList(storage, picturesFollowing);
+    int missing = 0;
+    for (const std::string &address : list.addresses) {
+      if (!keptPictureName(address).empty() && keptPictureSize(storage, address) < 0) missing++;
+    }
+    Serial.printf("Pictures: the list of version %s names %d picture(s): %d to fetch, %d removed from the storage that it does not name\n",
+                  list.version.c_str(), (int)list.addresses.size(), missing, removed);
+  } else {
+    std::string next = nextPictureOfTheList(storage, picturesFollowing);
+    if (!next.empty()) {
+      if (lastPictureFailAt && millis() - lastPictureFailAt < 30000) return;
+      keepAPictureOfTheList(next);
+    }
+  }
+
+  if (finishTheListIfItIsKept(storage, picturesFollowing)) {
+    Serial.printf("Pictures: EVERY PICTURE OF THE LIST IS IN THE STORAGE. The device holds version %s, and says so from the next heartbeat\n",
+                  picturesFollowing.versionKept.c_str());
+    sayHowFullTheStorageIs();
+  }
 }
 
 // PICTURES: at the start, before there is Wi-Fi: the pictures of the saved layout's screens, as
@@ -1375,17 +1469,20 @@ void drawLayout() {
   drawList();
 }
 
-// Fetch a picture the layout needs and the device does not have: one per call
-void fetchMissingPictures() {
-  if (!haveLayout) return;
-  if (lastPictureFailAt && millis() - lastPictureFailAt < 30000) return;   // after a failure, wait 30 s
+// Get a picture the layout needs and that is not in working memory: one per call. From the
+// storage when it is kept there, and only otherwise from the server.
+// true: a picture was dealt with in this call, so nothing more is asked in this heartbeat.
+bool fetchMissingPictures() {
+  if (!haveLayout) return false;
+  if (lastPictureFailAt && millis() - lastPictureFailAt < 30000) return false;   // after a failure, wait 30 s
   for (JsonObject s : layoutDoc["screens"].as<JsonArray>()) {
     const char *address = s["background"]["address"] | "";
     if (!address[0] || findPicture(address)) continue;
     if (loadPicture(address, true)) { lastPictureFailAt = 0; drawLayout(); }
     else lastPictureFailAt = millis();
-    return;
+    return true;
   }
+  return false;
 }
 
 // A swipe: step 1 = the next screen, -1 = the one before (7.5). Changes at once, no animation.
@@ -1645,6 +1742,12 @@ void startHeartbeat() {
   JsonObject has = request["has"].to<JsonObject>();
   if (haveLayout) has["layout_revision"] = layoutRevision;
   if (haveReminders) has["reminders_up_to"] = remindersUpTo;
+  // PICTURES: which list of pictures the storage holds completely, or null for none. The answer
+  // then names the newest list's version (picture_list.h). Not said when the storage does not work.
+  if (picturesAreKept) {
+    if (picturesFollowing.versionKept.empty()) has["backgrounds_version"] = nullptr;
+    else has["backgrounds_version"] = picturesFollowing.versionKept.c_str();
+  }
   std::string body;
   serializeJson(request, body);
   if (!heartbeatStart(body)) { heartbeatAgain = true; return; }
@@ -1714,7 +1817,8 @@ void finishHeartbeat() {
   if (!haveLayout || newestLayout != layoutRevision) fetchLayout();                 // 5.3
   if (!haveReminders || newestReminders != remindersUpTo) fetchReminders();         // 5.2
   sendReportsThatAreWaiting();                                                      // 5.5
-  fetchMissingPictures();                                                           // 5.4
+  bool aPictureWasJustLoaded = fetchMissingPictures();                              // 5.4
+  followTheListOfPictures(doc["backgrounds"]["version"] | "", aPictureWasJustLoaded);   // PICTURES:
 }
 
 // ---------- VOICE: what the Voice page needs from this program ----------

@@ -40,8 +40,9 @@ whether a reminder should ring.
 
 ## The heartbeat
 
-Every heartbeat sends what the board has (`has.layout_revision`, `has.reminders_up_to`) and
-reads the answer:
+Every heartbeat sends what the board has (`has.layout_revision`, `has.reminders_up_to`, and
+`has.backgrounds_version`: the list of pictures that its storage holds completely, or `null`)
+and reads the answer:
 
 - **The time:** `device_date` and `device_time` set the board's clock (`settimeofday`, no time
   zone applied) and are written to the DS3231.
@@ -51,6 +52,9 @@ reads the answer:
 - Then it sends any reports still waiting, and gets at most one background picture that a
   screen needs and that is not in working memory yet: from its own storage when the picture
   is kept there, and only otherwise from the server.
+- **The list of pictures:** if `backgrounds.version` is not the list the storage holds, it
+  fetches the list; at a later heartbeat, one picture of it that is missing ("Background
+  pictures", below). Never more than one request for pictures after one heartbeat.
 
 A failed request changes nothing: the board keeps what it has and tries again at the next
 heartbeat. Every request prints its status to the Serial Monitor, and the answer when the
@@ -87,6 +91,7 @@ nothing until the first heartbeat.
 | The layout | FFat file `/layout.json` | Yes |
 | Background pictures (the JPEG files, as they came) | FFat folder `/pictures`, each under its own file name | Yes. A picture is fetched from the server once |
 | Background pictures (decoded, up to five) | PSRAM, by address | No: decoded again from the kept files at the start, with no request |
+| Which list of pictures the storage holds completely | FFat file `/pictures.version` | Yes |
 | Reports not yet received by the server | Memory (up to 50) | No |
 | Brightness and volume | Memory, set on the device only | No |
 
@@ -163,6 +168,32 @@ These rules are tried on a computer, against a stand-in for the storage whose po
 at several points of a writing (`ESP32/smart_screen_tests/kept_pictures_test.cpp`). The
 board's own storage is behind them in `picture_storage_on_the_board.h/.cpp`.
 
+**The storage holds exactly the pictures that can be chosen in the web app**
+(`picture_list.h/.cpp`; built, and not yet tried on the board). So a background that is
+chosen in the editor shows at once, with nothing to fetch, and a picture that was taken out
+is not kept for ever. The server has a list of all pictures, with a version:
+
+1. With every heartbeat the board says which version of the list its storage holds
+   completely, or that it holds none. The answer names the newest.
+2. When the two differ, the board fetches the list.
+3. It removes from its storage every picture that the list does not name. No screen can
+   still need one: the server gives such a screen another background
+   ([when the catalog changes](web_app_design_decisions/when_the_catalog_changes.md)).
+4. It fetches the pictures it does not have, one after each heartbeat, and the pictures of
+   its own screens before the others. For the six pictures of a board that was just set up
+   that is about a quarter of a minute, once.
+5. Only when every picture of the list is in the storage does it write the version down and
+   say it in its heartbeats. A board that is switched off in the middle goes on saying the
+   version it had, is told again, and fetches only what is still missing.
+6. A list that the storage cannot take (it is full, or failing) is given up until the next
+   start, so that the server is not asked for the same picture again and again. The pictures
+   of the screens are then held in working memory only.
+
+While nothing changes, none of this makes a request: the heartbeat's answer names the
+version the board already holds. These rules too are tried on a computer
+(`ESP32/smart_screen_tests/picture_list_test.cpp`): a new board, one switched off in the
+middle, a picture added, taken out and changed, and a storage that is full.
+
 **Several screens.** A swipe left shows the next screen, a swipe right the one before, at
 once. Dots at the bottom show which screen is on. Swipes are ignored while a reminder rings
 or the settings panel is open. After a new layout, the board stays on the same screen.
@@ -202,9 +233,6 @@ stay on the device; the server knows nothing about them.
 - Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters. The
   server therefore refuses a reminder's text that is not in English letters, digits and signs.
 - Waiting reports are kept in memory only, not across a restart.
-- The device keeps the pictures it has fetched, and does not yet follow the server's list of
-  all pictures: one that no screen of its layout ever used is not on it, and one that was
-  taken out of the catalog is not deleted from it. Decided, and not built yet.
 - Each request opens a new `https` connection and briefly pauses the screen (about 0.5–1 s
   every 2 s); it was acceptable in testing.
 - The board runs on USB-C only: the LiPo battery was removed for safety.
