@@ -268,6 +268,7 @@ Picture pictures[MAX_PICTURES];
 bool picturesAreKept = false;             // PICTURES: the storage works, so pictures are kept in it
 PictureListFollowing picturesFollowing;   // PICTURES: which list of pictures the storage holds, and the one being followed
 unsigned long lastListFailAt = 0;         // PICTURES: the list could not be fetched: wait before the next try
+unsigned long lastValuesFailAt = 0;       // WIDGETS: the values could not be fetched: wait before the next try
 JPEGDEC jpeg;
 static uint16_t *decodeTarget = nullptr;
 unsigned long lastPictureFailAt = 0;
@@ -1578,6 +1579,29 @@ void backToHome() {
   drawLayout();
 }
 
+// WIDGETS: fetches the weather and the exchange rates, with their version, and tells the
+// widgets that show them. Anything but a whole answer changes nothing: the device goes on
+// saying the version it has, and is told again. After a failure it waits 30 seconds.
+void fetchWidgetValues(const char *versionTheServerSays) {
+  if (lastValuesFailAt && millis() - lastValuesFailAt < 30000) return;
+  WIDGETS_SAY("  widgets: the server's values are version %s, the device has %s: THEY ARE FETCHED\n", versionTheServerSays,
+              widgetValuesVersion()[0] ? widgetValuesVersion() : "none");
+  String answer;
+  int status = askServer("GET", "api/device/widget-values", "", answer);
+  JsonDocument doc;
+  if (status != 200 || deserializeJson(doc, answer) || !widgetValuesTakeFetched(doc)) {
+    WIDGETS_SAY("  widgets: the values were not fetched (%d); tried again in 30 s\n", status);
+    lastValuesFailAt = millis();
+    return;
+  }
+  lastValuesFailAt = 0;
+  WIDGETS_SAY("  widgets: the device has version %s now (%u bytes), and says so from the next heartbeat\n",
+              widgetValuesVersion(), (unsigned)answer.length());
+  widgetValuesPrint();
+  exchangeRateWidgetsShowValues();
+  weatherWidgetsShowValues();
+}
+
 void fetchLayout() {
   String answer;
   if (askServer("GET", "api/device/layout", "", answer) != 200) return;   // keep the old layout
@@ -1797,6 +1821,10 @@ void startHeartbeat() {
   JsonObject has = request["has"].to<JsonObject>();
   if (haveLayout) has["layout_revision"] = layoutRevision;
   if (haveReminders) has["reminders_up_to"] = remindersUpTo;
+  // WIDGETS: which version of the weather and the rates the device has, or null for none. The
+  // answer then names the newest version, and carries no values (widget_values.h).
+  if (widgetValuesVersion()[0]) has["widget_values_version"] = widgetValuesVersion();
+  else has["widget_values_version"] = nullptr;
   // PICTURES: which list of pictures the storage holds completely, or null for none. The answer
   // then names the newest list's version (picture_list.h). Not said when the storage does not work.
   if (picturesAreKept) {
@@ -1850,8 +1878,6 @@ void finishHeartbeat() {
   Serial.printf("  took %lu ms, clock set to %s %s, layout revision %d (have %d), next in %.1f s\n",
                 took, date, timeOfDay, newestLayout, haveLayout ? layoutRevision : -1, waitSeconds);
 
-  // WIDGETS: the weather and the exchange rates come with every answer (widget_values.cpp).
-  // When something is new, the widgets that show them are told.
   multi_heap_info_t inside;                       // the chip's inner memory, which a secure connection needs
   heap_caps_get_info(&inside, MALLOC_CAP_INTERNAL);
   WIDGETS_SAY("  widgets: the answer is %u bytes long; inside the chip %u bytes free in %u pieces, the largest piece %u\n",
@@ -1865,17 +1891,15 @@ void finishHeartbeat() {
   WIDGETS_SAY("  graphics memory: %u of %u bytes in use, the largest free piece %u, %u%% of the free memory in pieces\n",
               (unsigned)(graphics.total_size - graphics.free_size), (unsigned)graphics.total_size,
               (unsigned)graphics.free_biggest_size, (unsigned)graphics.frag_pct);
-  bool somethingNew = widgetValuesTake(doc["widget_values"]);
-  widgetValuesPrint();
-  if (somethingNew) {
-    exchangeRateWidgetsShowValues();
-    weatherWidgetsShowValues();
-  }
 
   String newestReminders = doc["reminders"]["complete_up_to"] | "";
   if (!haveLayout || newestLayout != layoutRevision) fetchLayout();                 // 5.3
   if (!haveReminders || newestReminders != remindersUpTo) fetchReminders();         // 5.2
   sendReportsThatAreWaiting();                                                      // 5.5
+  // WIDGETS: the weather and the rates are fetched when the server names another version than
+  // the device has, and at no other time (widget_values.h)
+  const char *newestValues = doc["widget_values"]["version"] | "";
+  if (widgetValuesAreWanted(newestValues)) fetchWidgetValues(newestValues);
   getPicturesAfterAHeartbeat(doc["backgrounds"]["version"] | "");                   // 5.4, PICTURES:
 }
 

@@ -840,7 +840,8 @@ place by place. The decisions, each with its reason:
 | 1 January | The device: a fetched picture is kept in the storage (`kept_pictures.h/.cpp`), written under another name first and renamed when it is whole; the program looks in the storage before it asks the server, and at the start loads the layout's pictures from it, before there is Wi-Fi. Tried on a computer in 89 checks, with the power cut at several points of a writing; the same test stops a keeper that writes straight under the picture's name | On the device, and seen to work (below) |
 | 1 January | The device: the server's list of all pictures is followed (`picture_list.h/.cpp`). The heartbeat says which list the storage holds; when the server names another, the list is fetched, what it does not name is removed, and what is missing is fetched, one picture after each heartbeat; the device says the new version only when every picture is kept. While nothing changes, no request is made for pictures at all. Tried on a computer in 94 checks | On the device, and seen to work (below) |
 | 1 January | The device: while pictures are fetched, a message in the middle of the display, "Getting the backgrounds" with how far it is, and the screens held under it (`busy_message.h/.cpp`) | On the device, and seen to work (below) |
-| | The device: the widgets' values by version; one worker that makes every request; the new pace; the Voice page | Not built |
+| 1 January | The device: the weather and the exchange rates are fetched only when the server names another version of them than the device has. The heartbeat says the device's version, and its answer carries no values. The values and their version are taken together or not at all. Tried on a computer with the device's own file, and against the server's code: the heartbeat's answer is 337 bytes | Built; compiles for the board. Not yet on the device |
+| | The device: the weather and the rates kept in the storage, and shown by their age; one worker that makes every request; the new pace; the Voice page. The server: the earlier way of the values taken out | Not built |
 
 ### The pictures kept on the device, on the device (1 January)
 
@@ -927,9 +928,9 @@ on the display.
 
 In this piece of work:
 
-1. The widgets' values are fetched only when their version has changed. Today the device
-   still gets all of them with every heartbeat. Then the earlier way is taken out of the
-   server.
+1. The widgets' values are fetched only when their version has changed: built, to be tried
+   on the device. Then they are kept in the device's storage, and shown by their age; and
+   the earlier way is taken out of the server.
 
 Separately, afterwards: the connection, as one piece of work: "Connecting..." on the display
 before the red "No connection", the kept connection, and the connection that is not opened

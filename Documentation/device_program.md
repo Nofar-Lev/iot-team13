@@ -40,9 +40,12 @@ whether a reminder should ring.
 
 ## The heartbeat
 
-Every heartbeat sends what the board has (`has.layout_revision`, `has.reminders_up_to`, and
-`has.backgrounds_version`: the list of pictures that its storage holds completely, or `null`)
-and reads the answer:
+Every heartbeat sends what the board has, and reads the answer. What it has:
+`has.layout_revision`, `has.reminders_up_to`, `has.widget_values_version` (the version of the
+weather and the exchange rates it has, or `null`) and `has.backgrounds_version` (the list of
+pictures that its storage holds completely, or `null`). **The answer carries marks of what
+is newest, and no data:** the board fetches a thing only when its mark is not the one it
+has. While nothing changes, a heartbeat is the only request the board makes.
 
 - **The time:** `device_date` and `device_time` set the board's clock (`settimeofday`, no time
   zone applied) and are written to the DS3231.
@@ -52,6 +55,13 @@ and reads the answer:
 - Then it sends any reports still waiting, and gets at most one background picture that a
   screen needs and that is not in working memory yet: from its own storage when the picture
   is kept there, and only otherwise from the server.
+- **The weather and the exchange rates:** if `widget_values.version` is not the version the
+  board has, it fetches them from their own address (`GET api/device/widget-values`), and
+  takes the values and their version together, or neither: an answer that did not arrive
+  whole changes nothing, and the next heartbeat says again that there is something newer
+  (`widget_values.h/.cpp`). Built, and not yet tried on the board. Until this, all the values
+  came inside every heartbeat's answer, which made it more than 3,000 bytes long for a
+  display with many widgets; it is under 500 now, whatever is on the display.
 - **The list of pictures:** if `backgrounds.version` is not the list the storage holds, it
   fetches the list; at a later heartbeat, one picture of it that is missing ("Background
   pictures", below). Never more than one request for pictures after one heartbeat.
@@ -142,8 +152,8 @@ drawn at x = col × 80, y = row × 80, 5 px inside its cells.
 | `date` | Floating; short (`Wed 16 Dec`) or long (`WEDNESDAY` over `16 December`); smaller font when too wide |
 | `reminders` | A card: `Today`, how many are to come, and up to 5 rows in order of time; passed ones in grey |
 | `room_climate` | A card: `Room` and the DHT11's values, like `19.8°C  53%`; °F when its `units` say so |
-| `exchange_rate` | A card with its two currencies and the rate, with two digits after the point, or `--` when the server has none. The rate is the one the server sent with the last heartbeat (`widget_values.h/.cpp`, `exchange_rate_widget.h/.cpp`) |
-| `weather` | A card with the picture of the sky, the temperature and the city; the `2x2` size also has the sky in words and the day's highest and lowest. All of it is what the server sent with the last heartbeat: the server names the picture and the words, and the program only draws them (`weather_widget.h/.cpp`). The eleven pictures are inside the program (`sky_pictures.h/.cpp`), so one is there at once. A temperature the server did not send shows `--`; until the first answer, the picture is the one of "loading" |
+| `exchange_rate` | A card with its two currencies and the rate, with two digits after the point, or `--` when the server has none. The rate is the one that was last fetched from the server (`widget_values.h/.cpp`, `exchange_rate_widget.h/.cpp`) |
+| `weather` | A card with the picture of the sky, the temperature and the city; the `2x2` size also has the sky in words and the day's highest and lowest. All of it is what was last fetched from the server: the server names the picture and the words, and the program only draws them (`weather_widget.h/.cpp`). The eleven pictures are inside the program (`sky_pictures.h/.cpp`), so one is there at once. A temperature the server did not send shows `--`; until the first answer, the picture is the one of "loading" |
 | An unknown type | An empty card |
 
 **Background pictures.** Each JPEG (480 × 320, about 8.5 KB) is downloaded once, decoded
@@ -255,7 +265,9 @@ stay on the device; the server knows nothing about them.
   stand.
 
 - The weather and the exchange rate are not kept over a restart: after one, their widgets
-  show `--` and the picture of "loading" until the first heartbeat is answered. The large
+  show `--` and the picture of "loading" until the values were fetched, a second or two
+  after the first heartbeat is answered. Keeping them in the storage is decided, and not
+  built yet; with it comes the rule that an old value is shown by its age. The large
   weather widget writes the temperature in the big font only when it fits: three digits, or a
   temperature below zero, are written in the middle one.
 - Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters. The

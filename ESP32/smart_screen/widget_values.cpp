@@ -9,6 +9,10 @@
 static WeatherValue cities[MOST_CITIES];   static int cityCount = 0;
 static RateValue rates[MOST_RATES];        static int rateCount = 0;
 
+// The server's mark of what is kept above. The server's is 12 characters; it accepts up to 40.
+static const size_t LONGEST_VERSION = 40;
+static char versionKept[LONGEST_VERSION + 1] = "";
+
 // A number of the answer, or "there is none" when the server sent null
 static bool numberOf(JsonVariantConst field, float &number) {
   if (field.isNull()) return false;
@@ -34,10 +38,7 @@ static void readRate(JsonObjectConst entry, RateValue &r) {
 }
 
 bool widgetValuesTake(JsonVariantConst values) {
-  if (values.isNull()) {                                   // an answer without them: keep what there is
-    WIDGETS_SAY("  widgets: NOT in this answer. The server does not send \"widget_values\": is it the newest server?\n");
-    return false;
-  }
+  if (values.isNull()) return false;                       // nothing to take: keep what there is
 
   // Read into new lists first, and compare: the widgets are drawn again only for something new
   static WeatherValue newCities[MOST_CITIES];
@@ -57,12 +58,34 @@ bool widgetValuesTake(JsonVariantConst values) {
   bool same = newCityCount == cityCount && newRateCount == rateCount
               && memcmp(newCities, cities, cityCount * sizeof(WeatherValue)) == 0
               && memcmp(newRates, rates, rateCount * sizeof(RateValue)) == 0;
-  WIDGETS_SAY("  widgets: in this answer, %d cities and %d rates: %s\n", newCityCount, newRateCount,
-              same ? "the same as before" : "SOMETHING NEW");
+  WIDGETS_SAY("  widgets: %d cities and %d rates were fetched: %s\n", newCityCount, newRateCount,
+              same ? "the same as what was kept" : "SOMETHING NEW");
   if (same) return false;
 
   memcpy(cities, newCities, newCityCount * sizeof(WeatherValue));   cityCount = newCityCount;
   memcpy(rates, newRates, newRateCount * sizeof(RateValue));        rateCount = newRateCount;
+  return true;
+}
+
+const char *widgetValuesVersion() {
+  return versionKept;
+}
+
+bool widgetValuesAreWanted(const char *versionTheServerSays) {
+  if (!versionTheServerSays || !versionTheServerSays[0]) return false;      // the answer names none
+  return strcmp(versionTheServerSays, versionKept) != 0;
+}
+
+bool widgetValuesTakeFetched(JsonVariantConst answer) {
+  const char *version = answer["version"] | "";
+  bool hasTheLists = answer["weather"].is<JsonArrayConst>() && answer["exchange_rates"].is<JsonArrayConst>();
+  if (!version[0] || strlen(version) > LONGEST_VERSION || !hasTheLists) {
+    WIDGETS_SAY("  widgets: what was fetched is not the values (version \"%s\", the lists %s): nothing is changed\n",
+                version, hasTheLists ? "are there" : "ARE MISSING");
+    return false;
+  }
+  widgetValuesTake(answer);
+  strlcpy(versionKept, version, sizeof(versionKept));        // the values and their version, together
   return true;
 }
 
