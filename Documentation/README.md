@@ -37,6 +37,10 @@ The wiring diagram and the instructions for operating the project.
   * `widget_values.md`: the weather and the exchange rate: where the values come from, how
     they reach the device and the pages, what happens when a service does not answer, and
     why a city is accepted only when the weather service knows it.
+  * `when_the_catalog_changes.md`: what happens to a person's saved layout when a setting, a
+    background or a kind of widget is taken out of the catalog or replaced: what the server
+    mends by itself, and why a kind of widget is moved over case by case, by us, with no
+    data lost.
   * `screenshots`: the pictures those documents use, taken from the app itself by
     `web_app/iot-team-13/tools/take_screenshots.py`. Those of `reminders.md` are in
     `screenshots/reminders` and `screenshots/reminders_and_the_device`, and those of

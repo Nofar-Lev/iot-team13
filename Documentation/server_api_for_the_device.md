@@ -482,7 +482,7 @@ has.
 | `grid.cell_pixels` | How wide and how high a cell is, in pixels. With the grid above, a cell is 80 pixels and the display is 480 by 320, lying on its side | |
 | `screens` | One to five screens, in the order they are swiped through | Shows the first, and lets the user move between them |
 | `screens[].background.id` | The background's short name | Nothing; it is there to read in a log |
-| `screens[].background.address` | Where the picture is, after the address of the app. `null` if the server no longer has that picture | Fetches it if it does not have it (section 5) |
+| `screens[].background.address` | Where the picture is, after the address of the app. Always one of the pictures of `GET api/device/backgrounds`: a screen whose background was taken out of the web app is given another one by the server, in a layout with a new revision. (`null` would mean a picture the server does not have; it is not expected) | Fetches it if it does not have it (section 5) |
 | `screens[].widgets` | The widgets of the screen, in no particular order. They never overlap and never stick out of the grid: the server checks that before a layout is saved | Draws each one |
 | `widgets[].type` | Which kind of widget (the table below) | Draws that kind |
 | `widgets[].size` | Its width and height in cells, as `"4x2"`: 4 columns wide, 2 rows high | |
@@ -559,8 +559,11 @@ chosen in the web app, so that a device can keep them all:
   the list the device last followed. On a device that has just been set up that is at its
   first heartbeat, and the device then fetches every picture.
 - **What to do with it:** fetch each picture whose address the device does not have, one at a
-  time. Keep a picture only when all of it arrived: the answer says its length. Delete a
-  kept picture that the list no longer names, unless a screen of the layout still uses it.
+  time. Keep a picture only when all of it arrived: the answer says its length, and write
+  it under another name first, renamed when it is whole, so that a power cut never leaves
+  half a picture that looks like a whole one. Delete a kept picture that the list no longer
+  names. No screen can still need it: the server gives such a screen another background,
+  and the layout's new revision arrives with the same heartbeat.
 - **When to say the new version:** only when every picture of the list is kept. Until then
   the device goes on saying the version it had, and the next heartbeat tells it again that
   there is something to fetch. So a device that is switched off in the middle loses nothing.

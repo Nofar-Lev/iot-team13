@@ -16,6 +16,12 @@ So a layout that is read from disk is brought up to date first:
     a widget of a kind the catalog no      is dropped from its screen. The rest of the layout
     longer has                             stays: one widget that is gone is no reason to lose
                                            the screens around it
+    a background the catalog no longer     the screen gets another one: a background that no
+    has                                    other screen of the layout uses, when there is one,
+                                           as a new screen does in the editor; otherwise the
+                                           catalog's first. A background is decoration, and it
+                                           was taken out for a reason: the screen and its
+                                           widgets stay, and its owner can choose another
 
 Nothing else is touched. Whatever is still wrong after that (a size that was removed) is for
 the rules to refuse, as before.
@@ -47,6 +53,7 @@ def brought_up_to_the_catalog(layout: Any, catalog: WidgetCatalog) -> Any:
     if not isinstance(layout, dict) or not isinstance(layout.get("screens"), list):
         return layout
     updated = without_widgets_of_a_kind_that_is_gone(layout, catalog)
+    _give_another_background_where_one_is_gone(updated["screens"], catalog)
     for screen in updated["screens"]:
         widgets = screen.get("widgets") if isinstance(screen, dict) else None
         if not isinstance(widgets, list):
@@ -77,6 +84,25 @@ def without_widgets_of_a_kind_that_is_gone(layout: Any, catalog: WidgetCatalog) 
         if isinstance(widgets, list):
             widgets[:] = [widget for widget in widgets if not _is_of_a_kind_that_is_gone(widget, catalog)]
     return kept
+
+
+def _give_another_background_where_one_is_gone(screens: list[Any], catalog: WidgetCatalog) -> None:
+    """Every screen that names a background the catalog no longer has gets another one, in
+    place. A screen that names none, or something that is not a name, is left for the rules."""
+    in_the_catalog = [background["id"] for background in catalog.raw["backgrounds"]]    # in the catalog's order
+    if not in_the_catalog:
+        return
+    for screen in screens:
+        if not isinstance(screen, dict) or not isinstance(screen.get("background"), str):
+            continue
+        if screen["background"] in in_the_catalog:
+            continue
+        # Looked up again for every screen: two screens that lost the same background do not
+        # get the same new one, as long as there are backgrounds left.
+        in_use = [other["background"] for other in screens
+                  if isinstance(other, dict) and isinstance(other.get("background"), str)]
+        not_in_use = [background for background in in_the_catalog if background not in in_use]
+        screen["background"] = not_in_use[0] if not_in_use else in_the_catalog[0]
 
 
 def _is_of_a_kind_that_is_gone(widget: Any, catalog: WidgetCatalog) -> bool:

@@ -274,3 +274,120 @@ def test_a_layout_saved_with_a_hebrew_city_is_still_the_users_layout_after_a_res
     assert answer["revision"] == 4                    # the user's layout, mended: the revision after 3
     assert city_of(answer["layout"]) == "Haifa"
 
+
+# ---- A background that is gone -------------------------------------------------------------------------
+#
+# A background is taken out of the catalog for a reason (a better picture of it, something
+# wrong with it). A screen that still names it gets another one, and keeps its widgets. Before
+# this, such a layout was refused whole, and the layout the app starts with took its place.
+
+A_BACKGROUND_THAT_IS_GONE = "old-barn"
+
+
+def with_the_backgrounds(layout, *backgrounds):
+    """The layout with one screen for each background; every screen has the first one's widgets."""
+    layout = copy.deepcopy(layout)
+    widgets = layout["screens"][0]["widgets"]
+    layout["screens"] = [{"background": background, "widgets": copy.deepcopy(widgets)} for background in backgrounds]
+    return layout
+
+
+def backgrounds_of(layout):
+    return [screen["background"] for screen in layout["screens"]]
+
+
+def test_the_rules_refuse_a_layout_with_a_background_that_is_gone(one_clock_layout, catalog):
+    assert validate_layout(with_the_backgrounds(one_clock_layout, A_BACKGROUND_THAT_IS_GONE), catalog)
+
+
+def test_a_screen_whose_background_is_gone_gets_one_that_no_other_screen_uses(one_clock_layout, catalog):
+    saved = with_the_backgrounds(one_clock_layout, "soft-hills", A_BACKGROUND_THAT_IS_GONE, "calm-sea")
+    mended = brought_up_to_the_catalog(saved, catalog)
+    # The catalog's order is soft-hills, night-sky, calm-sea, ...: night-sky is the first that is free
+    assert backgrounds_of(mended) == ["soft-hills", "night-sky", "calm-sea"]
+    assert validate_layout(mended, catalog) == []
+
+
+def test_the_screen_keeps_its_widgets(one_clock_layout, catalog):
+    saved = with_the_backgrounds(one_clock_layout, A_BACKGROUND_THAT_IS_GONE)
+    mended = brought_up_to_the_catalog(saved, catalog)
+    assert mended["screens"][0]["widgets"] == saved["screens"][0]["widgets"]
+
+
+def test_two_screens_that_lost_the_same_background_do_not_get_the_same_new_one(one_clock_layout, catalog):
+    saved = with_the_backgrounds(one_clock_layout, A_BACKGROUND_THAT_IS_GONE, A_BACKGROUND_THAT_IS_GONE)
+    assert backgrounds_of(brought_up_to_the_catalog(saved, catalog)) == ["soft-hills", "night-sky"]
+
+
+def test_when_every_background_is_in_use_it_gets_the_catalogs_first(one_clock_layout, catalog):
+    every_one = [background["id"] for background in catalog.raw["backgrounds"]]
+    catalog.raw["max_screens"] = len(every_one) + 1              # for this test: room for one screen more
+    saved = with_the_backgrounds(one_clock_layout, *every_one, A_BACKGROUND_THAT_IS_GONE)
+    assert backgrounds_of(brought_up_to_the_catalog(saved, catalog)) == every_one + [every_one[0]]
+
+
+def test_a_background_that_is_there_is_not_touched(one_clock_layout, catalog):
+    saved = with_the_backgrounds(one_clock_layout, "forest", "forest", "lavender")
+    assert brought_up_to_the_catalog(saved, catalog) == saved
+
+
+@pytest.mark.parametrize("not_a_name", [None, 7, ["soft-hills"], {"id": "soft-hills"}])
+def test_a_background_that_is_not_a_name_is_left_for_the_rules(one_clock_layout, catalog, not_a_name):
+    saved = with_the_backgrounds(one_clock_layout, "soft-hills")
+    saved["screens"][0]["background"] = not_a_name
+    mended = brought_up_to_the_catalog(saved, catalog)
+    assert mended["screens"][0]["background"] == not_a_name
+    assert validate_layout(mended, catalog)
+
+
+def test_a_layout_with_a_background_that_is_gone_is_still_the_users_layout_after_a_restart(config, one_clock_layout):
+    write_as_saved(config, with_the_backgrounds(one_clock_layout, "calm-sea", A_BACKGROUND_THAT_IS_GONE))
+    saved = create_app(config).test_client().get("/api/layout").get_json()
+    assert saved["revision"] == 8                                 # mended: a new layout for the device
+    assert backgrounds_of(saved["layout"]) == ["calm-sea", "soft-hills"]
+    assert [widget["type"] for widget in saved["layout"]["screens"][1]["widgets"]] == ["clock"]
+
+
+def test_without_the_mending_that_layout_would_be_lost(config, catalog, one_clock_layout):
+    write_as_saved(config, with_the_backgrounds(one_clock_layout, "calm-sea", A_BACKGROUND_THAT_IS_GONE))
+    store = LayoutStore(config.saved_layout_path, config.default_layout_path, validator=lambda layout: validate_layout(layout, catalog))
+    assert store.current().revision == 0                          # the starting layout: this is what must not happen
+
+
+def test_the_device_is_told_and_gets_a_picture_that_exists(config, one_clock_layout):
+    """The device has revision 7, whose second screen names a picture that is gone. After the
+    server starts, the heartbeat's answer names another revision; the layout the device then
+    fetches has an address for every screen, and each is in the list of pictures it keeps."""
+    write_as_saved(config, with_the_backgrounds(one_clock_layout, "calm-sea", A_BACKGROUND_THAT_IS_GONE))
+    client = create_app(config).test_client()
+
+    answer = client.post("/api/device/heartbeat", json={"has": {"layout_revision": 7}}).get_json()
+    assert answer["layout"] == {"revision": 8}
+    fetched = client.get("/api/device/layout").get_json()
+    addresses = [screen["background"]["address"] for screen in fetched["screens"]]
+    assert addresses == ["static/backgrounds/calm-sea.jpg", "static/backgrounds/soft-hills.jpg"]
+    listed = [picture["address"] for picture in client.get("/api/device/backgrounds").get_json()["backgrounds"]]
+    assert all(address in listed for address in addresses)
+
+
+def test_it_is_mended_once_and_not_at_every_start(config, one_clock_layout):
+    write_as_saved(config, with_the_backgrounds(one_clock_layout, A_BACKGROUND_THAT_IS_GONE))
+    for _ in range(3):
+        assert create_app(config).test_client().get("/api/layout").get_json()["revision"] == 8
+
+
+def test_a_draft_with_a_background_that_is_gone_is_still_the_draft(config, catalog, one_clock_layout):
+    config.draft_layout_path.write_text(json.dumps(with_the_backgrounds(one_clock_layout, A_BACKGROUND_THAT_IS_GONE)))
+    drafts = DraftStore(
+        config.draft_layout_path, validator=lambda layout: validate_layout(layout, catalog),
+        updater=lambda layout: brought_up_to_the_catalog(layout, catalog),
+    )
+    assert backgrounds_of(drafts.current()) == ["soft-hills"]
+
+
+def test_an_editor_that_sends_a_background_that_is_gone_is_told(config, one_clock_layout):
+    """Only a layout that the server kept is mended. A page that sends such a layout hears of it."""
+    from live_channel import save_as_an_editor
+    steps = save_as_an_editor(create_app(config), with_the_backgrounds(one_clock_layout, A_BACKGROUND_THAT_IS_GONE))
+    status, answer = steps["draft"]
+    assert status == 400 and "background" in json.dumps(answer)

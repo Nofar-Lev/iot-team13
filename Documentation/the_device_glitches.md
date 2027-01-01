@@ -731,6 +731,67 @@ builds the program has to build it with the project's settings file
 (`ESP32/lv_conf.h`, and `arduino_setup.md`, section 3): without it the program compiles,
 runs, and has the fault.
 
+### A fifth thing: now and then a connection to the server is not made in time
+
+**What was seen.** In the run after the repair of the memory, four moments in which a
+request ended with status -1 and the words "Generic error", with 106 KB free inside the
+chip and a strong Wi-Fi signal. The next try went through each time, and the display showed
+nothing of it. The earlier texts have the same: in the 57 minutes of 30 December, one
+heartbeat and 19 questions of the Voice page.
+
+**What it is, by the library's code.** A request begins by opening a connection: the chip
+sends a first packet, and the server answers it. The library waits for that answer up to a
+limit of time, and when the limit passes, it gives up with exactly these marks (status -1,
+the chip's error number 119, "operation in progress"). So this is not the secure
+connection and not the memory: **the connection itself was not opened in time.** And every
+one of these requests ended at its limit: the Voice page's question after 1.0 second, the
+heartbeat after 3.0.
+
+**Why a limit of 1 or 3 seconds is too short for it.** When the first packet, or the
+server's answer to it, is lost on the way, the chip sends it again. This board's software is
+set to do that after 3 seconds (`CONFIG_LWIP_TCP_RTO_TIME=3000`), which in practice is
+between 2.5 and 3 seconds later. Later packets of a connection are sent again much sooner,
+because the chip has by then measured how fast the line is; for the first one it has no
+measure. So **one lost packet at the opening of a connection costs about 3 seconds**: more
+than the Voice page's question waits, and just what the heartbeat waits, so that a
+heartbeat sometimes gets through at the last moment and sometimes fails.
+
+**What in the texts fits this.** Requests that did get through after such a wait:
+
+- Of the 4,136 answered heartbeats in the texts, 15 took between 2.75 and 3.0 seconds longer
+  than usual. That stands out: 7 took between 2.5 and 2.75 longer, and 4 between 3.0 and
+  3.25.
+- A question of the Voice page that was answered after 3.3 seconds, where 0.7 is usual.
+- A background picture that arrived after 3.9 seconds, where 1.3 is usual.
+
+**What is not shown.** That a packet was lost. The texts show a wait of the length that a
+lost first packet would cause; to see the packet itself, the network would have to be
+listened to, which was not done. A server or a router that is slow to answer the first
+packet for another reason would look the same from the device, and would be cured by the
+same means.
+
+**Why it matters more than it shows.** The program opens a new connection for every
+request, about one a second, so every request has a first packet to lose. On the home
+network where this was measured, 2 of the 280 heartbeats of the last run failed this way.
+On a worse network it will be more.
+
+**Decided (31 December): this is not part of the work on the glitches.** It is a matter of
+the connection, it causes no glitch that anybody notices, and it is dealt with together with
+the kept connection and "Connecting...", as a piece of work of its own. What it can cause
+until then: a spoken sentence that has to be said again ("The server did not answer. Please
+try again."), and a red "No connection" when two heartbeats in a row meet it.
+
+**What can be done,** for then:
+
+| | What it does | Against it |
+|---|---|---|
+| The kept connection (decided, for later) | One connection is opened once, so there is hardly ever a first packet to lose | It is a piece of work of its own, planned after this one |
+| The heartbeat waits 5 seconds for its connection, where it waits 3 | A lost first packet makes a heartbeat that takes 3.5 seconds, and not one that fails after 3 and is tried again 2 seconds later. One number in the program. It also tests the explanation: the failures at 3.0 seconds should become heartbeats of about 3.5 | When the server cannot be reached at all, every try takes 5 seconds and not 3 |
+| Give up after 1 second, and try again at once | The new try sends a new first packet: back in under 2 seconds | On a network where opening a connection takes more than a second, every first try fails; it needs a rule for that, and makes more requests, not fewer |
+| The same, with a second try that waits long: 1 second, and if the connection did not open, one more try at once, which waits up to 5 (the idea of 31 December, and the one we lean to) | A lost first packet costs about 1 second. A slow network loses 1 second at the most. It is safe for a recording too: a connection that never opened has sent nothing, so the sentence cannot be handled twice | About ten lines, in the one place where these requests are made |
+| Change the chip's 3 seconds | The cause itself | It is built into the board's software package, which we would have to build ourselves |
+| Nothing | The requests are tried again, and nothing shows | It stays as it is, and gets worse with the network |
+
 ### What was decided, and why
 
 The three faults are three faces of one thing: the device's program has four different ways
@@ -750,6 +811,9 @@ place by place. The decisions, each with its reason:
 | **The server says that the device is gone after 8 seconds of silence,** where it waited 5 | With the new pace, 5 seconds would have shown a working device as offline five times in the 57 minutes that were measured, 7 seconds once, and 8 never. Ten was weighed and is too long: when the device is unplugged, the web app should say so soon |
 | **The device keeps all of the catalog's background pictures in its storage,** not only the ones its layout uses. The server gives the list of them, with a version | They are there at once after a start, and with no internet; a background that is chosen in the editor shows immediately; and a picture is fetched once, ever |
 | **The first pictures are fetched too, when the device is set up;** they are not built into its program | A device is connected to the internet in any case when it is set up. And the fetching is then something every device has done on its first day, not code that waits unused for the day a picture is added |
+| **A fetched picture is written under another name first, and renamed when it is whole** | A power cut in the middle of the writing then never leaves half a picture that looks like a whole one, and that would never be fetched again |
+| **A picture that is taken out of the catalog is deleted from the device, always. A screen that used it gets another background,** given by the server | A picture is taken out for a reason: a better one of it, or something wrong with it. A background is decoration, not data: the screen and its widgets stay, and its owner can choose another in the app. Keeping it for as long as a screen uses it would have meant a picture that exists on the device and cannot be chosen in the editor |
+| **Missing pictures are fetched one at a time, each after a heartbeat was answered, the layout's own first** | The screen never stands still and the heartbeats go on; many requests in a row is what this chip does badly. For six pictures it is about a quarter of a minute, once |
 | **An old value is shown by its age, whatever the reason it is old.** The device counts from the last time it was in sync with the server: after 3 hours the picture with "Uncertain" and no numbers, after a day "Unknown" | Until now only the server applied this rule, when it answered. A device that lost its connection went on showing the last weather as if it were fresh. A restart is the same case, not a special one |
 | **New data is taken whole or not at all, and kept together with its version** | If the device is switched off or cut off in the middle, it still has what it had, complete, says so at the next heartbeat, and fetches again. The mark of what is newest is in every heartbeat's answer, not a message that is sent once |
 | **The device's Voice page follows only a conversation that was started on the device itself.** Until now it also opened by itself when somebody spoke or typed in the web app, and to notice that, the device asked the server every half second, all day | A screen may be shared: a person who is looking at it is not to be disturbed because another person adds a reminder from a phone. The reminder still reaches the device, in its reminders widget. And two of every three requests of the device were this question. Agreed by the team on 30 December; not built yet |
@@ -770,21 +834,22 @@ place by place. The decisions, each with its reason:
 | 31 December | The device: which request goes next (`server_jobs.h/.cpp`), as plain logic with no network in it: one at a time, what a person waits for, then the heartbeat, then data. Tried on a computer in 74 checks; each rule was taken out in turn, and the test noticed every time | Built and tested on a computer. Not yet used by the program |
 | 31 December | The device: the graphics library's memory is a pool of its own, outside the chip (`ESP32/lv_conf.h`); the program writes how the chip's memory and the pool stand | On the device, and seen to work (above) |
 | 31 December | The device: a request lets go of its secure connection before the next one gets its turn (`closeToServer`) | Built. Not yet seen on the device |
+| 1 January | The server: a screen whose background is no longer in the catalog gets another one when the saved layout is read, and keeps its widgets; the layout gets a new revision, so the device fetches it. Until now such a layout was refused whole, and the layout the app starts with took its place | Built and tested |
 | | The device: the pictures kept in the storage and their list followed; the widgets' values by version; one worker that makes every request; the new pace; the Voice page | Not built |
 
 ### What comes next
 
 In this piece of work, in this order:
 
-1. The requests that end with "Generic error": why a connection is sometimes not made in
-   time.
-2. The background pictures are kept on the device, and fetched only when the list of them
+1. The background pictures are kept on the device, and fetched only when the list of them
    has changed.
-3. The same for the widgets' values: fetched only when their version has changed. Today the
-   device still gets all of them with every heartbeat.
+2. The same for the widgets' values: fetched only when their version has changed. Today the
+   device still gets all of them with every heartbeat. Then the earlier way is taken out of
+   the server.
 
-Separately, afterwards: "Connecting..." on the display before the red "No connection", with
-the kept connection; and a larger font for the clock, which the web app draws more than
+Separately, afterwards: the connection, as one piece of work: "Connecting..." on the display
+before the red "No connection", the kept connection, and the connection that is not opened
+in time ("A fifth thing"); and a larger font for the clock, which the web app draws more than
 twice as large as the device does.
 
 *The results of the runs with the further steps are to be written here.*

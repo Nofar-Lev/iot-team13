@@ -273,7 +273,10 @@ to go back to no reminders.
   editor; everything else, tablets included, gets the desktop editor.
 - **A layout that was saved earlier is brought up to today's catalog when it is read**
   (`server/layout_updating.py`): a setting that was taken out of the catalog since is dropped
-  from its widgets, and one that was added gets its default. Without that, the rules would
+  from its widgets, and one that was added gets its default; a screen whose background was
+  taken out of the catalog gets another one, and keeps its widgets. What we decided for each
+  kind of change, and why a kind of widget is moved over case by case, is in
+  `Documentation/web_app_design_decisions/when_the_catalog_changes.md`. Without that, the rules would
   refuse the whole layout, and the user's own layout would be replaced by the one the app
   starts with.
 - **The server checks every layout before saving it** (`server/layout_validation.py`): inside
