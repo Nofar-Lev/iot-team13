@@ -151,8 +151,7 @@ with JPEGDEC into 16-bit pixels in PSRAM (300 KB), and shown behind the widgets 
 `lv_image`. On the board a picture was ready in about 600 ms. Until it arrives, the
 background is the plain colour `0x26324A`.
 
-**A fetched picture is kept in the board's storage** (`kept_pictures.h/.cpp`; built, and not
-yet tried on the board). The program looks there before it asks the server, so a picture is
+**A fetched picture is kept in the board's storage** (`kept_pictures.h/.cpp`). The program looks there before it asks the server, so a picture is
 fetched once, and after a restart the pictures of the layout's screens are there before the
 first screen is drawn, with or without internet. The rules:
 
@@ -169,7 +168,7 @@ at several points of a writing (`ESP32/smart_screen_tests/kept_pictures_test.cpp
 board's own storage is behind them in `picture_storage_on_the_board.h/.cpp`.
 
 **The storage holds exactly the pictures that can be chosen in the web app**
-(`picture_list.h/.cpp`; built, and not yet tried on the board). So a background that is
+(`picture_list.h/.cpp`). So a background that is
 chosen in the editor shows at once, with nothing to fetch, and a picture that was taken out
 is not kept for ever. The server has a list of all pictures, with a version:
 
@@ -189,10 +188,35 @@ is not kept for ever. The server has a list of all pictures, with a version:
    start, so that the server is not asked for the same picture again and again. The pictures
    of the screens are then held in working memory only.
 
+**While pictures are fetched, the display says so, and the screens are held**
+(`busy_message.h/.cpp`; built, and not yet tried on the board). From the first picture that
+has to come from the server until the last one is in the storage, a message is in the
+middle of the display, "Getting the backgrounds", with how far it is, and a touch or a
+swipe does nothing:
+
+![The display dimmed, with a card in its middle: "Getting the backgrounds", and under it "3 of 6"](pictures/device_program/getting_the_backgrounds.png)
+
+(Drawn on a computer by the board's own graphics library, from the program's file.)
+
+This is decided, and is not a limit that was left in. Nobody should move through screens
+that do not have their backgrounds yet. And the board cannot look at its touch screen anyway
+while it fetches a picture or writes it to its storage, about two seconds for each: without
+the message, a swipe in that time was simply lost, and the display looked stuck. The message
+is drawn before the fetching begins. A reminder that rings is shown above it and works as
+always. When a picture cannot be fetched, or the connection is lost, the message is taken
+away and the device is used as it is; it tries again half a minute later. This happens when
+a device is set up, and when a picture is added to the catalog, and at no other time.
+
 While nothing changes, none of this makes a request: the heartbeat's answer names the
 version the board already holds. These rules too are tried on a computer
 (`ESP32/smart_screen_tests/picture_list_test.cpp`): a new board, one switched off in the
 middle, a picture added, taken out and changed, and a storage that is full.
+
+On the board (1 January): each of the six pictures was fetched once and kept; after a
+restart the five screens' pictures came from the storage in about a quarter of a second
+together, before the Wi-Fi was connected, and with no internet too; a background that was
+newly chosen in the editor was on the display in 55 thousandths of a second, with no
+request ([the investigation](the_device_glitches.md), "The pictures kept on the device").
 
 **Several screens.** A swipe left shows the next screen, a swipe right the one before, at
 once. Dots at the bottom show which screen is on. Swipes are ignored while a reminder rings

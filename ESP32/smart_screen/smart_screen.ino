@@ -59,6 +59,7 @@
 #include "kept_pictures.h"               // PICTURES: a background picture is kept in the storage, fetched once
 #include "picture_storage_on_the_board.h"  // PICTURES: the board's storage, for kept_pictures
 #include "picture_list.h"                 // PICTURES: the server's list of all pictures, followed
+#include "busy_message.h"                 // PICTURES: "Getting the backgrounds", while the screens are held
 #include "server_connection.h"  // the device's header on every request, and reading an answer by sleeping
 
 // ---------- The ringing rules (step 5) ----------
@@ -778,22 +779,66 @@ void keepAPictureOfTheList(const std::string &address) {
   giveUpTheList(picturesFollowing);
 }
 
-// PICTURES: one step of following the server's list of pictures, after a heartbeat was
-// answered: the list when the server names another one than the storage holds, or one picture
-// that is missing, or the end. Never more than one request (picture_list.h).
-// aPictureWasJustLoaded: a screen's own picture was dealt with in this heartbeat; they go first.
-void followTheListOfPictures(const char *versionTheServerSays, bool aPictureWasJustLoaded) {
-  if (!picturesAreKept || aPictureWasJustLoaded) return;
-  PictureStorage &storage = pictureStorageOnTheBoard();
+// PICTURES: the address of a picture that a screen of the layout has and that is not in
+// working memory yet; nullptr when there is none
+const char *pictureTheLayoutMisses() {
+  if (!haveLayout) return nullptr;
+  for (JsonObject s : layoutDoc["screens"].as<JsonArray>()) {
+    const char *address = s["background"]["address"] | "";
+    if (address[0] && !findPicture(address)) return address;
+  }
+  return nullptr;
+}
 
-  if (theListIsWanted(picturesFollowing, versionTheServerSays)) {
-    if (lastListFailAt && millis() - lastListFailAt < 30000) return;       // after a failure, wait 30 s
+// PICTURES: is there a picture that still has to come from the server?
+bool aPictureIsStillToFetch() {
+  PictureStorage &storage = pictureStorageOnTheBoard();
+  const char *ofTheLayout = pictureTheLayoutMisses();
+  if (ofTheLayout && !(picturesAreKept && keptPictureSize(storage, ofTheLayout) > 0)) return true;
+  return picturesAreKept && !nextPictureOfTheList(storage, picturesFollowing).empty();
+}
+
+// PICTURES: the message on the display while pictures are fetched (busy_message.h), with how
+// far it is when the list is known: "3 of 6" is the third picture being fetched, of six
+void sayThatTheBackgroundsAreFetched() {
+  char howFar[24] = "";
+  if (picturesAreKept && picturesFollowing.hasAList) {
+    PictureStorage &storage = pictureStorageOnTheBoard();
+    int inTheList = 0, kept = 0;
+    for (const std::string &address : picturesFollowing.list.addresses) {
+      if (keptPictureName(address).empty()) continue;
+      inTheList++;
+      if (keptPictureSize(storage, address) > 0) kept++;
+    }
+    if (kept < inTheList) snprintf(howFar, sizeof(howFar), "%d of %d", kept + 1, inTheList);
+  }
+  if (!busyMessageIsShown()) Serial.println("Pictures: the display says \"Getting the backgrounds\", and the screens are held");
+  busyMessageShow("Getting the backgrounds", howFar);
+}
+
+// PICTURES: everything about pictures that follows a heartbeat's answer, and never more than
+// one request:
+//   1. the list of all pictures, when the server names another one than the storage holds;
+//   2. otherwise a picture that a screen of the layout needs: from the storage when it is kept
+//      there, and only otherwise from the server;
+//   3. otherwise a picture of the list that is not in the storage yet (picture_list.h).
+// From the moment a picture has to be fetched until the last one is there, the display says so
+// and the screens are held (busy_message.h). A failure takes the message away: the device is
+// used as it is, and tries again in 30 seconds.
+void getPicturesAfterAHeartbeat(const char *versionTheServerSays) {
+  PictureStorage &storage = pictureStorageOnTheBoard();
+  bool waitingAfterAFailure = lastPictureFailAt && millis() - lastPictureFailAt < 30000;
+  bool listWaitsAfterAFailure = lastListFailAt && millis() - lastListFailAt < 30000;
+
+  if (picturesAreKept && !listWaitsAfterAFailure && theListIsWanted(picturesFollowing, versionTheServerSays)) {
+    // 1. the list
     Serial.printf("Pictures: the server's list is version %s, the storage holds %s: the list is fetched\n", versionTheServerSays,
                   picturesFollowing.versionKept.empty() ? "none" : picturesFollowing.versionKept.c_str());
     PictureList list;
     if (!fetchTheListOfPictures(list)) {
       Serial.println("Pictures: the list could not be fetched; tried again in 30 s");
       lastListFailAt = millis();
+      busyMessageHide();
       return;
     }
     lastListFailAt = 0;
@@ -805,18 +850,37 @@ void followTheListOfPictures(const char *versionTheServerSays, bool aPictureWasJ
     }
     Serial.printf("Pictures: the list of version %s names %d picture(s): %d to fetch, %d removed from the storage that it does not name\n",
                   list.version.c_str(), (int)list.addresses.size(), missing, removed);
-  } else {
+  } else if (const char *address = pictureTheLayoutMisses()) {
+    // 2. a picture of one of the layout's screens
+    if (waitingAfterAFailure) return;
+    bool isKept = picturesAreKept && keptPictureSize(storage, address) > 0;
+    if (!isKept) sayThatTheBackgroundsAreFetched();
+    if (loadPicture(address, true)) { lastPictureFailAt = 0; drawLayout(); }
+    else lastPictureFailAt = millis();
+  } else if (picturesAreKept) {
+    // 3. a picture of the list that no screen shows
     std::string next = nextPictureOfTheList(storage, picturesFollowing);
     if (!next.empty()) {
-      if (lastPictureFailAt && millis() - lastPictureFailAt < 30000) return;
+      if (waitingAfterAFailure) return;
+      sayThatTheBackgroundsAreFetched();
       keepAPictureOfTheList(next);
     }
   }
 
-  if (finishTheListIfItIsKept(storage, picturesFollowing)) {
+  if (picturesAreKept && finishTheListIfItIsKept(storage, picturesFollowing)) {
     Serial.printf("Pictures: EVERY PICTURE OF THE LIST IS IN THE STORAGE. The device holds version %s, and says so from the next heartbeat\n",
                   picturesFollowing.versionKept.c_str());
     sayHowFullTheStorageIs();
+  }
+
+  // The message: there from the first picture that has to be fetched to the last. Also put up
+  // right after the list showed that pictures are missing, so that the screens are held from then.
+  bool aFailureJustHappened = lastPictureFailAt && millis() - lastPictureFailAt < 30000;
+  if (aFailureJustHappened || !aPictureIsStillToFetch()) {
+    if (busyMessageIsShown()) Serial.println("Pictures: the message is taken away, and the screens are free");
+    busyMessageHide();
+  } else {
+    sayThatTheBackgroundsAreFetched();
   }
 }
 
@@ -1469,22 +1533,6 @@ void drawLayout() {
   drawList();
 }
 
-// Get a picture the layout needs and that is not in working memory: one per call. From the
-// storage when it is kept there, and only otherwise from the server.
-// true: a picture was dealt with in this call, so nothing more is asked in this heartbeat.
-bool fetchMissingPictures() {
-  if (!haveLayout) return false;
-  if (lastPictureFailAt && millis() - lastPictureFailAt < 30000) return false;   // after a failure, wait 30 s
-  for (JsonObject s : layoutDoc["screens"].as<JsonArray>()) {
-    const char *address = s["background"]["address"] | "";
-    if (!address[0] || findPicture(address)) continue;
-    if (loadPicture(address, true)) { lastPictureFailAt = 0; drawLayout(); }
-    else lastPictureFailAt = millis();
-    return true;
-  }
-  return false;
-}
-
 // A swipe: step 1 = the next screen, -1 = the one before (7.5). Changes at once, no animation.
 void changeScreen(int step) {
   const char *direction = (step > 0) ? "left" : "right";
@@ -1492,6 +1540,10 @@ void changeScreen(int step) {
   bool panelOpen = lv_obj_get_y(settings_panel) > -PANEL_H;
   if (ringing || panelOpen) {
     Serial.printf("Swipe %s ignored (%s)\n", direction, ringing ? "a reminder rings" : "the panel is open");
+    return;
+  }
+  if (busyMessageIsShown()) {           // PICTURES: the screens are held until their backgrounds are there
+    Serial.printf("Swipe %s ignored (the backgrounds are being fetched)\n", direction);
     return;
   }
   if (!haveLayout) { Serial.printf("Swipe %s ignored (no layout yet)\n", direction); return; }
@@ -1611,6 +1663,9 @@ static void build_ui() {
   makeText(offline_badge, &lv_font_montserrat_14, 0xFFFFFF, LV_SYMBOL_WARNING " No connection");
   lv_obj_align(offline_badge, LV_ALIGN_TOP_LEFT, 6, 6);
   lv_obj_add_flag(offline_badge, LV_OBJ_FLAG_HIDDEN);
+
+  // PICTURES: "Getting the backgrounds", in the middle, over everything above. Hidden until needed.
+  busyMessageBuild(scr);
 
   // --- The panel that slides down from the top (brightness and volume) ---
   settings_panel = lv_obj_create(lv_layer_top());
@@ -1771,6 +1826,10 @@ void finishHeartbeat() {
       Serial.println("  -> No connection: badge shown");
     }
     Serial.printf("  took %lu ms, failed (%d); next try in %.1f s\n", took, status, waitSeconds);
+    if (busyMessageIsShown()) {                            // PICTURES: nothing can be fetched now
+      Serial.println("Pictures: the message is taken away: there is no connection");
+      busyMessageHide();
+    }
     if (status > 0) Serial.println(answer.c_str());        // the server says what is wrong, in a sentence
     return;
   }
@@ -1817,8 +1876,7 @@ void finishHeartbeat() {
   if (!haveLayout || newestLayout != layoutRevision) fetchLayout();                 // 5.3
   if (!haveReminders || newestReminders != remindersUpTo) fetchReminders();         // 5.2
   sendReportsThatAreWaiting();                                                      // 5.5
-  bool aPictureWasJustLoaded = fetchMissingPictures();                              // 5.4
-  followTheListOfPictures(doc["backgrounds"]["version"] | "", aPictureWasJustLoaded);   // PICTURES:
+  getPicturesAfterAHeartbeat(doc["backgrounds"]["version"] | "");                   // 5.4, PICTURES:
 }
 
 // ---------- VOICE: what the Voice page needs from this program ----------

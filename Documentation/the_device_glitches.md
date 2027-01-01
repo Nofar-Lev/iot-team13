@@ -11,7 +11,7 @@ suspected then; **section 8 holds what was found.**
 |---|---|---|---|---|
 | **C. The device restarts** | The server's answer to a heartbeat became long (about 1,800 bytes) when the widgets' values were added to it. A long answer arrives in two pieces, and the library that reads it waits for the second piece in a loop that never pauses. When that piece is five seconds late, the chip's watchdog restarts the device | Counted: 20 restarts in 37 minutes with the long answer, none in 57 with the short one. The loop was read in the library's code. **And the repair was seen on the device:** with the program reading the answer by sleeping, the same display that restarted 33 times in 8 minutes ran for close to ten minutes with no restart | The heartbeat's answer carries only the version of the widgets' values, and the device fetches the values from an address of their own when its version is another one, so the answer is short again; and the program reads an answer itself, with a wait that pauses and a limit of time | **The reading is repaired, and on the device.** The version is built on the server; the device does not ask by version yet |
 | **B. The display glitches** | The one glitch that was filmed is a restart (C): it is in the device's text at the same second. No glitch without a restart was seen | One glitch | The same as C | Repaired with C, as far as is known: no glitch was seen since |
-| **A. The backgrounds go missing** | A picture is the one request that does not wait for its turn at the server. It meets the Voice page's question, and of two secure connections at once the second fails: 80 of 87 tries. A restart loses every picture that had arrived | Counted, and it explains the few that arrived. **Seen repaired:** with the picture waiting for its turn, four of four arrived at the first try | Every request of the device goes through one worker, one at a time, so a picture cannot meet another request; and the device keeps all the pictures in its storage, so that each is fetched once | **A picture waits for its turn, on the device.** The list of all pictures is built on the server; keeping them in the device's storage is not built yet |
+| **A. The backgrounds go missing** | A picture is the one request that does not wait for its turn at the server. It meets the Voice page's question, and of two secure connections at once the second fails: 80 of 87 tries. A restart loses every picture that had arrived | Counted, and it explains the few that arrived. **Seen repaired:** with the picture waiting for its turn, four of four arrived at the first try | Every request of the device goes through one worker, one at a time, so a picture cannot meet another request; and the device keeps all the pictures in its storage, so that each is fetched once | **On the device, and seen to work.** A picture waits for its turn (30 December). The device keeps every picture of the catalog in its storage and follows the server's list of them (1 January): each was fetched once; after a restart all came from the storage in a quarter of a second, before there was Wi-Fi, and with no internet too |
 | **D. Every request fails after new layouts**, found on the way | The graphics library took every piece of its memory from the chip's inner memory. Drawing screens again and again left that memory in pieces too small for a secure connection, which needs two of about 17 KB: every request failed, with 77 KB free, until the device was switched off and on | The device said it in its own words, 98 times in three runs: "SSL - Memory allocation failed" | The graphics library gets a memory pool of its own, outside the chip | **Built, and seen on the device:** nine new layouts in ten minutes, no request failed for lack of memory. Before: after two, five and six. And the library is out of the chip's memory: its free memory stays at 97.4 KB with one widget on the screen or with six, where every widget took about 1 KB |
 
 Where to read more: the restarts in section 8, "Step 2, the long run" and "Why a long answer
@@ -714,8 +714,9 @@ memory of the request before is still held: in 141 of the 177, the free memory w
 of it, because a connection asks for its memory only some hundredths of a second later, when
 it is made. It is put right all the same: every request now lets go of its connection first
 and gives the turn after, in one place of the program (`closeToServer`), and the line says
-"may fail" where it said "will fail". Built; not yet seen on the device, where the line
-should now be written once and not change.
+"may fail" where it said "will fail". Seen on the device on 1 January: in the next run the
+line was written once after each start, "both are there", and did not change in the 59
+heartbeats and the requests between them.
 
 **Four moments in which a request did not get through, for another reason.** At 13:33:14,
 13:34:03, 13:38:20 and 13:39:17 a request, or two at once, ended with "Generic error", with
@@ -814,6 +815,7 @@ place by place. The decisions, each with its reason:
 | **A fetched picture is written under another name first, and renamed when it is whole** | A power cut in the middle of the writing then never leaves half a picture that looks like a whole one, and that would never be fetched again |
 | **A picture that is taken out of the catalog is deleted from the device, always. A screen that used it gets another background,** given by the server | A picture is taken out for a reason: a better one of it, or something wrong with it. A background is decoration, not data: the screen and its widgets stay, and its owner can choose another in the app. Keeping it for as long as a screen uses it would have meant a picture that exists on the device and cannot be chosen in the editor |
 | **Missing pictures are fetched one at a time, each after a heartbeat was answered, the layout's own first** | The screen never stands still and the heartbeats go on; many requests in a row is what this chip does badly. For six pictures it is about a quarter of a minute, once |
+| **While pictures are fetched, the screens are held, and the display says so:** "Getting the backgrounds", with how far it is | Seen in the first run with the kept pictures: a swipe in the seconds in which a picture was fetched was ignored, with nothing to say why. The holding is wanted: nobody should move through screens that do not have their backgrounds yet. What was missing is the message |
 | **An old value is shown by its age, whatever the reason it is old.** The device counts from the last time it was in sync with the server: after 3 hours the picture with "Uncertain" and no numbers, after a day "Unknown" | Until now only the server applied this rule, when it answered. A device that lost its connection went on showing the last weather as if it were fresh. A restart is the same case, not a special one |
 | **New data is taken whole or not at all, and kept together with its version** | If the device is switched off or cut off in the middle, it still has what it had, complete, says so at the next heartbeat, and fetches again. The mark of what is newest is in every heartbeat's answer, not a message that is sent once |
 | **The device's Voice page follows only a conversation that was started on the device itself.** Until now it also opened by itself when somebody spoke or typed in the web app, and to notice that, the device asked the server every half second, all day | A screen may be shared: a person who is looking at it is not to be disturbed because another person adds a reminder from a phone. The reminder still reaches the device, in its reminders widget. And two of every three requests of the device were this question. Agreed by the team on 30 December; not built yet |
@@ -833,21 +835,56 @@ place by place. The decisions, each with its reason:
 | 30 December | The device: every request reads its answer by sleeping (`server_connection.h/.cpp`): the heartbeat, the Voice page's question, a recording's answer, the layout, the reminders, the reports and a picture. None uses the library's `getString()` any more. Every request also carries the header that says it is the device's | On the device, and seen to work (above) |
 | 31 December | The device: which request goes next (`server_jobs.h/.cpp`), as plain logic with no network in it: one at a time, what a person waits for, then the heartbeat, then data. Tried on a computer in 74 checks; each rule was taken out in turn, and the test noticed every time | Built and tested on a computer. Not yet used by the program |
 | 31 December | The device: the graphics library's memory is a pool of its own, outside the chip (`ESP32/lv_conf.h`); the program writes how the chip's memory and the pool stand | On the device, and seen to work (above) |
-| 31 December | The device: a request lets go of its secure connection before the next one gets its turn (`closeToServer`) | Built. Not yet seen on the device |
+| 31 December | The device: a request lets go of its secure connection before the next one gets its turn (`closeToServer`) | On the device, and seen to work (1 January) |
 | 1 January | The server: a screen whose background is no longer in the catalog gets another one when the saved layout is read, and keeps its widgets; the layout gets a new revision, so the device fetches it. Until now such a layout was refused whole, and the layout the app starts with took its place | Built and tested |
-| 1 January | The device: a fetched picture is kept in the storage (`kept_pictures.h/.cpp`), written under another name first and renamed when it is whole; the program looks in the storage before it asks the server, and at the start loads the layout's pictures from it, before there is Wi-Fi. Tried on a computer in 89 checks, with the power cut at several points of a writing; the same test stops a keeper that writes straight under the picture's name | Built and tested on a computer; compiles for the board. Not yet on the device |
-| 1 January | The device: the server's list of all pictures is followed (`picture_list.h/.cpp`). The heartbeat says which list the storage holds; when the server names another, the list is fetched, what it does not name is removed, and what is missing is fetched, one picture after each heartbeat; the device says the new version only when every picture is kept. While nothing changes, no request is made for pictures at all. Tried on a computer in 94 checks | Built and tested on a computer; compiles for the board. Not yet on the device |
+| 1 January | The device: a fetched picture is kept in the storage (`kept_pictures.h/.cpp`), written under another name first and renamed when it is whole; the program looks in the storage before it asks the server, and at the start loads the layout's pictures from it, before there is Wi-Fi. Tried on a computer in 89 checks, with the power cut at several points of a writing; the same test stops a keeper that writes straight under the picture's name | On the device, and seen to work (below) |
+| 1 January | The device: the server's list of all pictures is followed (`picture_list.h/.cpp`). The heartbeat says which list the storage holds; when the server names another, the list is fetched, what it does not name is removed, and what is missing is fetched, one picture after each heartbeat; the device says the new version only when every picture is kept. While nothing changes, no request is made for pictures at all. Tried on a computer in 94 checks | On the device, and seen to work (below) |
+| 1 January | The device: while pictures are fetched, a message in the middle of the display, "Getting the backgrounds" with how far it is, and the screens held under it (`busy_message.h/.cpp`) | Built; drawn on a computer by the board's graphics library; compiles for the board. Not yet on the device |
 | | The device: the widgets' values by version; one worker that makes every request; the new pace; the Voice page | Not built |
+
+### The pictures kept on the device, on the device (1 January)
+
+The program with the two steps above was put on the device, and five things were done with
+it, one after the other. The device's text has each of them:
+
+| What was done | What the device's text shows |
+|---|---|
+| The program was put on while there was no internet | "Pictures kept in the storage: 0". None of the five screens' pictures is there, and none can be fetched. The heartbeat says `"backgrounds_version":null`: it holds no list |
+| The internet came back | The five screens' pictures are fetched, one after each heartbeat, and each is kept in the storage. Then the list: "6 picture(s): 1 to fetch, 0 removed". The sixth picture, which no screen used, is fetched and kept. "Every picture of the list is in the storage", 18 seconds after the first picture arrived. From the next heartbeat on the device says `"backgrounds_version":"081960075114"` |
+| In the editor, a screen was given the background that no screen had had | The new layout arrives, and the picture comes "from the storage: no request", ready in 55 thousandths of a second. The pictures that had to be fetched had taken 1.6 to 4.6 seconds |
+| The device was unplugged and plugged in again | "Pictures kept in the storage: 6", "the storage holds the whole list". All five screens' pictures come from the storage, in 262 thousandths of a second together, before the Wi-Fi is connected |
+| The internet was switched off, and the device unplugged and plugged in again | The same: five of five from the storage in 262 thousandths of a second. Then "no Wi-Fi", and the red "No connection", with every background on the display |
+
+On the display, as the one who did it saw it: the backgrounds were there every time.
+
+**No request for a picture that the device has.** From the moment the list was complete to
+the end of the text, the device asked for no picture and for no list: nothing in 52
+answered heartbeats, a new layout and two restarts. The eleven pictures it needed in that time all
+came from its storage.
+
+**What was noticed, and what was decided about it.** While the six pictures were fetched,
+the one who tried it swiped to another screen, and the device did not answer until it was
+done: it does not look at its touch screen while it fetches a picture or writes it. Decided
+the same day: the screens are to be held in that time, on purpose, and the display is to say
+so. A message, "Getting the backgrounds", with how far it is, is built for it
+(`busy_message.h/.cpp`); it has not run on the device yet.
+
+**What it costs.** The six pictures are 54 KB, and take 74 KB of the storage's 10 MB, which
+is kept in blocks of 4 KB. Writing one takes
+0.4 to 0.75 seconds, in which the display stands still; that happens once for each picture,
+ever.
+
+**What this run did not try,** and what was tried on a computer only: a picture that is
+taken out of the catalog, and is then removed from the device; the power cut in the middle
+of a writing; a storage that is full.
 
 ### What comes next
 
-In this piece of work, in this order:
+In this piece of work:
 
-1. The background pictures are kept on the device, and fetched only when the list of them
-   has changed.
-2. The same for the widgets' values: fetched only when their version has changed. Today the
-   device still gets all of them with every heartbeat. Then the earlier way is taken out of
-   the server.
+1. The widgets' values are fetched only when their version has changed. Today the device
+   still gets all of them with every heartbeat. Then the earlier way is taken out of the
+   server.
 
 Separately, afterwards: the connection, as one piece of work: "Connecting..." on the display
 before the red "No connection", the kept connection, and the connection that is not opened
