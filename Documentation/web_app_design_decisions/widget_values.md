@@ -202,6 +202,26 @@ heartbeat, and gets the values inside the answer. Nothing breaks on the day the 
 changes, and a device moves over when it gets its new program. (That is the state today: the
 server does both, and the device's program still gets the values the first way.)
 
+**A device that is cut off shows a value by its age, and the server tells it the rule.**
+While the device is in step with the server, nothing can grow old on it unnoticed: the
+server applies the rule of age to what it sends (above), and a value that turned
+"Uncertain" is a new version, which the device fetches. But a device that has lost its
+connection, or was only just switched on and shows what it kept, hears nothing. So the
+values come with three lengths of time, `when_out_of_step`: after how long without the
+server the weather is "Uncertain", after how long "Unknown", and after how long a rate is
+not shown. The device counts by itself, from the last heartbeat at which its version was
+the server's.
+
+- **Lengths, and not moments.** The weather may stay the same for hours, and then nothing
+  new is sent. A moment such as "unsure from 14:00" would pass on a device that is in step
+  every two seconds. A length counted from the last time in step cannot.
+- **From the server, and not written into the device's program.** The rule is then in one
+  place, `server/widget_values.py`. The lengths are part of what the version is made from,
+  so a change of the rule reaches every device by itself, with no new program.
+
+The server's part is built (1 January 2027). The device's part, keeping the values in its
+storage and showing them by their age, is decided and not built yet.
+
 **The first way goes when the device has moved over** (decided on 31 December; not built).
 There is one device and one program for it. Once that program asks by version, nothing asks
 the first way any more, and keeping it would mean code, tests and documents for a case that

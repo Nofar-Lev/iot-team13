@@ -17,6 +17,7 @@ from .local_time import in_device_time
 from .server_time import stamp_of
 from .todays_items import DAY_IDS_FROM_MONDAY
 from .widget_catalog import WidgetCatalog
+from .widget_values import A_RATE_IS_TOO_OLD_AFTER, WEATHER_IS_UNCERTAIN_AFTER, WEATHER_IS_UNKNOWN_AFTER
 
 # The version of the device's addresses as a whole. It goes up only if an answer changes in a
 # way that a device written for the old one could not read.
@@ -93,8 +94,25 @@ def widget_values_for_the_device(values: dict[str, Any]) -> dict[str, Any]:
                     for entry in values["weather"]],
         "exchange_rates": [{name: entry[name] for name in WHAT_THE_DEVICE_SHOWS_OF_A_RATE}
                            for entry in values["exchange_rates"]],
+        "when_out_of_step": when_the_device_is_out_of_step(),
     }
     return {"version": version_of(shown), **shown}
+
+
+def when_the_device_is_out_of_step() -> dict[str, int]:
+    """For how long a device may go on showing a value after it was last in step with the
+    server, in seconds. The device counts by itself, from the last heartbeat at which its
+    version was the server's: that is when it has no connection, or was only just switched on
+    and shows what it kept.
+
+    These are the server's own rule for a value that grew old (widget_values.py), handed over
+    so that the rule is written in one place. They are part of what the version is made from:
+    when the rule changes, every device fetches again and follows it."""
+    return {
+        "weather_uncertain_after_seconds": int(WEATHER_IS_UNCERTAIN_AFTER.total_seconds()),
+        "weather_unknown_after_seconds": int(WEATHER_IS_UNKNOWN_AFTER.total_seconds()),
+        "rate_unknown_after_seconds": int(A_RATE_IS_TOO_OLD_AFTER.total_seconds()),
+    }
 
 
 def version_of(shown: Any) -> str:

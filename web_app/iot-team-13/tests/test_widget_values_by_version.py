@@ -17,8 +17,11 @@ import pytest
 from live_channel import save_as_an_editor
 from reminder_helpers import ClockTheTestSets
 from server.app import create_app
+from server import device_answers
 from server.device_answers import version_of, widget_values_for_the_device
-from server.widget_values import WidgetValues
+from server.widget_values import (
+    A_RATE_IS_TOO_OLD_AFTER, WEATHER_IS_UNCERTAIN_AFTER, WEATHER_IS_UNKNOWN_AFTER, WidgetValues,
+)
 from stand_in_values import NO_SUCH_CITY, TheSameRatesAlways, TheSameWeatherEverywhere, at_once
 
 SIX_CITIES = ["Haifa", "Tel Aviv", "Eilat", "Jerusalem", "Nesher", "Modiin"]
@@ -136,7 +139,7 @@ def test_the_values_are_at_an_address_of_their_own_with_the_version_the_heartbea
 
 def test_the_device_gets_what_it_shows_and_nothing_else(server):
     values = server.the_values()
-    assert set(values) == {"version", "weather", "exchange_rates"}
+    assert set(values) == {"version", "weather", "exchange_rates", "when_out_of_step"}
     for entry in values["weather"]:
         assert set(entry) == {"city", "condition", "condition_label", "temperature_celsius", "high_celsius", "low_celsius"}
     for entry in values["exchange_rates"]:
@@ -236,6 +239,52 @@ def test_when_the_value_was_fetched_is_not_part_of_what_the_device_gets():
              "exchange_rates": [{**values["exchange_rates"][0], "as_of": "2026-12-02T13:15:00"}]}
     assert widget_values_for_the_device(values) == widget_values_for_the_device(later)
     assert "as_of" not in str(widget_values_for_the_device(values))
+
+
+# ---- For how long a value may be shown by a device that is out of step ------------------------------------
+#
+# A device that has no connection, or was only just switched on, shows what it kept. It counts
+# by itself from the last heartbeat at which its version was the server's. The two lengths of
+# time for the weather, and the one for a rate, are the server's own rule, handed over with
+# the values so that the rule is written in one place.
+
+def test_the_values_come_with_how_long_they_may_be_shown_out_of_step(server):
+    assert server.the_values()["when_out_of_step"] == {
+        "weather_uncertain_after_seconds": 3 * 60 * 60,
+        "weather_unknown_after_seconds": 24 * 60 * 60,
+        "rate_unknown_after_seconds": 4 * 24 * 60 * 60,
+    }
+
+
+def test_they_are_the_servers_own_rule_for_a_value_that_grew_old(server):
+    lengths = server.the_values()["when_out_of_step"]
+    assert lengths["weather_uncertain_after_seconds"] == WEATHER_IS_UNCERTAIN_AFTER.total_seconds()
+    assert lengths["weather_unknown_after_seconds"] == WEATHER_IS_UNKNOWN_AFTER.total_seconds()
+    assert lengths["rate_unknown_after_seconds"] == A_RATE_IS_TOO_OLD_AFTER.total_seconds()
+
+
+def test_they_are_whole_numbers_of_seconds(server):
+    for seconds in server.the_values()["when_out_of_step"].values():
+        assert isinstance(seconds, int) and not isinstance(seconds, bool) and seconds > 0
+
+
+def test_uncertain_comes_before_unknown(server):
+    lengths = server.the_values()["when_out_of_step"]
+    assert lengths["weather_uncertain_after_seconds"] < lengths["weather_unknown_after_seconds"]
+
+
+def test_a_heartbeat_does_not_carry_them(server):
+    answer = server.heartbeat(widget_values_version=None).get_json()
+    assert answer["widget_values"] == {"version": server.the_values()["version"]}
+
+
+def test_when_the_rule_changes_the_version_changes_so_every_device_fetches_again(server, monkeypatch):
+    before = server.the_values()["version"]
+    monkeypatch.setattr(device_answers, "WEATHER_IS_UNCERTAIN_AFTER", timedelta(hours=2))
+    after = server.the_values()
+    assert after["when_out_of_step"]["weather_uncertain_after_seconds"] == 2 * 60 * 60
+    assert after["version"] != before
+    assert server.version_in_a_heartbeat() == after["version"]       # and the heartbeat names the new one
 
 
 # ---- What a device may say ---------------------------------------------------------------------------------

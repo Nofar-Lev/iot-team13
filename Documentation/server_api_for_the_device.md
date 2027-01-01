@@ -191,7 +191,7 @@ is how the first devices asked, and it is still answered (below).
   "has": {
     "layout_revision": 1,
     "reminders_up_to": "2026-12-03T13:40:02.000000Z",
-    "widget_values_version": "ba7e912deab3",
+    "widget_values_version": "603b18b92d1c",
     "backgrounds_version": "081960075114"
   }
 }
@@ -252,7 +252,7 @@ version of each in place of the values:
   },
   "layout": { "revision": 1 },
   "reminders": { "complete_up_to": "2026-12-03T13:40:02.000000Z" },
-  "widget_values": { "version": "ba7e912deab3" },
+  "widget_values": { "version": "603b18b92d1c" },
   "backgrounds": { "version": "081960075114" },
   "ask_again_in_seconds": 2
 }
@@ -318,7 +318,7 @@ version it has,** and at no other time. Nothing is sent with the request.
 <!-- example: widget-values -->
 ```json
 {
-  "version": "ba7e912deab3",
+  "version": "603b18b92d1c",
   "weather": [
     {
       "city": "Haifa",
@@ -328,7 +328,12 @@ version it has,** and at no other time. Nothing is sent with the request.
   ],
   "exchange_rates": [
     { "from": "USD", "to": "ILS", "rate": 3.7037 }
-  ]
+  ],
+  "when_out_of_step": {
+    "weather_uncertain_after_seconds": 10800,
+    "weather_unknown_after_seconds": 86400,
+    "rate_unknown_after_seconds": 345600
+  }
 }
 ```
 
@@ -339,10 +344,26 @@ device goes on saying the version it had. Then nothing is lost if it is switched
 middle: the next heartbeat names the newer version again, and it fetches again.
 
 **When the device has not been in step with the server for a long time,** because it has no
-connection or was only just switched on, a value it kept is old. For the weather: 3 hours
-after the last heartbeat whose version was the device's own, it shows the picture with
-"Uncertain" and no numbers; after a day, the picture `unknown` with "Unknown". The server
-applies the same rule to what it sends (the table further down).
+connection or was only just switched on, a value it kept is old, and the device shows it by
+its age. It is in step at every heartbeat whose answer names the version the device has, and
+right after it fetched the values; it remembers that moment, and counts from it by its own
+clock. How long a value may be shown comes with the values, in `when_out_of_step`:
+
+| Field | What the device shows, that long after it was last in step |
+|---|---|
+| `weather_uncertain_after_seconds` | The weather's picture as it was, the words "Uncertain", and no numbers. 3 hours |
+| `weather_unknown_after_seconds` | The picture `unknown`, the words "Unknown", and no numbers. A day |
+| `rate_unknown_after_seconds` | An exchange rate as `--`. Four days: a rate is set once on a working day, and Friday's is still the rate on Monday morning |
+
+These are lengths of time and not moments, on purpose. The weather may stay the same for
+hours, and then nothing new is sent: the version does not change. A moment such as "unsure
+from 14:00" would pass, and a device that is in step every two seconds would call its weather
+uncertain. Counted from the last time in step, that cannot happen.
+
+They are the server's own rule for a value that grew old, which it applies to what it sends
+(the table further down); they are handed over so that the rule is written in one place.
+They are part of what `version` is made from: when the rule changes, the version changes, and
+every device fetches again and follows it.
 
 **The earlier way, which is still answered, and will not be for long.** It is taken out of
 the server once the device's program asks by version: do not build on it. A device that names no
