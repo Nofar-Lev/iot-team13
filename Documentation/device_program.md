@@ -102,8 +102,7 @@ network is away, and it shows so (the red "No connection"); when the network is 
 the heartbeats are answered again and the red goes away.
 
 **The program looks after the Wi-Fi itself, and says what happens to it**
-(`wifi_on_the_board.h/.cpp`, with the rules in `wifi_watch.h/.cpp`; built, and not yet tried
-on the board):
+(`wifi_on_the_board.h/.cpp`, with the rules in `wifi_watch.h/.cpp`):
 
 - **When the board has been without Wi-Fi for half a minute, it starts the connection again
   from the beginning,** and again every half minute for as long as there is none. That is
@@ -122,6 +121,14 @@ and on. It was seen once; on the days before, a board that started with no netwo
 by itself when the network came. Nothing on the Serial Monitor said what the Wi-Fi was doing
 in those minutes, so the cause is not known. With the two things above, such a case mends
 itself, and says what it was.
+
+On the board, the same day: the network was taken away while the board ran, and the board
+was started once with no network. Both times it wrote that no network of this name was
+found, started its connection again every half minute, joined when the network was back,
+and took the red away, with nothing switched off. The first start also showed what such a
+case can be: with the phone that is the network in another room, the network refused one
+joining with "the password was refused", although the password was right, and accepted the
+next.
 
 The network's name and password are written into the program today (`secrets.h`).
 

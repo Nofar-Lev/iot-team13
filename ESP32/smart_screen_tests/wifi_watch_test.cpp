@@ -74,28 +74,48 @@ int main() {
     expect(secondsWithoutWifi(watch, false, now) >= 30 && secondsWithoutWifi(watch, false, now) <= 32, "and the time without is right"); }
 
   test("Every reason has words, and the ones that a weak signal causes say so");
-  { for (int reason : {1, 2, 3, 4, 8, 15, 200, 201, 202, 203, 204, 205, 210, 999}) {
+  { for (int reason : {1, 2, 3, 4, 8, 15, 36, 200, 201, 202, 203, 204, 205, 210, 999}) {
       expect(std::string(wifiReasonInWords(reason)).size() > 10, "words for the reason");
     }
     expect(std::string(wifiReasonInWords(201)).find("no network of this name") != std::string::npos, "201: no network of this name");
     expect(std::string(wifiReasonInWords(202)).find("weak") != std::string::npos, "202: says that a weak signal can look like a wrong password");
     expect(std::string(wifiReasonInWords(15)).find("weak") != std::string::npos, "15: the same"); }
 
-  test("A failure is said the first time, when the reason changes, and then every tenth time");
+  test("A failure is said the first time its reason is met, and then every tenth time of that reason");
   { WifiFailures failures;
     expect(thisFailureIsToBeSaid(failures, 201), "the first 'not found' is said");
     int said = 0;
     for (int i = 0; i < 99; i++) if (thisFailureIsToBeSaid(failures, 201)) said++;
     expect(said == 10, "of the next 99, ten are said: the 10th, 20th, ... 100th");
+    expect(failures.timesOfTheLast == 100, "and it knows that this was the hundredth");
     expect(thisFailureIsToBeSaid(failures, 202), "another reason is said at once");
     expect(!thisFailureIsToBeSaid(failures, 202), "and not again right after");
-    expect(thisFailureIsToBeSaid(failures, 201), "back to the first reason: said");
+    expect(!thisFailureIsToBeSaid(failures, 201), "the first reason once more: not said, it is its 101st time");
     theWifiIsThere(failures);
-    expect(thisFailureIsToBeSaid(failures, 201), "after the Wi-Fi was there, the first failure is said again");
-    WifiFailures night;
+    expect(thisFailureIsToBeSaid(failures, 201), "after the Wi-Fi was there, the first failure is said again"); }
+
+  test("What the device wrote on 2 January: two reasons taking turns while the network is away");
+  { WifiFailures failures;
     int lines = 0;
-    for (int i = 0; i < 9600; i++) if (thisFailureIsToBeSaid(night, 201)) lines++;     // a night of looking every 3 seconds
-    expect(lines == 961, "a night without the network: 961 lines, not 9,600"); }
+    for (int i = 0; i < 40; i++) {                       // forty tries: not found, then left to look again
+      if (thisFailureIsToBeSaid(failures, 201)) lines++;
+      if (thisFailureIsToBeSaid(failures, 36)) lines++;
+    }
+    expect(lines == 10, "ten lines for eighty failures, where counting 'in a row' wrote all eighty");
+    WifiFailures night;
+    int inANight = 0;
+    for (int i = 0; i < 9600; i++) {                     // a night, a try every three seconds
+      if (thisFailureIsToBeSaid(night, 201)) inANight++;
+      if (thisFailureIsToBeSaid(night, 36)) inANight++;
+    }
+    expect(inANight == 1922, "a night without the network: 1,922 lines, not 19,200"); }
+
+  test("More different reasons than there is room for: nothing breaks, and they are still said");
+  { WifiFailures failures;
+    bool allSaid = true;
+    for (int reason = 100; reason < 120; reason++) if (!thisFailureIsToBeSaid(failures, reason)) allSaid = false;
+    expect(allSaid, "twenty reasons, each new: each is said");
+    expect(failures.count == WifiFailures::MOST_REASONS, "and the list is as long as it may be, no longer"); }
 
   printf("\n%d checked, %d failed\n", checked, failed);
   if (failed) printf("THE WI-FI IS NOT LOOKED AFTER AS THE RULES SAY\n");

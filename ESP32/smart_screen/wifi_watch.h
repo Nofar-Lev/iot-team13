@@ -39,11 +39,16 @@ uint32_t secondsWithoutWifi(const WifiWatch &watch, bool isConnected, uint32_t n
 const char *wifiReasonInWords(int reason);
 
 // A network that is not there is looked for every few seconds, for as long as it is away: the
-// same line thousands of times would bury everything else. A failure is said the first time,
-// whenever its reason is another one than the last, and then every tenth time.
+// same lines thousands of times would bury everything else. A failure is said the first time
+// its reason is met since there was Wi-Fi, and then every tenth time of that reason. Each
+// reason is counted by itself: while the network is away two reasons take turns (it was not
+// found; the device left to look again), and counting "in a row" would say every one of them.
 struct WifiFailures {
-  int lastReason = -1;
-  uint32_t timesInARow = 0;
+  static const int MOST_REASONS = 8;       // more different ones than that share the last place
+  int reasons[MOST_REASONS] = {0};
+  uint32_t times[MOST_REASONS] = {0};
+  int count = 0;
+  uint32_t timesOfTheLast = 0;             // how often the reason that was just counted has been met
 };
 bool thisFailureIsToBeSaid(WifiFailures &failures, int reason);
-void theWifiIsThere(WifiFailures &failures);      // the count begins again
+void theWifiIsThere(WifiFailures &failures);      // the counts begin again

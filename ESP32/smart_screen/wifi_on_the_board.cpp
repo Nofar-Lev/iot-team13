@@ -14,8 +14,8 @@ static void whatHappenedToTheWifi(WiFiEvent_t event, WiFiEventInfo_t info) {
   if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
     int reason = info.wifi_sta_disconnected.reason;
     if (thisFailureIsToBeSaid(failures, reason)) {
-      Serial.printf("Wi-Fi: not connected: %s (the Wi-Fi's reason %d; %lu time(s) in a row)\n",
-                    wifiReasonInWords(reason), reason, (unsigned long)failures.timesInARow);
+      Serial.printf("Wi-Fi: not connected: %s (the Wi-Fi's reason %d; time %lu since there was Wi-Fi)\n",
+                    wifiReasonInWords(reason), reason, (unsigned long)failures.timesOfTheLast);
     }
   } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
     theWifiIsThere(failures);

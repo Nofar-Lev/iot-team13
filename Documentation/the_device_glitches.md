@@ -843,7 +843,7 @@ place by place. The decisions, each with its reason:
 | 1 January | The device: the weather and the exchange rates are fetched only when the server names another version of them than the device has. The heartbeat says the device's version, and its answer carries no values. The values and their version are taken together or not at all. Tried on a computer with the device's own file, and against the server's code: the heartbeat's answer is 337 bytes | On the device, and seen to work (2 January): the heartbeat's answer is 365 bytes, where it was about 3,300 with the same display |
 | 1 January | The server: the values come with the three lengths of time after which a device that is out of step shows them as uncertain, as unknown, or not at all (`when_out_of_step`). They are the server's own rule, and part of what the version is made from | Built and tested |
 | 1 January | The device: the weather and the rates are kept in the storage, as the server's answer came, with the time the device was last in step; after a start they are there before the first screen is drawn. A value is shown by its age, by the lengths that came with it: uncertain after three hours without the server, unknown after a day, a rate not at all after four days; and as it came again at the first heartbeat in step. Tried on a computer in 338 checks | On the device (2 January): after a restart the values came from the storage with no request, "last in step with the server 64 s ago", before there was Wi-Fi. That a value turns uncertain and unknown with its age was tried on a computer only: it takes hours without the server |
-| 2 January | The device: the program looks after the Wi-Fi itself. Without Wi-Fi for half a minute, it starts the connection again from the beginning, and again every half minute; and it writes why a joining failed, in words. Tried on a computer in 43 checks | Built; compiles for the board. Not yet on the device |
+| 2 January | The device: the program looks after the Wi-Fi itself. Without Wi-Fi for half a minute, it starts the connection again from the beginning, and again every half minute; and it writes why a joining failed, in words. Tried on a computer in 43 checks | On the device, and seen to work (2 January): twice without a network, twice back by itself |
 | | The device: one worker that makes every request; the new pace; the Voice page. The server: the earlier way of the values taken out | Not built |
 
 ### The pictures kept on the device, on the device (1 January)
@@ -958,8 +958,36 @@ guess, because the program wrote nothing about the Wi-Fi after its start.
 Two things were built for it (`wifi_on_the_board.h/.cpp`, `wifi_watch.h/.cpp`): the program
 writes the Wi-Fi's own reason whenever a joining fails, so that a next time can be
 understood; and when the device has been without Wi-Fi for half a minute, it starts the
-connection again from the beginning by itself, whatever the library is doing. Tried on a
-computer; not yet on the device.
+connection again from the beginning by itself, whatever the library is doing.
+
+**On the device, the same day.** The program with the two things was put on, and the
+network was taken away and brought back twice:
+
+| What was done | What the device wrote |
+|---|---|
+| The program was put on, with the phone that is the network put in another room on purpose, to make the signal weak | "Not connected: the network refused the password (the Wi-Fi's reason 202)", once, and right after it "connected, signal −51 dBm" |
+| The network was taken away while the device ran | "No network of this name was found", again and again. The red "No connection". "None for 30 s: the connection is started again", and the same at 60, 90 and 120 seconds. Then, with the network back: "connected, signal −31 dBm", and the red went away. Nothing was switched off |
+| The device was unplugged, and plugged in with no network | "No Wi-Fi after 15 seconds", the red, "none for 30 s: the connection is started again", and then "connected, signal −33 dBm": the red went away, and nothing was switched off |
+
+So a device that starts with no Wi-Fi, or loses it, came back by itself both times that it
+was tried.
+
+**What the first line tells.** The password was right, as every connection before and after
+shows. The phone was in another room, to make the signal weak as it had been in the morning;
+once the device had joined, it measured −51 dBm. So this network does refuse a joining with
+the reason "the password was refused" when nothing is wrong with the password, and it did so
+here with the phone far away. The library tries
+once more after a first failure, which is why the device joined a moment later; after a
+second such refusal it takes the password for wrong, and stops. That is the guess of above,
+now with one half of it seen: the reason does occur. Whether it is what happened in the
+morning cannot be known any more, and with the connection started again every half minute
+it no longer has to be.
+
+**One thing that was put right in the lines themselves.** While the network was away the
+device wrote two lines every two and a half seconds, 163 in this run: two reasons take
+turns, "the network was not found" and the device's own leaving before it looks again, and
+a line was held back only when the same reason came twice in a row. Each reason is now
+counted by itself: the first time, and then every tenth.
 
 ### What comes next
 

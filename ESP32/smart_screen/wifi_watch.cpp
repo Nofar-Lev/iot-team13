@@ -31,7 +31,9 @@ const char *wifiReasonInWords(int reason) {
     case 2:   return "the network did not answer the joining in time";
     case 3:   return "the network sent the device away";
     case 4:   return "the network dropped the device: it had not heard from it";
+    case 1:   return "the Wi-Fi gave no reason";
     case 8:   return "the device left the network itself";
+    case 36:  return "the device left, to look for the network again";
     case 15:  return "the exchange of the password was not finished in time: a weak signal, or a wrong password";
     case 200: return "the network was not heard any more: it is out of reach, or was switched off";
     case 201: return "no network of this name was found";
@@ -45,16 +47,22 @@ const char *wifiReasonInWords(int reason) {
 }
 
 bool thisFailureIsToBeSaid(WifiFailures &failures, int reason) {
-  if (reason != failures.lastReason) {
-    failures.lastReason = reason;
-    failures.timesInARow = 1;
-    return true;
+  int place = -1;
+  for (int i = 0; i < failures.count; i++) {
+    if (failures.reasons[i] == reason) { place = i; break; }
   }
-  failures.timesInARow++;
-  return failures.timesInARow % 10 == 0;
+  if (place < 0) {
+    if (failures.count < WifiFailures::MOST_REASONS) place = failures.count++;
+    else place = WifiFailures::MOST_REASONS - 1;          // no room: it shares the last place
+    failures.reasons[place] = reason;
+    failures.times[place] = 0;
+  }
+  failures.times[place]++;
+  failures.timesOfTheLast = failures.times[place];
+  return failures.times[place] == 1 || failures.times[place] % 10 == 0;
 }
 
 void theWifiIsThere(WifiFailures &failures) {
-  failures.lastReason = -1;
-  failures.timesInARow = 0;
+  failures.count = 0;
+  failures.timesOfTheLast = 0;
 }
