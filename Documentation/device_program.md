@@ -59,7 +59,7 @@ has. While nothing changes, a heartbeat is the only request the board makes.
   board has, it fetches them from their own address (`GET api/device/widget-values`), and
   takes the values and their version together, or neither: an answer that did not arrive
   whole changes nothing, and the next heartbeat says again that there is something newer
-  (`widget_values.h/.cpp`). Built, and not yet tried on the board. The answer is also written
+  (`widget_values.h/.cpp`). The answer is also written
   to the storage, as it came, so that the values are there after a restart. Until this, all the values
   came inside every heartbeat's answer, which made it more than 3,000 bytes long for a
   display with many widgets; it is under 500 now, whatever is on the display.
@@ -93,6 +93,37 @@ team tested.
 
 If the clock unit has no time and there is no internet, the board shows `--:--` and rings
 nothing until the first heartbeat.
+
+## The Wi-Fi
+
+The board joins the network at its start and waits up to 15 seconds for it; with or without
+Wi-Fi it then goes on, with what it has in its storage. It is without a connection when the
+network is away, and it shows so (the red "No connection"); when the network is there again,
+the heartbeats are answered again and the red goes away.
+
+**The program looks after the Wi-Fi itself, and says what happens to it**
+(`wifi_on_the_board.h/.cpp`, with the rules in `wifi_watch.h/.cpp`; built, and not yet tried
+on the board):
+
+- **When the board has been without Wi-Fi for half a minute, it starts the connection again
+  from the beginning,** and again every half minute for as long as there is none. That is
+  what switching the board off and on does for the Wi-Fi; nothing else of the board is
+  restarted. The Wi-Fi library tries again by itself after most failures, and gives up after
+  some, so the program does not leave it to the library alone.
+- **Why a joining failed is written to the Serial Monitor, in words,** with the Wi-Fi's own
+  number for the reason: the network was not found, the password was refused, the exchange
+  of the password was not finished in time. A reason that repeats is written the first time
+  and then every tenth time, so that a night without the network does not bury everything
+  else.
+
+Why this was added: on 2 January 2027 the board was started with its network very faint, and
+stayed without Wi-Fi for minutes with the network right next to it, until it was switched off
+and on. It was seen once; on the days before, a board that started with no network had joined
+by itself when the network came. Nothing on the Serial Monitor said what the Wi-Fi was doing
+in those minutes, so the cause is not known. With the two things above, such a case mends
+itself, and says what it was.
+
+The network's name and password are written into the program today (`secrets.h`).
 
 ## What is saved, and where
 
@@ -236,7 +267,7 @@ newly chosen in the editor was on the display in 55 thousandths of a second, wit
 request ([the investigation](the_device_glitches.md), "The pictures kept on the device").
 
 **The weather and the exchange rates are kept over a restart, and an old value is shown by
-its age** (`kept_values.h/.cpp`, `value_age.h/.cpp`; built, and not yet tried on the board).
+its age** (`kept_values.h/.cpp`, `value_age.h/.cpp`).
 While the board is in step with the server, nothing on it is old: it is in step at every
 heartbeat whose answer names the version it has, and right after it fetched the values. A
 board that has lost its connection, or was only just switched on and shows what it kept,
@@ -270,7 +301,10 @@ hears nothing. It then counts by itself from the last time it was in step:
 
 The rules are tried on a computer (`ESP32/smart_screen_tests/value_age_test.cpp`,
 `kept_values_test.cpp`), and what the widgets are then given by a program that runs the
-board's own file.
+board's own file. On the board (2 January): the values were fetched once and kept, and after
+a restart they came from the storage, "last in step with the server 64 s ago", with no
+request. That a value turns uncertain and unknown with its age was not tried on the board:
+it takes hours without the server.
 
 **Several screens.** A swipe left shows the next screen, a swipe right the one before, at
 once. Dots at the bottom show which screen is on. Swipes are ignored while a reminder rings

@@ -117,3 +117,19 @@ def test_an_age_that_forgets_the_time_the_device_has_been_running_is_caught(tmp_
     assert ran.returncode != 0
     assert "at three hours: uncertain" in ran.stdout
     assert "AN OLD VALUE IS NOT SHOWN BY ITS AGE" in ran.stdout
+
+
+def test_a_watch_that_never_starts_the_wifi_again_is_caught(tmp_path):
+    """What wifi_watch is for: a device that has been without Wi-Fi for half a minute starts
+    its connection again, whatever the library is doing. That is taken out of a copy, and the
+    test program has to stop it."""
+    watch = (PROGRAM / "wifi_watch.cpp").read_text(encoding="utf-8")
+    the_start = "  watch.startsSoFar++;\n  return true;"
+    assert watch.count(the_start) == 1
+    without_it = tmp_path / "wifi_watch_that_only_watches.cpp"
+    without_it.write_text(watch.replace(the_start, "  return false;"), encoding="utf-8")
+
+    program = built(HERE / "wifi_watch_test.cpp", tmp_path, the_tried_file=without_it)
+    ran = subprocess.run([str(program)], capture_output=True, text=True, timeout=120)
+    assert ran.returncode != 0
+    assert "THE WI-FI IS NOT LOOKED AFTER AS THE RULES SAY" in ran.stdout

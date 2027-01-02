@@ -60,6 +60,7 @@
 #include "picture_storage_on_the_board.h"  // PICTURES: the board's storage, for kept_pictures
 #include "picture_list.h"                 // PICTURES: the server's list of all pictures, followed
 #include "busy_message.h"                 // PICTURES: "Getting the backgrounds", while the screens are held
+#include "wifi_on_the_board.h"            // the Wi-Fi: why a joining failed, and starting it again after a while without
 #include "kept_values.h"                  // WIDGETS: the weather and the rates in the storage, over a restart
 #include "value_age.h"                    // WIDGETS: an old value is shown by its age
 #include <esp_timer.h>
@@ -2070,17 +2071,14 @@ void setup() {
   drawLayout();
 
   // Wi-Fi (the screen keeps running while it connects)
-  WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);               // VOICE: no power saving. It makes every request wait, and we run on USB
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
+  wifiStart(WIFI_NAME, WIFI_PASSWORD);   // no power saving, and it goes on trying (wifi_on_the_board.cpp)
   unsigned long startedAt = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - startedAt < 15000) {
     lv_timer_handler();
     delay(5);
   }
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("Problem: no Wi-Fi after 15 seconds");
+    Serial.println("Problem: no Wi-Fi after 15 seconds. The device goes on with what it has, and goes on trying");
   } else {
     Serial.printf("Wi-Fi connected in %lu ms, IP %s\n",
                   millis() - startedAt, WiFi.localIP().toString().c_str());
@@ -2140,6 +2138,7 @@ void loop() {
 
   readRoom();                         // the DHT11, every 5 s
   updateFlash();                      // story 9: flash the screen while a reminder rings
+  wifiLookAfter();                    // no Wi-Fi for half a minute: its connection is started again
 
   // WIDGETS: has the age of the weather or of the rates passed one of its lengths?
   static unsigned long lastLookAtTheAge = 0;

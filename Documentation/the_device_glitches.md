@@ -840,9 +840,10 @@ place by place. The decisions, each with its reason:
 | 1 January | The device: a fetched picture is kept in the storage (`kept_pictures.h/.cpp`), written under another name first and renamed when it is whole; the program looks in the storage before it asks the server, and at the start loads the layout's pictures from it, before there is Wi-Fi. Tried on a computer in 89 checks, with the power cut at several points of a writing; the same test stops a keeper that writes straight under the picture's name | On the device, and seen to work (below) |
 | 1 January | The device: the server's list of all pictures is followed (`picture_list.h/.cpp`). The heartbeat says which list the storage holds; when the server names another, the list is fetched, what it does not name is removed, and what is missing is fetched, one picture after each heartbeat; the device says the new version only when every picture is kept. While nothing changes, no request is made for pictures at all. Tried on a computer in 94 checks | On the device, and seen to work (below) |
 | 1 January | The device: while pictures are fetched, a message in the middle of the display, "Getting the backgrounds" with how far it is, and the screens held under it (`busy_message.h/.cpp`) | On the device, and seen to work (below) |
-| 1 January | The device: the weather and the exchange rates are fetched only when the server names another version of them than the device has. The heartbeat says the device's version, and its answer carries no values. The values and their version are taken together or not at all. Tried on a computer with the device's own file, and against the server's code: the heartbeat's answer is 337 bytes | Built; compiles for the board. Not yet on the device |
+| 1 January | The device: the weather and the exchange rates are fetched only when the server names another version of them than the device has. The heartbeat says the device's version, and its answer carries no values. The values and their version are taken together or not at all. Tried on a computer with the device's own file, and against the server's code: the heartbeat's answer is 337 bytes | On the device, and seen to work (2 January): the heartbeat's answer is 365 bytes, where it was about 3,300 with the same display |
 | 1 January | The server: the values come with the three lengths of time after which a device that is out of step shows them as uncertain, as unknown, or not at all (`when_out_of_step`). They are the server's own rule, and part of what the version is made from | Built and tested |
-| 1 January | The device: the weather and the rates are kept in the storage, as the server's answer came, with the time the device was last in step; after a start they are there before the first screen is drawn. A value is shown by its age, by the lengths that came with it: uncertain after three hours without the server, unknown after a day, a rate not at all after four days; and as it came again at the first heartbeat in step. Tried on a computer in 338 checks | Built and tested on a computer; compiles for the board. Not yet on the device |
+| 1 January | The device: the weather and the rates are kept in the storage, as the server's answer came, with the time the device was last in step; after a start they are there before the first screen is drawn. A value is shown by its age, by the lengths that came with it: uncertain after three hours without the server, unknown after a day, a rate not at all after four days; and as it came again at the first heartbeat in step. Tried on a computer in 338 checks | On the device (2 January): after a restart the values came from the storage with no request, "last in step with the server 64 s ago", before there was Wi-Fi. That a value turns uncertain and unknown with its age was tried on a computer only: it takes hours without the server |
+| 2 January | The device: the program looks after the Wi-Fi itself. Without Wi-Fi for half a minute, it starts the connection again from the beginning, and again every half minute; and it writes why a joining failed, in words. Tried on a computer in 43 checks | Built; compiles for the board. Not yet on the device |
 | | The device: one worker that makes every request; the new pace; the Voice page. The server: the earlier way of the values taken out | Not built |
 
 ### The pictures kept on the device, on the device (1 January)
@@ -925,6 +926,40 @@ quarter of a minute no connection could be opened at all. Where it was lost, the
 network or further on, the device cannot tell. It belongs to the work on the connection,
 which is separate; it is written here because it is the first time that it was seen to show
 on the display.
+
+### The values by version and kept over a restart, on the device (2 January)
+
+| What the device's text shows | |
+|---|---|
+| The first heartbeat of the new program | `"widget_values_version":null`: it has no values yet |
+| The answer to a heartbeat | 365 bytes. With the same display and the values inside it, it was about 3,300 |
+| The values | Fetched once, 2,157 bytes, and written to the storage; fetched a second time 14 seconds later, when the server named another version; and not again in the rest of the run |
+| Writing to the storage | 0.4 and 0.7 seconds for the values, 0.4 and 0.6 for the time in step. So a change of the weather holds the display still for about a second, twice in this run |
+| The device unplugged and plugged in again | "From the storage, no request: version ec40ecdbfd8f, last in step with the server 64 s ago", with the layout and all five backgrounds from the storage too, before there was Wi-Fi |
+
+**That start got no Wi-Fi,** and the device showed its screens with their backgrounds and
+values, and the red "No connection". That is the device doing what it was built for in
+these two days: everything it needs to show is on it. Why there was no Wi-Fi is not in the
+text: the device says "no Wi-Fi after 15 seconds" and no more. What the text does show is
+that the Wi-Fi's signal had been weak in the minute before, −60 to −82 dBm, where it had
+been −25 to −40 on the days before.
+
+**What was found afterwards, and done about it.** The network in that run was a phone's,
+and the phone had been far from the device. It was brought next to the device while the red
+"No connection" showed, and the device did not join: the text has 81 heartbeats, close to
+three minutes, that failed at once for lack of Wi-Fi, until the device was switched off and
+on. This was seen once. The day before, a device that had started with no network at all
+joined by itself half a minute after the network came (the run with the kept pictures). What
+differed: then the network was absent and appeared; this time it was there, and very faint,
+when the device started. A joining that fails in a weak signal can look to the Wi-Fi library
+like a wrong password, which it does not try again; that would fit both days, and it is a
+guess, because the program wrote nothing about the Wi-Fi after its start.
+
+Two things were built for it (`wifi_on_the_board.h/.cpp`, `wifi_watch.h/.cpp`): the program
+writes the Wi-Fi's own reason whenever a joining fails, so that a next time can be
+understood; and when the device has been without Wi-Fi for half a minute, it starts the
+connection again from the beginning by itself, whatever the library is doing. Tried on a
+computer; not yet on the device.
 
 ### What comes next
 
