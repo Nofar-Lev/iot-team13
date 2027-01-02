@@ -60,6 +60,9 @@
 #include "picture_storage_on_the_board.h"  // PICTURES: the board's storage, for kept_pictures
 #include "picture_list.h"                 // PICTURES: the server's list of all pictures, followed
 #include "busy_message.h"                 // PICTURES: "Getting the backgrounds", while the screens are held
+#include "kept_values.h"                  // WIDGETS: the weather and the rates in the storage, over a restart
+#include "value_age.h"                    // WIDGETS: an old value is shown by its age
+#include <esp_timer.h>
 #include "server_connection.h"  // the device's header on every request, and reading an answer by sleeping
 
 // ---------- The ringing rules (step 5) ----------
@@ -269,6 +272,12 @@ bool picturesAreKept = false;             // PICTURES: the storage works, so pic
 PictureListFollowing picturesFollowing;   // PICTURES: which list of pictures the storage holds, and the one being followed
 unsigned long lastListFailAt = 0;         // PICTURES: the list could not be fetched: wait before the next try
 unsigned long lastValuesFailAt = 0;       // WIDGETS: the values could not be fetched: wait before the next try
+ValuesAge valuesAge;                      // WIDGETS: for how long the device has been out of step with the server
+int64_t timeInStepSavedAt = 0;            // WIDGETS: the clock's time in step that the storage holds; 0: none
+// WIDGETS: the time in step is written to the storage when values were fetched, and otherwise
+// only this often. Writing takes some tenths of a second and wears the storage, and the age of
+// a value is a matter of hours.
+static const uint32_t SAVE_THE_TIME_IN_STEP_EVERY_SECONDS = 15 * 60;
 JPEGDEC jpeg;
 static uint16_t *decodeTarget = nullptr;
 unsigned long lastPictureFailAt = 0;
@@ -1579,6 +1588,75 @@ void backToHome() {
   drawLayout();
 }
 
+// WIDGETS: for how long the device has been running, in seconds. No setting of the clock
+// changes it, so it is what the time out of step is counted by while the device runs.
+uint32_t uptimeSeconds() {
+  return (uint32_t)(esp_timer_get_time() / 1000000);
+}
+
+// WIDGETS: gives the widgets the values as their age makes them (value_age.h), and tells the
+// widgets when that has changed. Called when the device is in step, and every few seconds.
+void showTheValuesByTheirAge() {
+  uint32_t now = uptimeSeconds();
+  const OutOfStepLengths &lengths = widgetValuesLengths();
+  WeatherShown weather = weatherShownAt(valuesAge, now, lengths);
+  bool ratesAreShown = ratesAreShownAt(valuesAge, now, lengths);
+  if (!widgetValuesShowAtAge(weather, ratesAreShown)) return;
+  if (valuesAge.isKnown) {
+    WIDGETS_SAY("  widgets: out of step with the server for %lu s: the weather is shown %s; the rates %s\n",
+                (unsigned long)secondsOutOfStep(valuesAge, now), weatherShownInWords(weather),
+                ratesAreShown ? "as they came" : "NOT SHOWN");
+  } else {
+    WIDGETS_SAY("  widgets: how old the kept values are is not known (the clock is not set): the weather is shown %s; the rates %s\n",
+                weatherShownInWords(weather), ratesAreShown ? "as they came" : "NOT SHOWN");
+  }
+  exchangeRateWidgetsShowValues();
+  weatherWidgetsShowValues();
+}
+
+// WIDGETS: the device is in step with the server at this moment: a heartbeat's answer named
+// the version it has, or it has just fetched the values. The count of their age begins again,
+// and the moment is written to the storage, now or when it is due.
+void theValuesAreInStep(bool writeTheTimeNow) {
+  inStepNow(valuesAge, uptimeSeconds());
+  showTheValuesByTheirAge();
+  if (!picturesAreKept || !haveTime) return;               // no storage, or no clock to write the time by
+  int64_t now = (int64_t)time(nullptr);
+  if (!writeTheTimeNow && !theTimeInStepIsToBeSaved(now, timeInStepSavedAt, SAVE_THE_TIME_IN_STEP_EVERY_SECONDS)) return;
+  unsigned long startedAt = millis();
+  bool kept = keepTheTimeInStep(pictureStorageOnTheBoard(), now);
+  if (kept) timeInStepSavedAt = now;
+  WIDGETS_SAY("  widgets: the time in step was %s the storage (%lu ms)\n", kept ? "written to" : "NOT WRITTEN TO", millis() - startedAt);
+}
+
+// WIDGETS: at the start, before there is Wi-Fi and after the clock unit was read: the values
+// that are kept in the storage, with their version, shown by how old they are
+void loadTheKeptValues() {
+  if (!picturesAreKept) return;
+  PictureStorage &storage = pictureStorageOnTheBoard();
+  std::string kept = readTheKeptValues(storage);
+  if (kept.empty()) { WIDGETS_SAY("  widgets: no values are kept in the storage yet\n"); return; }
+  JsonDocument doc;
+  if (deserializeJson(doc, kept) || !widgetValuesTakeFetched(doc)) {
+    WIDGETS_SAY("  widgets: the values in the storage could not be read: they are fetched again\n");
+    return;
+  }
+  int64_t lastInStep = 0;
+  bool hasATime = readTheTimeInStep(storage, lastInStep);
+  int64_t now = haveTime ? (int64_t)time(nullptr) : 0;
+  cameFromTheStorage(valuesAge, haveTime, now, hasATime ? lastInStep : 0, uptimeSeconds());
+  timeInStepSavedAt = hasATime ? lastInStep : 0;
+  if (valuesAge.isKnown) {
+    WIDGETS_SAY("  widgets: FROM THE STORAGE, no request: version %s (%u bytes), last in step with the server %lu s ago\n",
+                widgetValuesVersion(), (unsigned)kept.size(), (unsigned long)secondsOutOfStep(valuesAge, uptimeSeconds()));
+  } else {
+    WIDGETS_SAY("  widgets: FROM THE STORAGE, no request: version %s (%u bytes); how long ago it was in step is NOT KNOWN (%s)\n",
+                widgetValuesVersion(), (unsigned)kept.size(), haveTime ? "no usable time in the storage" : "the clock is not set");
+  }
+  widgetValuesPrint();
+  showTheValuesByTheirAge();
+}
+
 // WIDGETS: fetches the weather and the exchange rates, with their version, and tells the
 // widgets that show them. Anything but a whole answer changes nothing: the device goes on
 // saying the version it has, and is told again. After a failure it waits 30 seconds.
@@ -1597,9 +1675,15 @@ void fetchWidgetValues(const char *versionTheServerSays) {
   lastValuesFailAt = 0;
   WIDGETS_SAY("  widgets: the device has version %s now (%u bytes), and says so from the next heartbeat\n",
               widgetValuesVersion(), (unsigned)answer.length());
+  if (picturesAreKept) {                                   // the answer as it came, for after a restart
+    unsigned long startedAt = millis();
+    bool kept = keepTheValues(pictureStorageOnTheBoard(), answer.c_str());
+    WIDGETS_SAY("  widgets: the values were %s the storage (%lu ms)\n", kept ? "written to" : "NOT WRITTEN TO", millis() - startedAt);
+  }
   widgetValuesPrint();
   exchangeRateWidgetsShowValues();
   weatherWidgetsShowValues();
+  theValuesAreInStep(true);                                // fresh from the server: the count of their age is at 0
 }
 
 void fetchLayout() {
@@ -1900,6 +1984,7 @@ void finishHeartbeat() {
   // the device has, and at no other time (widget_values.h)
   const char *newestValues = doc["widget_values"]["version"] | "";
   if (widgetValuesAreWanted(newestValues)) fetchWidgetValues(newestValues);
+  else if (newestValues[0]) theValuesAreInStep(false);     // the server names the version the device has
   getPicturesAfterAHeartbeat(doc["backgrounds"]["version"] | "");                   // 5.4, PICTURES:
 }
 
@@ -1981,6 +2066,7 @@ void setup() {
   // The clock unit, before Wi-Fi
   readClockUnit();
   if (haveTime) computeToday(true);
+  loadTheKeptValues();                // WIDGETS: after the clock, by which their age is told; before the first screen
   drawLayout();
 
   // Wi-Fi (the screen keeps running while it connects)
@@ -2054,6 +2140,13 @@ void loop() {
 
   readRoom();                         // the DHT11, every 5 s
   updateFlash();                      // story 9: flash the screen while a reminder rings
+
+  // WIDGETS: has the age of the weather or of the rates passed one of its lengths?
+  static unsigned long lastLookAtTheAge = 0;
+  if (millis() - lastLookAtTheAge >= 5000) {
+    lastLookAtTheAge = millis();
+    showTheValuesByTheirAge();
+  }
 
   feedSound();                        // 16 ms of sound, when something rings
   delay(5);

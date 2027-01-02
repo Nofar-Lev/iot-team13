@@ -9,6 +9,14 @@
 static WeatherValue cities[MOST_CITIES];   static int cityCount = 0;
 static RateValue rates[MOST_RATES];        static int rateCount = 0;
 
+// What the widgets are given: the values above, as their age makes them (value_age.h). While
+// the device is in step with the server they are the same.
+static WeatherValue citiesShown[MOST_CITIES];
+static RateValue ratesShown[MOST_RATES];
+static WeatherShown weatherAge = WEATHER_AS_IT_CAME;
+static bool ratesAreShownNow = true;
+static OutOfStepLengths lengths;           // as they came with the values
+
 // The server's mark of what is kept above. The server's is 12 characters; it accepts up to 40.
 static const size_t LONGEST_VERSION = 40;
 static char versionKept[LONGEST_VERSION + 1] = "";
@@ -35,6 +43,40 @@ static void readRate(JsonObjectConst entry, RateValue &r) {
   strlcpy(r.from, entry["from"] | "", sizeof(r.from));
   strlcpy(r.to, entry["to"] | "", sizeof(r.to));
   r.known = numberOf(entry["rate"], r.rate);
+}
+
+// Makes what the widgets are given out of what came, by the age that was last set
+static void makeWhatIsShown() {
+  for (int i = 0; i < cityCount; i++) {
+    WeatherValue &shown = citiesShown[i];
+    shown = cities[i];
+    bool alreadyUnknown = strcmp(shown.picture, "unknown") == 0;     // "Unknown", or "City not found"
+    if (weatherAge == WEATHER_UNKNOWN && !alreadyUnknown) {
+      strlcpy(shown.picture, "unknown", sizeof(shown.picture));
+      strlcpy(shown.words, "Unknown", sizeof(shown.words));
+      shown.hasTemperature = shown.hasHigh = shown.hasLow = false;
+    } else if (weatherAge == WEATHER_UNCERTAIN && shown.hasTemperature) {
+      // The sky of some hours ago is still a fair guess; a number of some hours ago is not
+      strlcpy(shown.words, "Uncertain", sizeof(shown.words));
+      shown.hasTemperature = shown.hasHigh = shown.hasLow = false;
+    }
+  }
+  for (int i = 0; i < rateCount; i++) {
+    ratesShown[i] = rates[i];
+    if (!ratesAreShownNow) ratesShown[i].known = false;
+  }
+}
+
+const OutOfStepLengths &widgetValuesLengths() {
+  return lengths;
+}
+
+bool widgetValuesShowAtAge(WeatherShown weather, bool ratesAreShown) {
+  if (weather == weatherAge && ratesAreShown == ratesAreShownNow) return false;
+  weatherAge = weather;
+  ratesAreShownNow = ratesAreShown;
+  makeWhatIsShown();
+  return true;
 }
 
 bool widgetValuesTake(JsonVariantConst values) {
@@ -64,6 +106,7 @@ bool widgetValuesTake(JsonVariantConst values) {
 
   memcpy(cities, newCities, newCityCount * sizeof(WeatherValue));   cityCount = newCityCount;
   memcpy(rates, newRates, newRateCount * sizeof(RateValue));        rateCount = newRateCount;
+  makeWhatIsShown();
   return true;
 }
 
@@ -86,19 +129,25 @@ bool widgetValuesTakeFetched(JsonVariantConst answer) {
   }
   widgetValuesTake(answer);
   strlcpy(versionKept, version, sizeof(versionKept));        // the values and their version, together
+  // For how long they may be shown by a device that is out of step. A server that gives none
+  // leaves them at 0, and the rule of age is then not applied (value_age.h).
+  JsonVariantConst whenOutOfStep = answer["when_out_of_step"];
+  lengths.weatherUncertainAfter = whenOutOfStep["weather_uncertain_after_seconds"] | 0u;
+  lengths.weatherUnknownAfter = whenOutOfStep["weather_unknown_after_seconds"] | 0u;
+  lengths.rateUnknownAfter = whenOutOfStep["rate_unknown_after_seconds"] | 0u;
   return true;
 }
 
 const WeatherValue *weatherIn(const char *city) {
   for (int i = 0; i < cityCount; i++) {
-    if (strcmp(cities[i].city, city) == 0) return &cities[i];
+    if (strcmp(citiesShown[i].city, city) == 0) return &citiesShown[i];
   }
   return nullptr;
 }
 
 const RateValue *rateOf(const char *from, const char *to) {
   for (int i = 0; i < rateCount; i++) {
-    if (strcmp(rates[i].from, from) == 0 && strcmp(rates[i].to, to) == 0) return &rates[i];
+    if (strcmp(ratesShown[i].from, from) == 0 && strcmp(ratesShown[i].to, to) == 0) return &ratesShown[i];
   }
   return nullptr;
 }
@@ -111,6 +160,10 @@ static String shown(bool has, float number) {
 // Such as:   widgets: kept: Haifa: partly_cloudy "Partly cloudy" 23.4 C (high 26.1, low 17.0) | USD>ILS 3.3500
 void widgetValuesPrint() {
   if (!WIDGETS_DEBUG) return;
+  if (weatherAge != WEATHER_AS_IT_CAME || !ratesAreShownNow) {
+    Serial.printf("  widgets: shown by their age: the weather %s; the rates %s\n", weatherShownInWords(weatherAge),
+                  ratesAreShownNow ? "as they came" : "NOT SHOWN");
+  }
   Serial.print("  widgets: kept:");
   if (cityCount == 0 && rateCount == 0) Serial.print(" none");
   for (int i = 0; i < cityCount; i++) {

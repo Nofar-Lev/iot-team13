@@ -842,7 +842,8 @@ place by place. The decisions, each with its reason:
 | 1 January | The device: while pictures are fetched, a message in the middle of the display, "Getting the backgrounds" with how far it is, and the screens held under it (`busy_message.h/.cpp`) | On the device, and seen to work (below) |
 | 1 January | The device: the weather and the exchange rates are fetched only when the server names another version of them than the device has. The heartbeat says the device's version, and its answer carries no values. The values and their version are taken together or not at all. Tried on a computer with the device's own file, and against the server's code: the heartbeat's answer is 337 bytes | Built; compiles for the board. Not yet on the device |
 | 1 January | The server: the values come with the three lengths of time after which a device that is out of step shows them as uncertain, as unknown, or not at all (`when_out_of_step`). They are the server's own rule, and part of what the version is made from | Built and tested |
-| | The device: the weather and the rates kept in the storage, and shown by their age; one worker that makes every request; the new pace; the Voice page. The server: the earlier way of the values taken out | Not built |
+| 1 January | The device: the weather and the rates are kept in the storage, as the server's answer came, with the time the device was last in step; after a start they are there before the first screen is drawn. A value is shown by its age, by the lengths that came with it: uncertain after three hours without the server, unknown after a day, a rate not at all after four days; and as it came again at the first heartbeat in step. Tried on a computer in 338 checks | Built and tested on a computer; compiles for the board. Not yet on the device |
+| | The device: one worker that makes every request; the new pace; the Voice page. The server: the earlier way of the values taken out | Not built |
 
 ### The pictures kept on the device, on the device (1 January)
 
@@ -929,9 +930,9 @@ on the display.
 
 In this piece of work:
 
-1. The widgets' values are fetched only when their version has changed: built, to be tried
-   on the device. Then they are kept in the device's storage, and shown by their age; and
-   the earlier way is taken out of the server.
+1. The widgets' values are fetched only when their version has changed, kept in the
+   device's storage, and shown by their age: built, to be tried on the device. Then the
+   earlier way is taken out of the server.
 
 Separately, afterwards: the connection, as one piece of work: "Connecting..." on the display
 before the red "No connection", the kept connection, and the connection that is not opened

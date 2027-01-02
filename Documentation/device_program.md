@@ -59,7 +59,8 @@ has. While nothing changes, a heartbeat is the only request the board makes.
   board has, it fetches them from their own address (`GET api/device/widget-values`), and
   takes the values and their version together, or neither: an answer that did not arrive
   whole changes nothing, and the next heartbeat says again that there is something newer
-  (`widget_values.h/.cpp`). Built, and not yet tried on the board. Until this, all the values
+  (`widget_values.h/.cpp`). Built, and not yet tried on the board. The answer is also written
+  to the storage, as it came, so that the values are there after a restart. Until this, all the values
   came inside every heartbeat's answer, which made it more than 3,000 bytes long for a
   display with many widgets; it is under 500 now, whatever is on the display.
 - **The list of pictures:** if `backgrounds.version` is not the list the storage holds, it
@@ -102,6 +103,8 @@ nothing until the first heartbeat.
 | Background pictures (the JPEG files, as they came) | FFat folder `/pictures`, each under its own file name | Yes. A picture is fetched from the server once |
 | Background pictures (decoded, up to five) | PSRAM, by address | No: decoded again from the kept files at the start, with no request |
 | Which list of pictures the storage holds completely | FFat file `/pictures.version` | Yes |
+| The weather and the exchange rates, with their version and the lengths of time for an old value (the server's answer, as it came) | FFat file `/values.json` | Yes |
+| When the device was last in step with the server about those values | FFat file `/values.in_step`, written when values were fetched and otherwise every quarter of an hour | Yes |
 | Reports not yet received by the server | Memory (up to 50) | No |
 | Brightness and volume | Memory, set on the device only | No |
 
@@ -232,6 +235,43 @@ together, before the Wi-Fi was connected, and with no internet too; a background
 newly chosen in the editor was on the display in 55 thousandths of a second, with no
 request ([the investigation](the_device_glitches.md), "The pictures kept on the device").
 
+**The weather and the exchange rates are kept over a restart, and an old value is shown by
+its age** (`kept_values.h/.cpp`, `value_age.h/.cpp`; built, and not yet tried on the board).
+While the board is in step with the server, nothing on it is old: it is in step at every
+heartbeat whose answer names the version it has, and right after it fetched the values. A
+board that has lost its connection, or was only just switched on and shows what it kept,
+hears nothing. It then counts by itself from the last time it was in step:
+
+| Out of step for | The weather widget shows | An exchange rate shows |
+|---|---|---|
+| less than 3 hours | what came | what came |
+| 3 hours to a day | its picture, the words "Uncertain", and no numbers | what came |
+| a day to four days | the picture of "unknown" and the words "Unknown" | what came |
+| four days or more | the same | `--` |
+
+- **The same value at the same age shows the same thing,** whether the board was switched
+  off in between, lost its connection, or just went on running. A restart is not a case of
+  its own.
+- **The three lengths of time come from the server,** with the values, so that the rule is
+  written in one place. They are the lengths the server uses itself
+  ([the server's API](server_api_for_the_device.md), "when_out_of_step").
+- **Two clocks, each for what it is good at.** While the board runs, the time out of step is
+  counted by how long it has been running, which no setting of the clock disturbs. Over a
+  restart, the moment it was last in step is kept in the storage as the clock's time; the
+  board's clock unit keeps the time with no internet. When the clock is not known at a
+  start, the age of what was kept is not known either, and it is shown as the oldest: a
+  number that cannot be vouched for is not shown.
+- **The moment in step is not written at every heartbeat:** that would be 43,200 writings a
+  day, each of some tenths of a second. It is written when values were fetched, and otherwise
+  every quarter of an hour, 96 times a day. So after a restart a value may count as up to a
+  quarter of an hour older than it is, which is on the careful side.
+- As soon as a heartbeat is answered with the version the board has, everything is shown as
+  it came again.
+
+The rules are tried on a computer (`ESP32/smart_screen_tests/value_age_test.cpp`,
+`kept_values_test.cpp`), and what the widgets are then given by a program that runs the
+board's own file.
+
 **Several screens.** A swipe left shows the next screen, a swipe right the one before, at
 once. Dots at the bottom show which screen is on. Swipes are ignored while a reminder rings
 or the settings panel is open. After a new layout, the board stays on the same screen.
@@ -264,10 +304,7 @@ stay on the device; the server knows nothing about them.
   its memory stands; with every heartbeat, how the chip's memory and the library's pool
   stand.
 
-- The weather and the exchange rate are not kept over a restart: after one, their widgets
-  show `--` and the picture of "loading" until the values were fetched, a second or two
-  after the first heartbeat is answered. Keeping them in the storage is decided, and not
-  built yet; with it comes the rule that an old value is shown by its age. The large
+- The large
   weather widget writes the temperature in the big font only when it fits: three digits, or a
   temperature below zero, are written in the middle one.
 - Hebrew reminder text shows as squares: LVGL's built-in fonts have no Hebrew letters. The

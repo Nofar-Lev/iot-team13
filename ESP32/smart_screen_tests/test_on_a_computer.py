@@ -100,3 +100,20 @@ def test_a_follower_that_writes_the_version_down_too_early_is_caught(tmp_path):
     ran = subprocess.run([str(program)], capture_output=True, text=True, timeout=120)
     assert ran.returncode != 0
     assert "THE LIST IS NOT FOLLOWED AS THE RULES SAY" in ran.stdout
+
+
+def test_an_age_that_forgets_the_time_the_device_has_been_running_is_caught(tmp_path):
+    """What value_age is for: a device that is cut off must come to call its weather uncertain,
+    and then unknown, by itself. The running time is taken out of a copy, so that a value stays
+    as young as it was at the last heartbeat, and the test program has to stop it."""
+    age = (PROGRAM / "value_age.cpp").read_text(encoding="utf-8")
+    the_count = "  return since > room ? THE_LONGEST : age.secondsAtTheMark + since;"
+    assert age.count(the_count) == 1
+    without_it = tmp_path / "value_age_that_stands_still.cpp"
+    without_it.write_text(age.replace(the_count, "  (void)since; (void)room; return age.secondsAtTheMark;"), encoding="utf-8")
+
+    program = built(HERE / "value_age_test.cpp", tmp_path, the_tried_file=without_it)
+    ran = subprocess.run([str(program)], capture_output=True, text=True, timeout=120)
+    assert ran.returncode != 0
+    assert "at three hours: uncertain" in ran.stdout
+    assert "AN OLD VALUE IS NOT SHOWN BY ITS AGE" in ran.stdout

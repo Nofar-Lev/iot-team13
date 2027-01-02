@@ -13,16 +13,22 @@
 //   - While nothing changes in the world, nothing is fetched.
 //
 // The server decides everything: which picture, which words, and whether there is a number at
-// all. Nothing here works out whether it is day or night, or how old a value is.
+// all. Nothing here works out whether it is day or night.
+//
+// One thing the device does by itself: when it has not been in step with the server for long,
+// it shows a value by its age (value_age.h), by the lengths of time that came with the values.
+// What a widget is given is then not what came, but what is right to show at that age.
 //
 //   widgetValuesVersion()         what the heartbeat says the device has
 //   widgetValuesAreWanted(...)    after every heartbeat that was answered: fetch them?
 //   widgetValuesTakeFetched(...)  the answer of GET api/device/widget-values
+//   widgetValuesShowAtAge(...)    when the age of the values has passed one of the lengths
 //   weatherIn("Haifa")            what a weather widget shows; nullptr: the server sent nothing for it
 //   rateOf("USD", "ILS")          what an exchange rate widget shows; nullptr likewise
 
 #pragma once
 #include <ArduinoJson.h>
+#include "value_age.h"
 
 // 1: everything about the widgets' values is told on the Serial Monitor, in lines that start with
 // "  widgets:". For the first runs on the board. 0: nothing is printed.
@@ -71,6 +77,18 @@ bool widgetValuesTakeFetched(JsonVariantConst answer);
 // above, and by the programs that try this file on a computer.
 // true: something is different from what was kept, so the widgets have something new to show.
 bool widgetValuesTake(JsonVariantConst values);
+
+// The lengths of time for an old value, as they came with the values (when_out_of_step).
+// All 0 while no values were fetched, or when the server gave none.
+const OutOfStepLengths &widgetValuesLengths();
+
+// What the widgets are given from now on: the values as they came, or as their age makes them.
+//   the weather, uncertain: its picture, the words "Uncertain", no numbers
+//   the weather, unknown:   the picture of "unknown", the words "Unknown", no numbers
+//   the rates, not shown:   "--"
+// A city that the server already called unknown ("City not found") stays as it came.
+// true: something that a widget shows has changed by this.
+bool widgetValuesShowAtAge(WeatherShown weather, bool ratesAreShown);
 
 const WeatherValue *weatherIn(const char *city);
 const RateValue *rateOf(const char *from, const char *to);
